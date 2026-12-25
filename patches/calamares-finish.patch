@@ -1,0 +1,36 @@
+--- a/src/modules/finished/FinishedPage.cpp
++++ b/src/modules/finished/FinishedPage.cpp
+@@ -19,8 +19,23 @@
+ #include "compat/CheckBox.h"
+ #include "utils/Retranslator.h"
+ 
++#include <QFile>
+ #include <QFocusEvent>
+ 
++/// Secure Boot: the first start asks once to trust this computer's own key, and waits only 10 seconds
++static QString
++secureBootNote()
++{
++    QFile f( QStringLiteral( "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c" ) );
++    if ( !f.open( QIODevice::ReadOnly ) || !f.readAll().endsWith( '\x01' ) )
++    {
++        return QString();
++    }
++    return QStringLiteral( "<br/><br/><b>One more step: a blue screen appears once after the restart.</b><br/>"
++                           "It comes from Secure Boot and waits only 10 seconds. Press any key, then choose<br/>"
++                           "<b>Enroll MOK</b>, <b>Continue</b>, <b>Yes</b>, type the password <b>margay</b> "
++                           "and choose <b>Reboot</b>." );
++}
+ 
+ FinishedPage::FinishedPage( Config* config, QWidget* parent )
+     : QWidget( parent )
+@@ -93,7 +108,8 @@
+                                        "You may now restart into your new system, or continue "
+                                        "using the %2 Live environment.",
+                                        "@info" )
+-                                       .arg( branding->versionedName(), branding->productName() ) );
++                                       .arg( branding->versionedName(), branding->productName() )
++                                   + secureBootNote() );
+             ui->restartCheckBox->setToolTip( tr( "<html><head/><body>"
+                                                  "<p>When this box is checked, your system will "
+                                                  "restart immediately when you click on "

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Drive a VM from vm.sh:  vmctl.py NAME ACTION [ARG...] [ACTION ARG...]
-shot FILE | key super-d | type TEXT | click X Y (0-1280,0-800) | scroll STEPS (down; negative: up) | wait SECONDS | net on/off (network cable) | reset | quit"""
+shot FILE | key super-d | type TEXT | click X Y (0-1280,0-800) | rclick X Y (right button) | scroll STEPS (down; negative: up) | wait SECONDS | net on/off (network cable) | reset | quit"""
 import json, os, socket, struct, sys, time
 B = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 name, args = sys.argv[1], sys.argv[2:]
@@ -17,11 +17,11 @@ SYM = {" ": "spc", "-": "minus", "=": "equal", ".": "dot", ",": "comma", "/": "s
        "'": "apostrophe", "`": "grave_accent", "[": "bracket_left", "]": "bracket_right", "\n": "ret", "\t": "tab"}
 SH = dict(zip('_+><?|:"~{}!@#$%^&*()', "minus equal dot comma slash backslash semicolon apostrophe grave_accent bracket_left bracket_right 1 2 3 4 5 6 7 8 9 0".split()))
 def press(keys): cmd("send-key", keys=[{"type": "qcode", "data": k} for k in keys], **{"hold-time": 30}); time.sleep(.13)
-def pointer(x, y, btn=None):
+def pointer(x, y, btn="left"):
     ev = [{"type": "abs", "data": {"axis": a, "value": int(v * 32767 / m)}} for a, v, m in (("x", x, 1280), ("y", y, 800))]
     cmd("input-send-event", events=ev); time.sleep(.1)
     for d in (True, False):
-        cmd("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": d}}]); time.sleep(.08)
+        cmd("input-send-event", events=[{"type": "btn", "data": {"button": btn, "down": d}}]); time.sleep(.08)
 def vnc_shot(out):
     """With 3D graphics QEMU's own screendump has nothing to show: ask over VNC."""
     from PIL import Image
@@ -50,7 +50,7 @@ while i < len(args):
             if c in SH: press(["shift", SH[c]])
             elif c.isupper(): press(["shift", c.lower()])
             else: press([SYM.get(c, c)])
-    elif a == "click": pointer(float(nxt()), float(nxt()))
+    elif a in ("click", "rclick"): pointer(float(nxt()), float(nxt()), "left" if a == "click" else "right")
     elif a == "scroll":
         n = int(nxt())
         for d in (True, False) * abs(n):

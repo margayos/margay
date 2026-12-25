@@ -1,0 +1,18 @@
+--- a/src/modules/keyboard/Config.cpp	2026-12-25 17:38:46.560060297 +0700
++++ b/src/modules/keyboard/Config.cpp	2026-12-25 17:43:25.656330550 +0700
+@@ -273,6 +273,15 @@
+     {
+         layout = extra.additionalLayout + "," + layout;
+         variant = extra.additionalVariant + "," + variant;
++        // the same choice as in applyXkb(): without it there are two layouts and no key to switch
++        if ( !settings.selectedGroup.isEmpty() )
++        {
++            extra.groupSwitcher = "grp:" + settings.selectedGroup;
++        }
++        if ( extra.groupSwitcher.isEmpty() )
++        {
++            extra.groupSwitcher = "grp:alt_shift_toggle";
++        }
+         option = extra.groupSwitcher;
+     }
+ 

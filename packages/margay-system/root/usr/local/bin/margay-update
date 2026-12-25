@@ -45,7 +45,7 @@ if [[ $own ]] && ! curl -sfL -m 20 -o /dev/null "$own/margay.db"; then echo "The
 { keyrings || { [[ $own ]] && { say "The MargayOS server is left out this time. The reason is above."; without_own; keyrings; }; }; } && sudo pacman "${C[@]}" -Su ||
     { say "The system update did not finish. Nothing else was changed."; pause; exit 1; }
 if [[ $(flatpak list --app 2>/dev/null) ]]; then say "Apps from Flathub"; part "apps from Flathub" flatpak update -y; flatpak uninstall --unused -y >/dev/null; fi
-if [[ -d $HOME/.local/lib/node_modules ]] && command -v npm >/dev/null; then say "Coding tools (npm)"; part "coding tools" margay-tools update; part "npm packages" npm update -g --prefix "$HOME/.local" --no-fund --no-audit; fi
+if [[ -d $HOME/.local/lib/node_modules ]] && command -v npm >/dev/null; then say "Coding tools (npm)"; part "coding tools" margay-tools update; fi
 if command -v uv >/dev/null && [[ -d $HOME/.local/share/uv/tools ]]; then part "Python tools (uv)" uv tool upgrade --all; fi
 say "Clean-up"
 sudo paccache -rqk1; sudo paccache -rquk0 2>/dev/null

@@ -49,20 +49,23 @@ for node in /sys/class/drm/renderD*; do [ -e "$node" ] && render=yes; done
 # without a usable GPU, GTK 4 apps draw faster with cairo
 [ "$render" = no ] && export GSK_RENDERER=cairo
 
+# messages of the desktop and its apps go to the journal, not across the screen at shutdown
+log="systemd-cat -t margay-session"
+
 run_sway() {
     export XDG_CURRENT_DESKTOP=sway XDG_SESSION_DESKTOP=sway
     if [ "$render" = no ]; then export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1; fi
-    exec sway --unsupported-gpu
+    exec $log sway --unsupported-gpu
 }
 
 if [ "$choice" = easy ]; then
     export XDG_CURRENT_DESKTOP=labwc:wlroots XDG_SESSION_DESKTOP=labwc XCURSOR_THEME=Bibata-Modern-Classic XCURSOR_SIZE=24
     if [ "$render" = no ]; then export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1; fi
-    exec labwc
+    exec $log labwc
 fi
 if [ "$choice" = hyprland ]; then
     start=$(date +%s)
-    if command -v start-hyprland >/dev/null; then start-hyprland; else Hyprland; fi
+    if command -v start-hyprland >/dev/null; then $log start-hyprland; else $log Hyprland; fi
     status=$?
     # Died right away: this GPU can't run it. Use Sway instead of looping back to the login screen.
     if [ $status -ne 0 ] && [ $(($(date +%s) - start)) -lt 15 ]; then run_sway; fi

@@ -23,7 +23,7 @@ Arch-based, rolling, built with **archiso**. Tagline: *"Sharp. Light. Yours."*
 | Swap | zram (zram-generator, ram/2, zstd), no swap partition |
 | Session | Tiling: **Hyprland**, or **Sway** on old GPUs / no GLES3. **Easy mode: labwc**, with title bars and a taskbar. Login: **greetd + tuigreet** (session picker) |
 | Bar/UI | waybar, fuzzel (launcher), mako (notifications), swaylock/hyprlock, hypridle, swaybg, polkit-gnome, grim+slurp, wl-clipboard, cliphist |
-| Apps | foot (terminal), Thunar, mpv, imv, zathura, Firefox (hardened prefs + uBlock Origin), pavucontrol, nm-applet/nmtui, blueman |
+| Apps | foot (terminal), Thunar, mpv, imv, zathura, Firefox (hardened prefs + uBlock Origin), pavucontrol, blueman; Wi-Fi is a page in our Settings (libnm), nm-connection-editor does VPN and details |
 | Settings | `margay-settings` (GTK 4), which calls small commands: `margay-look`, `margay-admin` (root, through polkit), `margay-update`, `margay-app`, `margay-tools`, `margay-screen` |
 | Audio | pipewire + wireplumber |
 | Shell | zsh + starship + zsh-autosuggestions + zsh-syntax-highlighting |
@@ -33,7 +33,7 @@ Arch-based, rolling, built with **archiso**. Tagline: *"Sharp. Light. Yours."*
 | Optional apps | 78 apps in 13 groups on a skippable installer page (`netinstall`); the developer and gaming parts of the image are ticked and get removed if unticked, the rest is not ticked; Arch repositories first, Flathub where Arch has none; downloaded at install time; a failed download never stops the installation; page warns above 15 GB |
 | Updates | `margay-update`: undo point, Arch news, packages, Flatpaks, coding tools, clean-up. Weekly reminder. Our own packages come from a signed repository; when it is down or its signature is wrong, it is left out and Arch's updates go on |
 | Low-RAM | earlyoom, no tracker/indexers, no plymouth, `vm.swappiness=100` w/ zram |
-| Installer | Calamares, branded; choice pages for desktop, colour (ten), kernel, browser (Firefox default; LibreWolf / Chromium / Brave / none) and apps; login without password as a tick box; the summary page lists every choice |
+| Installer | Calamares, branded; choice pages for desktop, colour (ten), kernel, browser (Firefox default; LibreWolf / Chromium / Brave / none) and apps; login without password as a tick box; the summary page lists every choice; the last page explains the Secure Boot screen that follows. Offline with a Wi-Fi card, the live session offers the network list first |
 
 ## Palette ("Margay Night")
 | Token | Dark | Light | Use |

@@ -17,21 +17,22 @@ NOT_INSTALLED = "/var/lib/margay/apps-not-installed.txt"
 HOUR = 3600
 SPARE_MB = 2500  # kept free for the update that comes first, and for the user
 
-status = "Installing extra apps"
+status = "Installing your apps"
 
 
 def pretty_name():
-    return "Install extra apps"
+    return "Installing your apps"
 
 
 def pretty_status_message():
     return status
 
 
-def say(message, progress=None):
+def say(message, progress=None, quiet=False):
     global status
     status = message
-    log(f"apps: {message}\n")
+    if not quiet:
+        log(f"apps: {message}\n")
     if progress is not None:
         libcalamares.job.setprogress(progress)
 
@@ -48,11 +49,36 @@ def log(text):
         debug(f"apps: no log: {e}")
 
 
-def in_target(*command, timeout=HOUR // 6):
+class Packages:
+    """Reads pacman's output and moves the progress bar from start to end: a long download must not look frozen."""
+    def __init__(self, what, start, end):
+        self.what, self.start, self.end, self.total, self.done = what, start, end, 0, {}
+
+    def __call__(self, line):
+        if total := re.match(r"Packages? \((\d+)\)", line):
+            self.total, self.done = int(total[1]), {"Downloading": 0, "Installing": 0}
+        elif self.total:
+            if line.rstrip().endswith(" downloading..."):
+                now = "Downloading"
+            elif re.match(r"(installing|upgrading|reinstalling|downgrading) .*\.\.\.", line):
+                now = "Installing"
+            else:
+                return
+            self.done[now] = min(self.done[now] + 1, self.total)
+            part = sum(self.done.values()) / (2 * self.total)
+            say(f"{now} {self.what}: {self.done[now]} of {self.total} packages", self.start + part * (self.end - self.start), quiet=True)
+
+
+def in_target(*command, timeout=HOUR // 6, follow=None):
     """Run a command in the new system. True if it worked."""
     log("+ " + " ".join(command) + "\n")
+
+    def line(text):
+        log(text)
+        if follow:
+            follow(text)
     try:
-        target_env_process_output(list(command), log, "", timeout)
+        target_env_process_output(list(command), line, "", timeout)
         return True
     except Exception as e:  # failed, or took longer than the timeout
         warning(f"apps: {command[0]} failed: {e}")
@@ -145,20 +171,24 @@ def install(conf, apps):
     from_flathub = [a for a in fits if "flatpak" in a]
     done = 0
 
-    def install_arch(some):
-        return in_target("pacman", "-S", "--noconfirm", "--needed", *[p for a in some for p in a["pacman"]], timeout=3 * HOUR)
+    def at(n):  # the place on the progress bar after n apps; the update gets the first fifth
+        return 0.2 + 0.8 * n / len(fits)
+
+    def install_arch(some, start, end):
+        return in_target("pacman", "-S", "--noconfirm", "--needed", *[p for a in some for p in a["pacman"]],
+                         timeout=3 * HOUR, follow=Packages("your apps", start, end))
 
     if from_arch:
-        say("Updating the system before adding apps", 0.02)
+        say("Updating the system first", 0.01)
         # Everything first: a new app on an older image's libraries may not start
         if (in_target("pacman", "-Sy", "--noconfirm", "--needed", "archlinux-keyring")
-                and in_target("pacman", "-Su", "--noconfirm", timeout=3 * HOUR)):
-            say("Downloading and installing " + ", ".join(a["name"] for a in from_arch), 0.1)
-            together = install_arch(from_arch)
+                and in_target("pacman", "-Su", "--noconfirm", timeout=3 * HOUR, follow=Packages("updates", 0.01, 0.2))):
+            log("apps: from Arch: " + ", ".join(a["name"] for a in from_arch))
+            together = install_arch(from_arch, at(0), at(len(from_arch)))
             for app in from_arch:
                 if not together:  # one of them is the problem: go one by one
-                    say(f"Installing {app['name']}", 0.1 + 0.9 * done / len(fits))
-                if together or install_arch([app]):
+                    say(f"Installing {app['name']}", at(done))
+                if together or install_arch([app], at(done), at(done + 1)):
                     after_install(app)
                 else:
                     skipped.append((app, "download or installation failed"))
@@ -172,7 +202,7 @@ def install(conf, apps):
                 os.unlink(os.path.join(cache, name))
 
     for app in from_flathub:
-        say(f"Downloading and installing {app['name']} from Flathub", 0.1 + 0.9 * done / len(fits))
+        say(f"Downloading {app['name']} from Flathub", at(done))
         if in_target("flatpak", "install", "--system", "--noninteractive", "flathub", app["flatpak"], timeout=2 * HOUR):
             after_install(app)
         else:
@@ -206,7 +236,8 @@ def run():
     apps = [a for a in apps if not a.get("included") and "user-tool" not in a]
     if not apps:
         return
-    say("Chosen: " + ", ".join(a["name"] for a in apps), 0.01)
+    log("apps: chosen: " + ", ".join(a["name"] for a in apps))
+    say("Installing your apps", 0.01)
     try:
         skipped = install(conf, apps)
     except Exception as e:

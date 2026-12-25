@@ -14,8 +14,11 @@ done
 #  - dual boot: never shrink a hibernated Windows, explain BitLocker, clearer choices
 #  - summary page: shows the user, desktop, colour, kernel and browser too; long lines wrap. Apps page: full text on hover
 #  - crash on the partitions page: it drew from the partitions while a second thread changed them
+#  - last page: with Secure Boot on, explain the blue screen that comes after the restart
+#  - progress text: show what a step is doing (long downloads looked frozen), in words people understand
+#  - keyboards with a second layout (Russian, Greek...): set the key that switches between the two
 # Raise REL after changing any of this.
-REL=101
+REL=104
 if ! grep -q "^pkgrel=$REL$" calamares/PKGBUILD; then
     git -c safe.directory='*' -C calamares checkout -q PKGBUILD
     # we need packagechooser for the browser page and netinstall for the apps page
@@ -28,6 +31,9 @@ prepare() { # margay-fixes
   patch -p1 -i /margay/patches/calamares-sidebar.patch
   patch -p1 -i /margay/patches/calamares-pages.patch
   patch -p1 -i /margay/patches/calamares-threads.patch
+  patch -p1 -i /margay/patches/calamares-finish.patch
+  patch -p1 -i /margay/patches/calamares-status.patch
+  patch -p1 -i /margay/patches/calamares-keyboard.patch
   cd src/modules
   sed -i 's/setPen( Qt::black )/setPen( QColor( "#F3E6CF" ) )/' partition/gui/PartitionLabelsView.cpp
   sed -i -E 's/partition\["fs"\] (== "btrfs"|in \("btrfs")/partition["fs"].lower() \1/' {bootloader,fstab,grubcfg,initcpiocfg}/main.py

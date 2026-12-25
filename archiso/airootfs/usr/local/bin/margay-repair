@@ -46,7 +46,10 @@ M
            else lsblk -dpno NAME,SIZE,MODEL; read -rp "Disk to start from (for example /dev/sda): " d; [[ -b $d ]] && inside margay-secureboot bios "$d"; fi
            inside mkinitcpio -P && inside margay-secureboot sign
            [[ -s $T/boot/grub/grub.cfg ]] || inside grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 # undo points are only listed when there is a menu already
-           inside grub-mkconfig -o /boot/grub/grub.cfg && echo "${b}Done.${n} Restart without the USB stick." ;;
+           inside grub-mkconfig -o /boot/grub/grub.cfg && {
+               echo; echo "${b}Done.${n} Restart without the USB stick."
+               ! inside mokutil --list-new 2>/dev/null | grep -q Fingerprint ||
+                   echo "A blue screen comes first and waits only 10 seconds: press any key, then choose Enroll MOK, Continue and Yes. The password is ${b}margay${n}."; } ;;
         2) awk -F: '$3>=1000 && $3<60000{print "  "$1}' "$T/etc/passwd"; read -rp "User name: " u; inside passwd "$u" && inside faillock --user "$u" --reset ;;
         3) inside margay-rollback && {
                echo "${b}Restart without the USB stick.${n} Login passwords are the ones from that day too."; read -rp "Press Enter to close. " _; break; } ;; # what is open here is now the old system

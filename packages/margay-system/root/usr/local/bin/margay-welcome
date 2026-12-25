@@ -3,8 +3,16 @@
 cat=/usr/share/icons/hicolor/128x128/apps/margay.png
 if [ -d /run/archiso ]; then
     sleep 2
-    choice=$(printf '%s\n' "Install MargayOS" "Try it first" "Repair an installed MargayOS" "Show the keyboard shortcuts" |
-        fuzzel --dmenu --lines=4 --width=32 --prompt='Welcome > ') || exit 0
+    # offline with a Wi-Fi card (most laptops): offer the network list first
+    offline() { ls -d /sys/class/net/*/phy80211 >/dev/null 2>&1 && case $(nmcli -g STATE general) in connected | connecting) false ;; esac; }
+    while :; do
+        if offline; then wifi="Connect to Wi-Fi"; lines=5; else wifi=; lines=4; fi
+        choice=$(printf '%s\n' ${wifi:+"$wifi"} "Install MargayOS" "Try it first" "Repair an installed MargayOS" "Show the keyboard shortcuts" |
+            fuzzel --dmenu --lines=$lines --width=32 --prompt='Welcome > ') || exit 0
+        [ -n "$wifi" ] && [ "$choice" = "$wifi" ] || break
+        margay-settings network # until its window is closed
+        nm-online -qt 5
+    done
     case $choice in
         Install*) exec margay-install ;;
         Repair*) exec foot -a margay-terminal -W 100x30 -T "Margay repair" sudo margay-repair ;;

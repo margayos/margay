@@ -1,0 +1,125 @@
+--- a/src/libcalamares/pybind11/PythonJob.cpp	2026-12-25 17:38:46.557634728 +0700
++++ b/src/libcalamares/pybind11/PythonJob.cpp	2026-12-25 17:43:25.656089427 +0700
+@@ -19,6 +19,8 @@
+ 
+ #include <QDir>
+ #include <QFileInfo>
++#include <QMutex>
++#include <QMutexLocker>
+ #include <QString>
+ 
+ #ifdef WITH_PYBIND11
+@@ -198,7 +200,21 @@
+ 
+     QVariantMap configurationMap;  // The module configuration
+ 
+-    QString description;  // Obtained from the Python code
++    // Obtained from the Python code. Written by the job, read by the window: two threads
++    void describe( const QString& s )
++    {
++        QMutexLocker l( &descriptionMutex );
++        description = s;
++    }
++    QString describe() const
++    {
++        QMutexLocker l( &descriptionMutex );
++        return description;
++    }
++
++private:
++    mutable QMutex descriptionMutex;
++    QString description;
+ };
+ 
+ Job::Job( const QString& scriptFile,
+@@ -222,14 +238,8 @@
+ Job::prettyStatusMessage() const
+ {
+     // The description is updated when progress is reported, see emitProgress()
+-    if ( m_d->description.isEmpty() )
+-    {
+-        return tr( "Running %1 operation." ).arg( prettyName() );
+-    }
+-    else
+-    {
+-        return m_d->description;
+-    }
++    const QString s = m_d->describe();
++    return s.isEmpty() ? tr( "Running %1 operation." ).arg( prettyName() ) : s;
+ }
+ 
+ JobResult
+@@ -332,7 +342,7 @@
+     }
+ 
+     auto scope = py::module_::import( "__main__" ).attr( "__dict__" );
+-    m_d->description = getPrettyNameFromScope( scope );
++    m_d->describe( getPrettyNameFromScope( scope ) );
+ 
+     Q_EMIT progress( 0 );
+     static constexpr char key_run[] = "run";
+@@ -404,7 +414,23 @@
+ void
+ Job::emitProgress( double progressValue )
+ {
+-    // TODO: update prettyname
++    // The script itself calls this (setprogress), so it is safe to ask it what it is doing now
++    try
++    {
++        const py::dict scope = py::module_::import( "__main__" ).attr( "__dict__" );
++        if ( scope.contains( "pretty_status_message" ) )
++        {
++            const auto s = QString::fromUtf8( scope[ "pretty_status_message" ]().cast< std::string >().c_str() );
++            if ( !s.isEmpty() )
++            {
++                m_d->describe( s );
++            }
++        }
++    }
++    catch ( const std::exception& e )
++    {
++        cWarning() << "No status message:" << e.what();
++    }
+     emit progress( progressValue );
+ }
+ 
+--- a/src/modules/unpackfs/main.py	2026-12-25 17:38:46.561634533 +0700
++++ b/src/modules/unpackfs/main.py	2026-12-25 17:43:25.656500935 +0700
+@@ -31,7 +31,7 @@
+                         fallback=True).gettext
+ 
+ def pretty_name():
+-    return _("Filling up filesystems.")
++    return _("Copying MargayOS to the disk")
+ 
+ # This is going to be changed from various methods
+ status = pretty_name()
+@@ -298,7 +298,7 @@
+             progress = ( 1.0 * complete_weight ) / self.total_weight
+ 
+         global status
+-        status = _("Unpacking image {}/{}, file {}/{}").format((complete_count+1), len(self.entries), current_done, current_total)
++        status = pretty_name()
+         libcalamares.job.setprogress(progress)
+ 
+     def run(self):
+@@ -313,7 +313,7 @@
+         try:
+             complete = 0
+             for entry in self.entries:
+-                status = _("Starting to unpack {}").format(entry.source)
++                status = pretty_name()
+                 libcalamares.job.setprogress( ( 1.0 * complete ) / len(self.entries) )
+                 entry.do_mount(source_mount_path)
+                 entry.do_count()  # Fill in the entry.total
+--- a/src/modules/contextualprocess/ContextualProcessJob.cpp	2026-12-25 17:50:53.505430799 +0700
++++ b/src/modules/contextualprocess/ContextualProcessJob.cpp	2026-12-25 17:50:53.508591075 +0700
+@@ -85,7 +85,7 @@
+ QString
+ ContextualProcessJob::prettyName() const
+ {
+-    return tr( "Performing contextual processes' job…", "@status" );
++    return tr( "Setting up your browser…", "@status" );
+ }
+ 
+ Calamares::JobResult

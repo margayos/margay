@@ -27,12 +27,21 @@ case ${1:-} in
     add) shift; r=0; for t in "$@"; do add "$t" || r=1; done; [[ ${MARGAY_NO_PAUSE:-} || ! -t 0 ]] || { echo; read -rp "Press Enter to close. " _; }; exit $r ;;
     remove) shift; for t in "$@"; do [[ ${NPM[$t]:-} ]] && npm uninstall -g --prefix "$HOME/.local" "${NPM[$t]}"; [[ ${UV[$t]:-} ]] && uv tool uninstall "${UV[$t]##* }"; [[ $t != hermes ]] || hermes uninstall; done ;;
     update)
-        r=0; for t in "${!NPM[@]}"; do
-            f=$HOME/.local/lib/node_modules/${NPM[$t]}/package.json; [[ -r $f ]] || continue
-            have=$(sed -nE '0,/"version"/s/.*"version": *"([^"]+)".*/\1/p' "$f"); new=$(npm view "${NPM[$t]}" version 2>/dev/null)
-            [[ -z $new || $new == "$have" ]] && { echo "$t $have"; continue; }
-            echo "$t $have -> $new"; npm_get "${NPM[$t]}" && first_run "$t" || r=1
-        done; exit $r ;;
+        starts() { timeout 900 "$HOME/.local/bin/${CMD[$1]}" --version </dev/null >/dev/null 2>&1; }
+        # one question to npm for everything; its answer is  folder:name@wanted:name@current:name@latest:global
+        r=0; declare -A new=(); while IFS=: read -r _ _ _ s _; do new[${s%@*}]=${s##*@}; done < <(npm outdated -g --prefix "$HOME/.local" --parseable 2>/dev/null)
+        for t in "${!NPM[@]}"; do
+            p=${NPM[$t]}; f=$HOME/.local/lib/node_modules/$p/package.json; [[ -r $f ]] || continue
+            have=$(sed -nE '0,/"version"/s/.*"version": *"([^"]+)".*/\1/p' "$f")
+            if [[ ${new[$p]:-} ]]; then echo "$t $have -> ${new[$p]}"; unset "new[$p]"
+            elif starts "$t"; then echo "$t $have"; continue
+            else echo "$t $have does not start: installing it again"; fi
+            npm_get "$p" && first_run "$t" || r=1
+        done
+        # What you added with npm yourself. Never with "npm update": it also replaces the tools above, without their
+        # install step, and then they don't start any more.
+        for p in "${!new[@]}"; do echo "$p -> ${new[$p]}"; npm install -g --prefix "$HOME/.local" --no-fund --no-audit "$p@${new[$p]}" </dev/null || r=1; done
+        exit $r ;;
     first-login) # tools ticked in the installer
         m=${XDG_STATE_HOME:-$HOME/.local/state}/margay/tools-done; [[ -r /etc/margay/user-tools && ! -e $m ]] || exit 0
         echo "${b}Setting up the coding tools you picked in the installer${n}"

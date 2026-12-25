@@ -2,6 +2,9 @@
 # Boot an ISO or installed disk with the QEMU from the build chroot. Needs no root, only access to /dev/kvm.
 #   tools/vm.sh <name> [--iso file] [--disk file] [--fw bios|uefi|sb] [--mem MB] [--boot d|c] [--gpu gl]   (gl: 3D, needed by Hyprland)
 #   SIZE=2560x1600 tools/vm.sh ...   another screen size (standard: 1280x800; clicks keep using that scale)
+#   RTC=localtime tools/vm.sh ...    hardware clock in local time, like a PC with Windows (standard: utc)
+#   NVME=1 tools/vm.sh ...           the disk is an NVMe drive (nvme0n1p1) instead of vda1
+#   STICK=file tools/vm.sh ...       one more USB stick, writable (a file under out/)
 # Control it afterwards with tools/vmctl.py <name> ...
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"; B="$(dirname "$REPO")"; R="$B/root.x86_64"
@@ -12,7 +15,7 @@ while (($#)); do case $1 in
     --gpu) SHOW=(-vnc "unix:$B/out/vm/$NAME/vnc" -display egl-headless,rendernode=/dev/dri/renderD128 -device "virtio-vga-gl,$X") ;; esac; shift 2; done
 V="$B/out/vm/$NAME"; mkdir -p "$V"; rm -f "$V/vnc"
 # no bootindex without an ISO: with one, OVMF deletes boot entries made by the installer
-A=(-name "$NAME" -machine q35,smm=on -accel kvm -cpu host -smp 2 -m "$MEM" "${SHOW[@]}"
+A=(-name "$NAME" -machine q35,smm=on -accel kvm -cpu host -smp 2 -m "$MEM" -rtc "base=${RTC:-utc}" "${SHOW[@]}"
    -device virtio-tablet-pci -device virtio-keyboard-pci -device virtio-rng-pci
    -nic user,model=virtio-net-pci,id=net -audiodev "wav,id=a,path=$B/out/vm/$NAME/audio.wav" -device intel-hda -device hda-output,audiodev=a
    -qmp "unix:$B/out/vm/$NAME/qmp,server=on,wait=off" -serial "file:$B/out/vm/$NAME/serial.log" -daemonize
@@ -28,9 +31,10 @@ if [[ $FW != bios ]]; then
 fi
 # the ISO is attached as a USB stick, the way people will really boot it
 [[ -z $ISO ]] || A+=(-device qemu-xhci -drive "if=none,id=usb,format=raw,readonly=on,file=$B/out/$ISO" -device usb-storage,drive=usb,bootindex=1)
+[[ -z ${STICK:-} ]] || A+=(-device qemu-xhci,id=x2 -drive "if=none,id=stick,format=raw,file=$B/out/$STICK" -device "usb-storage,bus=x2.0,drive=stick,removable=on,serial=margay-stick")
 if [[ -n $DISK ]]; then
     [[ -f $B/out/$DISK ]] || truncate -s 25G "$B/out/$DISK"
-    A+=(-drive "if=none,id=hd,format=raw,discard=unmap,detect-zeroes=unmap,file=$B/out/$DISK" -device "virtio-blk-pci,drive=hd${ISO:+,bootindex=2}")
+    A+=(-drive "if=none,id=hd,format=raw,discard=unmap,detect-zeroes=unmap,file=$B/out/$DISK" -device "$([[ ${NVME:-} ]] && echo nvme,serial=margay-test || echo virtio-blk-pci),drive=hd${ISO:+,bootindex=2}")
 fi
 Q="$R/usr/lib" # the chroot's QEMU with the chroot's own libraries
 export __EGL_VENDOR_LIBRARY_DIRS="$R/usr/share/glvnd/egl_vendor.d" GBM_BACKENDS_PATH="$Q/gbm" LIBGL_DRIVERS_PATH="$Q/dri" QEMU_MODULE_DIR="$Q/qemu"

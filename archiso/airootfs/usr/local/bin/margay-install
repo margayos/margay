@@ -1,6 +1,25 @@
-#!/bin/sh
+#!/bin/bash
 # Start the graphical installer (live session only).
 [ -d /run/archiso ] || { notify-send "MargayOS is already installed"; exit 1; }
 pidof calamares >/dev/null && exit 0
+
+# The keyboard layout chosen in the installer must work at once: otherwise the passwords are typed with another layout
+# than the one they are asked with later. The installer tells systemd-localed, but desktops don't listen to that.
+use_layout() {
+    local layout variant options
+    { read -r layout; read -r variant; read -r options; } < <(for p in Layout Variant Options; do
+        busctl get-property org.freedesktop.locale1 /org/freedesktop/locale1 org.freedesktop.locale1 X11$p | sed 's/^s "\(.*\)"$/\1/'; done)
+    [[ $layout =~ ^[a-z0-9_,]+$ && $variant$options =~ ^[A-Za-z0-9_,:+-]*$ ]] || return
+    if [[ ${SWAYSOCK:-} ]]; then
+        local i='input type:keyboard' # one by one: a variant that doesn't fit the layout is refused
+        swaymsg "$i xkb_variant \"\"; $i xkb_layout $layout; $i xkb_options \"$options\"; $i xkb_variant \"$variant\""
+    else
+        hyprctl eval "hl.config({ input = { kb_layout = '$layout', kb_variant = '$variant', kb_options = '$options' } })"
+    fi >/dev/null
+}
+exec 3< <(exec gdbus monitor --system --dest org.freedesktop.locale1); watch=$!
+while read -r -u 3 change; do [[ $change != *X11Layout* ]] || use_layout; done &
+
 # gtk3 platform theme + dark GTK theme give Qt a dark palette (text drawn outside the stylesheet)
-exec sudo -E QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=gtk3 GTK_THEME=Adwaita:dark calamares
+sudo -E QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=gtk3 GTK_THEME=Adwaita:dark calamares 3<&-
+kill "$watch"

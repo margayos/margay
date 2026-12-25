@@ -48,7 +48,7 @@
         "format-ethernet": "\uf0e8 wired",
         "format-disconnected": "offline",
         "tooltip-format": "{ifname}: {essid} {ipaddr}",
-        "on-click": "foot -a margay-terminal -W 100x30 nmtui"
+        "on-click": "margay-settings network"
     },
     "cpu": { "interval": 10, "format": "cpu {usage}%" },
     "memory": { "interval": 10, "format": "mem {percentage}%" },

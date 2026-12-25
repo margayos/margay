@@ -240,24 +240,116 @@ def shortcuts_page():
     fill(); return p
 
 
+WRONG = "That password does not work"
+def wifi_list(p):
+    """Wi-Fi through NetworkManager's own library: no terminal, and the password is never part of a command."""
+    gi.require_version("NM", "1.0")
+    from gi.repository import NM
+    try: nm = NM.Client.new(None)
+    except GLib.Error: return
+    card = next((d for d in nm.get_devices() if d.get_device_type() == NM.DeviceType.WIFI), None)
+    if not card: return
+    p.nm = nm; login = getattr(NM, "80211ApSecurityFlags").KEY_MGMT_802_1X  # p.nm: it stops working when nothing holds it
+    p.group("Wi-Fi"); p.switch("Wi-Fi", "", nm.wireless_get_enabled(), lambda on: subprocess.run(["nmcli", "radio", "wifi", "on" if on else "off"]).returncode == 0)
+    near = p.group("Networks nearby"); rows = []; last = [None]; due = [0]
+    again = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Search again", css_classes=["flat"], valign=Gtk.Align.CENTER); near.set_header_suffix(again)
+
+    def name(ap): return NM.utils_ssid_to_utf8(ap.get_ssid().get_data()) if ap.get_ssid() else ""
+
+    def fill():
+        due[0] = 0; best = {}; on = card.get_active_access_point(); saved = [c for c in nm.get_connections() if c.get_setting_wireless()]
+        for ap in card.get_access_points():
+            n = name(ap)
+            if n and (n not in best or ap == on or (best[n] != on and ap.get_strength() > best[n].get_strength())): best[n] = ap
+        found = []
+        for n, ap in best.items():
+            secure = ap.get_wpa_flags() | ap.get_rsn_flags(); mine = [c for c in saved if ap.connection_valid(c)]  # not filter_connections(): it crashes from Python
+            found.append((n, min(4, ap.get_strength() // 20), "login" if secure & login else "password" if secure or ap.get_flags() & getattr(NM, "80211ApFlags").PRIVACY else "", ap == on, mine[0] if mine else None, ap))
+        found.sort(key=lambda f: (not f[3], not f[4], -f[1], f[0].lower())); up = card.get_state() == NM.DeviceState.ACTIVATED; now = [up] + [f[:5] for f in found]
+        if now == last[0]: return
+        last[0] = now
+        for r in rows: near.remove(r)
+        rows.clear()
+        for n, bars, lock, active, known, ap in found[:20]:
+            r = Adw.ActionRow(title=n, subtitle="Connected" if active and up else "Connecting…" if active else "Saved" if known else "" if lock else "Open: others nearby can listen in", use_markup=False, activatable=not active)
+            r.add_prefix(Gtk.Image(icon_name="network-wireless-signal-" + ("none", "weak", "ok", "good", "excellent")[bars] + "-symbolic"))
+            if lock: r.add_suffix(Gtk.Image(icon_name="channel-secure-symbolic", tooltip_text="Needs a password", css_classes=["dim-label"]))
+            if known:
+                b = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text="Forget this network", css_classes=["flat"], valign=Gtk.Align.CENTER)
+                b.connect("clicked", lambda _, c=known: c.delete_async(None, None)); r.add_suffix(b)
+            r.connect("activated", lambda _, n=n, lock=lock, known=known, ap=ap: join(n, lock, known, ap)); near.add(r); rows.append(r)
+        if not rows: r = Adw.ActionRow(title="Searching…" if nm.wireless_get_enabled() else "Wi-Fi is off"); near.add(r); rows.append(r)
+
+    def later(*_):  # many changes in a row: draw once
+        if not due[0]: due[0] = GLib.timeout_add(300, lambda: fill() and False)
+
+    def follow(start, finish, done, new=False):
+        """Start connecting. done("") when it works, else done(what went wrong)."""
+        def begun(_, result):
+            try: link = finish(result)
+            except GLib.Error as e: done(e.message); return
+            link = link[0] if isinstance(link, tuple) else link; over = [False]; reasons = []
+            watch = card.connect("state-changed", lambda _, new, old, reason: reasons.append(int(reason)))
+            def changed(*_):
+                state = link.get_state()
+                if over[0] or state not in (NM.ActiveConnectionState.ACTIVATED, NM.ActiveConnectionState.DEACTIVATED): return
+                over[0] = True; ok = state == NM.ActiveConnectionState.ACTIVATED; card.handler_disconnect(watch)
+                if not ok and new and link.get_connection(): link.get_connection().delete_async(None, None)  # don't keep a wrong password
+                R = NM.DeviceStateReason; wrong = {int(R.NO_SECRETS), int(R.SUPPLICANT_DISCONNECT), int(R.SUPPLICANT_FAILED), int(R.SUPPLICANT_TIMEOUT)}
+                done("" if ok else WRONG if wrong & set(reasons) else "Could not connect. Move closer to the router, or try again")
+            link.connect("notify::state", changed); changed()
+        start(begun)
+
+    def join(n, lock, known, ap):
+        if known:
+            def done(e):
+                if e == WRONG and lock == "password": ask(n, ap, known)
+                else: APP.toast(e or f"Connected to {n}")
+            APP.toast(f"Connecting to {n}…"); follow(lambda cb: nm.activate_connection_async(known, card, ap.get_path(), None, cb), nm.activate_connection_finish, done)
+        elif lock == "login": APP.toast("This network asks for a user name: fill it in under Wi-Fi Security"); start("nm-connection-editor", "--create", "--type=802-11-wireless")
+        elif lock: ask(n, ap)
+        else: APP.toast(f"Connecting to {n}…"); connect(n, "", ap, lambda e: APP.toast(e or f"Connected to {n}"))
+
+    def connect(n, password, ap, done):
+        c = NM.SimpleConnection.new(); w = NM.SettingWireless.new(); w.props.ssid = GLib.Bytes.new(n.encode()); w.props.hidden = ap is None; c.add_setting(w)
+        if password:
+            k = NM.SettingWirelessSecurity.new(); k.props.psk = password
+            if ap is None: k.props.key_mgmt = "wpa-psk"
+            c.add_setting(k)
+        follow(lambda cb: nm.add_and_activate_connection_async(c, card, ap.get_path() if ap else None, None, cb), nm.add_and_activate_connection_finish, done, new=True)
+
+    def ask(n="", ap=None, old=None):
+        d = Adw.Dialog(title=n or "Hidden network", content_width=400); g = Adw.PreferencesGroup(margin_top=12, margin_bottom=18, margin_start=18, margin_end=18, description="The saved password does not work any more" if old else "" if n else "This computer will ask for the network by name wherever you are, and others nearby can hear that")
+        who = Adw.EntryRow(title="Name of the network"); pw = Adw.PasswordEntryRow(title="Password"); go = Adw.ButtonRow(title="Connect"); go.add_css_class("suggested-action")
+        def attempt(*_):
+            net = n or who.get_text().strip(); secret = pw.get_text()
+            if not net or not go.get_sensitive(): return
+            if (n or secret) and not 8 <= len(secret.encode()) <= 64: g.set_description("A Wi-Fi password has at least 8 characters"); return
+            go.set_sensitive(False); go.set_title("Connecting…"); g.set_description("")
+            def done(error):
+                go.set_sensitive(True); go.set_title("Connect")
+                if error: g.set_description(error); pw.grab_focus()
+                else:
+                    if old: old.delete_async(None, None)
+                    d.close(); APP.toast(f"Connected to {net}")
+            connect(net, secret, ap, done)
+        go.connect("activated", attempt); pw.connect("entry-activated", attempt); who.connect("entry-activated", lambda *_: pw.grab_focus())
+        for x in ([] if n else [who]) + [pw, go]: g.add(x)
+        tv = Adw.ToolbarView(content=g); tv.add_top_bar(Adw.HeaderBar()); d.set_child(tv); d.present(APP.win); (pw if n else who).grab_focus()
+
+    def search(*_): last[0] = None; card.request_scan_async(None, None); later()
+    again.connect("clicked", search)
+    for s in ("access-point-added", "access-point-removed", "notify::active-access-point", "state-changed"): card.connect(s, later)
+    for s in ("connection-added", "connection-removed", "notify::wireless-enabled"): nm.connect(s, later)
+    search(); fill()
+    p.group(); p.row("Hidden network", "One that does not show its name", action=ask)
+
+
 def network_page():
-    p = Page("Network", "network-wireless-symbolic"); wifi = "wifi:" in out("nmcli", "-t", "-f", "TYPE,DEVICE", "device")
-    p.group("Connections")
-    if wifi: p.switch("Wi-Fi", "", out("nmcli", "radio", "wifi") == "enabled", lambda on: subprocess.run(["nmcli", "radio", "wifi", "on" if on else "off"]).returncode == 0)
-    p.row("Choose a network", "Wi-Fi networks and passwords", action=lambda: terminal("Networks", "nmtui"))
-    p.row("VPN and details", "Fixed addresses, VPN files, shared connections", action=lambda: start("nm-connection-editor"))
-    if wifi:
-        p.group("Wi-Fi networks nearby"); box = p.box; wait = p.row("Searching…")
-        def found(text):
-            box.remove(wait); seen = set()
-            for line in text.splitlines():
-                used, sig, sec, ssid = (re.split(r"(?<!\\):", line, maxsplit=3) + [""] * 4)[:4]; ssid = ssid.replace("\\:", ":")
-                if not ssid or ssid in seen or len(seen) > 14: continue
-                seen.add(ssid); r = Adw.ActionRow(title=ssid, subtitle=f"{sig}%  {'open' if not sec else sec}" + ("  connected" if used == "*" else ""), use_markup=False)
-                if used != "*": b = Gtk.Button(label="Connect", valign=Gtk.Align.CENTER); b.connect("clicked", lambda _, s=ssid: terminal("Wi-Fi", "nmcli", "--ask", "device", "wifi", "connect", s)); r.add_suffix(b)
-                box.add(r)
-            if not seen: box.add(Adw.ActionRow(title="No networks found"))
-        background(lambda: out("nmcli", "-t", "-f", "IN-USE,SIGNAL,SECURITY,SSID", "device", "wifi", "list", timeout=20), found)
+    p = Page("Network", "network-wireless-symbolic")
+    try: wifi_list(p)
+    except (ImportError, ValueError): p.group(); p.row("Choose a network", "Wi-Fi networks and passwords", action=lambda: terminal("Networks", "nmtui"))
+    p.group("Connections"); p.row("VPN and details", "Fixed addresses, VPN files, shared connections", action=lambda: start("nm-connection-editor"))
     p.group("Bluetooth")
     if os.path.isdir("/sys/class/bluetooth") and os.listdir("/sys/class/bluetooth"):
         p.switch("Bluetooth", "", "Powered: yes" in out("bluetoothctl", "show"), lambda on: "succeeded" in out("bluetoothctl", "power", "on" if on else "off"))
@@ -398,7 +490,7 @@ class App(Adw.Application):
         side = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.list)); side.add_top_bar(Adw.HeaderBar())
         self.toasts = Adw.ToastOverlay(child=self.stack); main = Adw.ToolbarView(content=self.toasts); main.add_top_bar(Adw.HeaderBar(show_title=True))
         self.content = Adw.NavigationPage(title="Look", child=main)
-        split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(title="Settings", child=side), content=self.content, min_sidebar_width=230); self.win.set_content(split)
+        split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(title="Settings", child=side), content=self.content, min_sidebar_width=256); self.win.set_content(split)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640sp")); narrow.add_setter(split, "collapsed", True); self.win.add_breakpoint(narrow); self.win.set_size_request(360, 300)
         self.list.connect("row-selected", lambda _, r: r and (self.show(PAGES[r.get_index()][0]), split.set_show_content(True)))
         self.list.select_row(self.list.get_row_at_index([k for k, _ in PAGES].index(self.want))); self.win.present()

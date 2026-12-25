@@ -2,15 +2,36 @@
 # Make a disk image laid out like a Windows PC, to test dual booting (no Microsoft code in it).
 #   tools/mock-windows.sh <pwfile> <image under out/> [gpt|mbr] [plain|free|bitlocker|bitlocker-free|hibernated|laptop]
 #     laptop: EFI, BitLocker Windows, BitLocker data, Ubuntu (ext4), recovery: for "Replace a partition"
+#   tools/mock-windows.sh <pwfile> <image under out/> laptop <file from sfdisk -d>
+#     the same, but with the exact layout and size of a real computer (the empty space costs nothing)
+#     EFI_LABEL=, RE_LABEL= and UBUNTU_VERSION= set the names it shows
 #   tools/mock-windows.sh <pwfile> <image under out/> check     compare the data with what was written
 # "Windows" starts as an EFI shell that prints a line; on mbr it is the
 # boot sector mkfs.ntfs writes, which says "This is not a bootable disk".
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"; B="$(dirname "$REPO")"
 PW="$1"; IMG="$B/out/$2"; TABLE="${3:-gpt}"; KIND="${4:-plain}"
-sudo -S -p '' unshare -m bash -s "$IMG" "$TABLE" "$KIND" "$B" < <(cat "$PW"; echo; cat <<'ROOT'
+LAYOUT=; [[ $TABLE != laptop ]] || LAYOUT=$(cat "$KIND")
+sudo -S -p '' unshare -m env LAYOUT="$LAYOUT" EFI_LABEL="${EFI_LABEL:-}" RE_LABEL="${RE_LABEL:-}" UBUNTU_VERSION="${UBUNTU_VERSION:-}" bash -s "$IMG" "$TABLE" "$KIND" "$B" < <(cat "$PW"; echo; cat <<'ROOT'
 set -euo pipefail
 IMG=$1 TABLE=$2 KIND=$3 B=$4
+sums() { # of partitions 2, 3, 4 and 6, reading only the parts of the image that hold data
+    sync "$IMG"; sfdisk -J "$IMG" | python3 -c '
+import hashlib, json, os, sys
+f = os.open(sys.argv[1], os.O_RDONLY); B = 1 << 20; zero = bytes(B)
+for p in json.load(sys.stdin)["partitiontable"]["partitions"]:
+    n = int(p["node"][len(sys.argv[1]):].lstrip("p")); at = p["start"] * 512; end = at + p["size"] * 512; h = hashlib.sha256()
+    if n not in (2, 3, 4, 6): continue
+    while at < end:
+        try: d = os.lseek(f, at, os.SEEK_DATA)
+        except OSError: break
+        at = max(at, d - (d - p["start"] * 512) % B)
+        if at >= end: break
+        b = os.pread(f, min(B, end - at), at)
+        if b != zero[:len(b)]: h.update(b"%d:" % (at - p["start"] * 512) + b)
+        at += len(b)
+    print(n, h.hexdigest())' "$IMG"
+}
 M=$(mktemp -d); trap 'cd /; umount "$M" 2>/dev/null || true; [ -z "${L:-}" ] || losetup -d "$L"; rmdir "$M"' EXIT
 if [[ $TABLE == check ]]; then
     L=$(losetup -Pf --show --read-only "$IMG"); udevadm settle
@@ -24,22 +45,28 @@ if [[ $TABLE == check ]]; then
         esac
     done
     if [[ -f $IMG.sums ]]; then # laptop: compare the partitions the installer must leave alone, byte by byte
-        t=$(mktemp -d); for p in 2 3 4 6; do sha256sum < "${L}p$p" > "$t/$p" & done; wait
-        cat "$t"/{2,3,4,6} | cmp -s - "$IMG.sums" && echo "Partitions 2, 3, 4 and 6: every byte unchanged" || { echo "CHANGED: partition 2, 3, 4 or 6"; bad=1; }
+        sums | cmp -s - "$IMG.sums" && echo "Partitions 2, 3, 4 and 6: every byte unchanged" || { echo "CHANGED: partition 2, 3, 4 or 6"; bad=1; }
         keep() { grep -E 'p[12346] :' | sed 's/loop[0-9]*//'; }
         cmp -s <(sfdisk -d "$L" | keep) <(keep < "$IMG.table") && echo "Partition table: the others kept their place and ID" || { echo "CHANGED: partition table"; bad=1; }
-        rm -r "$t"
     fi
     exit ${bad:-0}
 fi
 [[ ! -e $IMG ]] || { echo "$IMG exists"; exit 1; }
+[[ $TABLE != laptop ]] || KIND=laptop
 if [[ $KIND == laptop ]]; then
+  EFI=SYSTEM REC=Recovery UBUNTU=26.04
+  if [[ $TABLE == laptop ]]; then
+    truncate -s $((($(sed -n 's/^last-lba: //p' <<< "$LAYOUT") + 34) * 512)) "$IMG"
+    sed -E '/^(label-id|device):/d; s/ uuid=[0-9A-Fa-f-]+,?//; s/, *$//' <<< "$LAYOUT" | sfdisk -q "$IMG"
+    EFI=${EFI_LABEL:-SYSTEM} REC=${RE_LABEL:-Recovery} UBUNTU=${UBUNTU_VERSION:-26.04.1}
+  else
     truncate -s 30G "$IMG"
     sgdisk -n 1:0:+260M -t 1:EF00 -c 1:"EFI system partition" -n 2:0:+16M -t 2:0C01 -c 2:"Microsoft reserved partition" \
         -n 3:0:+4G -t 3:0700 -c 3:"Basic data partition" -n 4:0:+300M -t 4:0700 -c 4:"Basic data partition" \
         -n 5:0:+24G -t 5:8300 -n 6:0:+500M -t 6:2700 "$IMG" >/dev/null
+  fi
     L=$(losetup -Pf --show "$IMG"); udevadm settle
-    mkfs.vfat -F32 -s1 -n SYSTEM "${L}p1" >/dev/null; mount "${L}p1" "$M"; mkdir -p "$M"/EFI/{Microsoft/Boot,Boot,ubuntu}
+    mkfs.vfat -F32 -s1 -n $EFI "${L}p1" >/dev/null; mount "${L}p1" "$M"; mkdir -p "$M"/EFI/{Microsoft/Boot,Boot,ubuntu}
     for f in Microsoft/Boot/bootmgfw.efi Boot/bootx64.efi ubuntu/shimx64.efi ubuntu/grubx64.efi; do head -c 1M /dev/urandom > "$M/EFI/$f"; done
     { printf regf; printf 'Windows 11' | iconv -t UTF-16LE; head -c 20000 /dev/urandom; } > "$M/EFI/Microsoft/Boot/BCD"; head -c 25M /dev/urandom > "$M/EFI/Microsoft/Boot/fonts.bin"
     root=$(cat /proc/sys/kernel/random/uuid) # the way Ubuntu writes it: the start menu must leave a replaced Ubuntu out
@@ -57,11 +84,11 @@ with open(sys.argv[1],'r+b') as f:
 PY
     done
     mkfs.ext4 -q -F -U "$root" "${L}p5"; mount "${L}p5" "$M"; mkdir -p "$M"/{etc,boot/grub,usr/lib,home/me,bin,lib}
-    printf 'NAME="Ubuntu"\nID=ubuntu\nPRETTY_NAME="Ubuntu 26.04 LTS"\nVERSION_ID="26.04"\n' | tee "$M/etc/os-release" > "$M/usr/lib/os-release"
-    printf 'DISTRIB_ID=Ubuntu\nDISTRIB_RELEASE=26.04\nDISTRIB_DESCRIPTION="Ubuntu 26.04 LTS"\n' > "$M/etc/lsb-release"
+    printf 'NAME="Ubuntu"\nID=ubuntu\nPRETTY_NAME="Ubuntu %s LTS"\nVERSION_ID="%s"\n' $UBUNTU ${UBUNTU%.?} | tee "$M/etc/os-release" > "$M/usr/lib/os-release"
+    printf 'DISTRIB_ID=Ubuntu\nDISTRIB_RELEASE=%s\nDISTRIB_DESCRIPTION="Ubuntu %s LTS"\n' ${UBUNTU%.?} $UBUNTU > "$M/etc/lsb-release"
     touch "$M/boot/grub/grub.cfg" "$M/boot/vmlinuz-6.14.0-28-generic" "$M/lib/ld-linux.so.2" "$M/bin/sh"; umount "$M"
-    mkfs.ntfs -q -Q -F -p "$(cat "/sys/class/block/${L##*/}p6/start")" -H 255 -S 63 -L Recovery "${L}p6"
-    for p in 2 3 4 6; do sha256sum < "${L}p$p"; done > "$IMG.sums"; sfdisk -d "$L" > "$IMG.table"; chmod 644 "$IMG".{sums,table}; chown "$(stat -c %u:%g "$B/out")" "$IMG"
+    mkfs.ntfs -q -Q -F -p "$(cat "/sys/class/block/${L##*/}p6/start")" -H 255 -S 63 -L $REC "${L}p6"
+    sums > "$IMG.sums"; sfdisk -d "$L" > "$IMG.table"; chmod 644 "$IMG".{sums,table}; chown "$(stat -c %u:%g "$B/out")" "$IMG"
     lsblk -no NAME,SIZE,FSTYPE "$L"; exit
 fi
 truncate -s 60G "$IMG"

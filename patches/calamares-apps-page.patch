@@ -49,7 +49,7 @@ diff -ru b/src/modules/netinstall/Config.cpp c/src/modules/netinstall/Config.cpp
 +    if ( gs->contains( "hasInternet" ) && !gs->value( "hasInternet" ).toBool() )
 +    {
 +        s += QStringLiteral( "<br/><b>" )
-+            + tr( "There was no internet connection when the installer started. Without one, apps are skipped." )
++            + tr( "There was no internet connection when the installer started. Click the network symbol in the bar at the top to connect: without internet, apps are skipped." )
 +            + QStringLiteral( "</b>" );
 +    }
 +    return s;

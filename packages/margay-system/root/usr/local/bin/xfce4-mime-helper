@@ -1,0 +1,12 @@
+#!/bin/sh
+# Files (Thunar) and other Xfce apps ask this program which terminal, browser or mail app to start.
+# Without it, "Open Terminal Here" only shows an error.
+[ -x /usr/bin/xfce4-mime-helper ] && exec /usr/bin/xfce4-mime-helper "$@"
+[ "$1" = --launch ] || exit 1
+case $2 in
+    TerminalEmulator) if [ -n "$3" ]; then exec xdg-terminal-exec sh -c "$3"; else exec xdg-terminal-exec; fi ;;
+    WebBrowser)       exec xdg-open "${3:-about:blank}" ;;
+    MailReader)       exec xdg-open "${3:-mailto:}" ;;
+    FileManager)      exec xdg-open "${3:-$HOME}" ;;
+    *)                exit 1 ;;
+esac
