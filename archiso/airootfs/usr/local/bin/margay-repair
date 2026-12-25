@@ -1,7 +1,7 @@
 #!/bin/bash
 # Repair an installed MargayOS from the live USB.
 set -uo pipefail
-[[ $EUID == 0 ]] || exec sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR "$0" "$@" # the file manager needs the screen
+[[ $EUID == 0 ]] || exec sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR,SWAYSOCK,HYPRLAND_INSTANCE_SIGNATURE "$0" "$@" # the file manager needs the screen
 b=$'\e[1;35m' n=$'\e[0m' T=/run/margay-repair
 [[ -d /run/archiso ]] || { echo "This is for the live USB. On an installed system use Settings > Updates and undo."; read -r _; exit 1; }
 close() { umount -R -q "$T" 2>/dev/null || umount -R -l -q "$T" 2>/dev/null; cryptsetup close margay-repair 2>/dev/null; }
@@ -26,6 +26,16 @@ open_system() { # finds the disk, asks for its password, mounts everything
         while read -r m; do chroot "$T" mount "$m"; done < <(awk '$2=="/boot/efi"{print $2}' "$T/etc/fstab")
     else chroot "$T" mount -a; fi
     echo "Opened: $(. "$T/etc/os-release"; echo "$PRETTY_NAME") on $(cat "$T/etc/hostname")"
+    # From here on, type with the keyboard of the installed system: a new password has to fit its login screen.
+    # The disk password above is different: the start menu always hears a US keyboard.
+    xkb() { sed -nE "s/.*\"Xkb$1\"[[:space:]]+\"([^\"]*)\".*/\1/p" "$T/etc/X11/xorg.conf.d/00-keyboard.conf" 2>/dev/null; }
+    d=$(xkb Layout) t=$(xkb Variant)
+    [[ ! $d || $d$t == us ]] || { . /usr/local/lib/margay-live-keyboard; use_layout "$d" "$t" "$(xkb Options)" && echo "Keyboard as in the installed system: $d $t"; }
+    [[ $d != *,* ]] || echo "Alt+Shift switches between the two."
+}
+beside() { # this window floats: let it make room, or the file manager opens behind it
+    if [[ ${SWAYSOCK:-} ]]; then swaymsg floating disable
+    elif hyprctl activewindow -j | grep -q '"floating": true'; then hyprctl dispatch 'hl.dsp.window.float({ action = "toggle" })'; fi >/dev/null 2>&1
 }
 inside() { chroot "$T" /usr/bin/env PATH=/usr/local/bin:/usr/bin "$@"; }
 echo "${b}Margay repair${n}   Nothing is changed until you choose something below."
@@ -50,10 +60,10 @@ M
                echo; echo "${b}Done.${n} Restart without the USB stick."
                ! inside mokutil --list-new 2>/dev/null | grep -q Fingerprint ||
                    echo "A blue screen comes first and waits only 10 seconds: press any key, then choose Enroll MOK, Continue and Yes. The password is ${b}margay${n}."; } ;;
-        2) awk -F: '$3>=1000 && $3<60000{print "  "$1}' "$T/etc/passwd"; read -rp "User name: " u; inside passwd "$u" && inside faillock --user "$u" --reset ;;
+        2) awk -F: '$3>=1000 && $3<60000{print "  "$1}' "$T/etc/passwd"; read -rp "User name: " u; inside passwd "$u" && inside faillock --user "$u" --reset; sync ;;
         3) inside margay-rollback && {
                echo "${b}Restart without the USB stick.${n} Login passwords are the ones from that day too."; read -rp "Press Enter to close. " _; break; } ;; # what is open here is now the old system
-        4) echo "Close the file manager to come back here."; dbus-run-session thunar "$T/home" >/dev/null 2>&1 || ls "$T/home" ;;
+        4) echo "Close the file manager to come back here."; beside; dbus-run-session thunar "$T/home" >/dev/null 2>&1 || ls "$T/home" ;;
         5) echo "Type exit to come back."; inside zsh -l ;;
         6|q) break ;;
     esac

@@ -15,7 +15,7 @@ if [ -d /run/archiso ]; then
     done
     case $choice in
         Install*) exec margay-install ;;
-        Repair*) exec foot -a margay-terminal -W 100x30 -T "Margay repair" sudo margay-repair ;;
+        Repair*) exec foot -a margay-terminal -W 100x30 -T "Margay repair" margay-repair ;;
         Show*) exec margay-menu help ;;
         *) notify-send -i "$cat" "Install any time" "Click Install in the top bar, or press SUPER + I." ;;
     esac

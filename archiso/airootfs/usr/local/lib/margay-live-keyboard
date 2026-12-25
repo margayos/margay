@@ -1,0 +1,12 @@
+# shellcheck shell=bash
+# use_layout LAYOUT VARIANT OPTIONS: change the keyboard of the live desktop. Read by margay-install and margay-repair.
+use_layout() {
+    local layout=$1 variant=$2 options=$3
+    [[ $layout =~ ^[a-z0-9_,]+$ && $variant$options =~ ^[A-Za-z0-9_,:+-]*$ ]] || return
+    if [[ ${SWAYSOCK:-} ]]; then
+        local i='input type:keyboard' # one by one: a variant that doesn't fit the layout is refused; quoted: a comma starts a new command
+        swaymsg "$i xkb_variant \"\"; $i xkb_layout \"$layout\"; $i xkb_options \"$options\"; $i xkb_variant \"$variant\""
+    else
+        hyprctl eval "hl.config({ input = { kb_layout = '$layout', kb_variant = '$variant', kb_options = '$options' } })"
+    fi >/dev/null
+}

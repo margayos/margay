@@ -1,0 +1,15 @@
+KPMcore makes encrypted partitions with 4096-byte blocks, and cryptsetup refuses a partition that is not a multiple of
+that. "Install alongside" gave it whatever was left of the Windows partition, so on some disks the installation failed.
+--- a/src/modules/partition/core/KPMHelpers.cpp
++++ b/src/modules/partition/core/KPMHelpers.cpp
+@@ -88,6 +88,10 @@
+                              const QString& passphrase,
+                              PartitionTable::Flags flags )
+ {
++    // Leave the last few sectors out when the size is not a multiple of 4096 bytes
++    const qint64 block = qMax( qint64( 1 ), qint64( 4096 ) / qint64( device.logicalSize() ) );
++    lastSector -= ( lastSector - firstSector + 1 ) % block;
++
+     PartitionRole::Roles newRoles = role.roles();
+     if ( !role.has( PartitionRole::Luks ) )
+     {

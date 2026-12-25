@@ -17,8 +17,9 @@ done
 #  - last page: with Secure Boot on, explain the blue screen that comes after the restart
 #  - progress text: show what a step is doing (long downloads looked frozen), in words people understand
 #  - keyboards with a second layout (Russian, Greek...): set the key that switches between the two
+#  - encrypted partitions: round the size, cryptsetup refuses some sizes otherwise
 # Raise REL after changing any of this.
-REL=104
+REL=105
 if ! grep -q "^pkgrel=$REL$" calamares/PKGBUILD; then
     git -c safe.directory='*' -C calamares checkout -q PKGBUILD
     # we need packagechooser for the browser page and netinstall for the apps page
@@ -34,6 +35,7 @@ prepare() { # margay-fixes
   patch -p1 -i /margay/patches/calamares-finish.patch
   patch -p1 -i /margay/patches/calamares-status.patch
   patch -p1 -i /margay/patches/calamares-keyboard.patch
+  patch -p1 -i /margay/patches/calamares-luks-size.patch
   cd src/modules
   sed -i 's/setPen( Qt::black )/setPen( QColor( "#F3E6CF" ) )/' partition/gui/PartitionLabelsView.cpp
   sed -i -E 's/partition\["fs"\] (== "btrfs"|in \("btrfs")/partition["fs"].lower() \1/' {bootloader,fstab,grubcfg,initcpiocfg}/main.py

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Drive a VM from vm.sh:  vmctl.py NAME ACTION [ARG...] [ACTION ARG...]
-shot FILE | key super-d | type TEXT | click X Y (0-1280,0-800) | rclick X Y (right button) | scroll STEPS (down; negative: up) | wait SECONDS | net on/off (network cable) | reset | quit"""
+shot FILE | key super-d | type TEXT | click X Y (0-1280,0-800) | rclick X Y (right button) | drag X1 Y1 X2 Y2 | scroll STEPS (down; negative: up) | wait SECONDS | net on/off (network cable) | reset | quit"""
 import json, os, socket, struct, sys, time
 B = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 name, args = sys.argv[1], sys.argv[2:]
@@ -22,6 +22,12 @@ def pointer(x, y, btn="left"):
     cmd("input-send-event", events=ev); time.sleep(.1)
     for d in (True, False):
         cmd("input-send-event", events=[{"type": "btn", "data": {"button": btn, "down": d}}]); time.sleep(.08)
+def drag(x1, y1, x2, y2, steps=12):
+    at = lambda x, y: cmd("input-send-event", events=[{"type": "abs", "data": {"axis": a, "value": int(v * 32767 / m)}} for a, v, m in (("x", x, 1280), ("y", y, 800))])
+    button = lambda down: cmd("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}])
+    at(x1, y1); time.sleep(.15); button(True); time.sleep(.15)
+    for i in range(1, steps + 1): at(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps); time.sleep(.03)
+    time.sleep(.1); button(False); time.sleep(.1)
 def vnc_shot(out):
     """With 3D graphics QEMU's own screendump has nothing to show: ask over VNC."""
     from PIL import Image
@@ -51,6 +57,7 @@ while i < len(args):
             elif c.isupper(): press(["shift", c.lower()])
             else: press([SYM.get(c, c)])
     elif a in ("click", "rclick"): pointer(float(nxt()), float(nxt()), "left" if a == "click" else "right")
+    elif a == "drag": drag(*(float(nxt()) for _ in range(4)))
     elif a == "scroll":
         n = int(nxt())
         for d in (True, False) * abs(n):

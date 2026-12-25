@@ -107,7 +107,10 @@ bcd() { printf 'regf'; printf 'Windows 11' | iconv -t UTF-16LE; head -c 20000 /d
 if [[ $TABLE == gpt ]]; then
     mkfs.vfat -F32 -s1 -n SYSTEM "${L}p1" >/dev/null; mount "${L}p1" "$M"
     mkdir -p "$M"/EFI/{Microsoft/Boot,Boot}
-    pkg=$(ls "$B"/root.x86_64/var/cache/pacman/pkg/edk2-shell-*.pkg.tar.zst | tail -1)
+    efi_shell() { ls "$B"/root.x86_64/var/cache/pacman/pkg/edk2-shell-*.pkg.tar.zst 2>/dev/null | tail -1; }
+    pkg=$(efi_shell) || { # an ISO build empties the download folder
+        "$B/root.x86_64/usr/bin/arch-chroot" "$B/root.x86_64" pacman -Sw --noconfirm edk2-shell </dev/null >/dev/null
+        pkg=$(efi_shell) || { echo "The EFI shell could not be downloaded into the build chroot (package edk2-shell)"; exit 1; }; }
     tar --zstd -xOf "$pkg" usr/share/edk2-shell/x64/Shell_Full.efi > "$M/EFI/Microsoft/Boot/bootmgfw.efi"
     cp "$M/EFI/Microsoft/Boot/bootmgfw.efi" "$M/EFI/Boot/bootx64.efi"
     bcd > "$M/EFI/Microsoft/Boot/BCD"; head -c 25M /dev/urandom > "$M/EFI/Microsoft/Boot/fonts.bin"
@@ -144,6 +147,7 @@ else
     umount "$M"
 fi
 ntfs $REC Recovery
+chown --reference="$B/out" "$IMG" # the VMs run without root
 sync; lsblk -no NAME,SIZE,FSTYPE,LABEL "$L"; echo "MOCK_OK $(du -h "$IMG" | cut -f1)"
 ROOT
 )

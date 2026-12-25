@@ -126,6 +126,9 @@ def folders(s):
             to = theme / f"{n}x{n}/places"; to.mkdir(parents=True, exist_ok=True)
             for f in (source / f"{n}x{n}/places").glob("*-yellow*.svg"):
                 (to / f.name.replace("-yellow", "", 1)).write_text(re.sub("|".join(tint), lambda m: tint[m[0].lower()], f.read_text(), flags=re.I))
+            for f in (source / f"{n}x{n}/places").iterdir():  # names without a colour, such as folder-publicshare: links to a blue icon
+                own = f.resolve().name.replace("-blue", "", 1)
+                if f.is_symlink() and (to / own).exists() and not (to / f.name).exists(): (to / f.name).symlink_to(own)
         (theme / "index.theme").write_text(index)
     return theme.name
 

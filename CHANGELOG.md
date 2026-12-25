@@ -31,6 +31,13 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - The installer's text stood still while apps were downloading. Now it counts them.
 - *Open Terminal Here* in the file manager did nothing.
 - Claude Code no longer started after `margay-update`.
+- *Install alongside* stopped with an error on some disks when encryption was ticked.
+- The login screen did not know every key of the chosen keyboard, so a password with a letter such as ß, or with Russian
+  letters, was refused. Now it types the same as the desktop, and Alt+Shift switches there too.
+- On older computers, the installer could not switch to a second keyboard layout, such as Russian next to English.
+- The repair tool on the USB stick now uses the keyboard of the installed system, so a new login password fits.
+- *Copy files off* in the repair tool did not open the file manager.
+- The *Public* folder stayed blue in every other accent colour.
 
 ### Tested
 
@@ -39,7 +46,12 @@ In virtual machines:
 - An installation with Secure Boot and an encrypted disk, next to a stand-in Windows. Every byte of the Windows
   partitions stayed the same.
 - A signed update, going back to the undo point before it, and starting again after a missed blue screen.
-- The repair tool on the USB stick: starting again after the start files were deleted, and a new login password.
+- The same with *Install alongside*: Windows was shrunk to half its size and kept every file.
+- An old-style computer: BIOS, 2 GB of memory, no 3D graphics, encrypted, with easy mode. It uses 500 MB of memory after
+  the login.
+- German and Russian keyboards, from the installer through the login to the desktop.
+- The repair tool on the USB stick: starting again after the start files were deleted, a new login password, and copying
+  files off.
 - `tools/write-usb.sh` with a good stick, a bad one, one that is too small, and a damaged image.
 
 ### Before it goes public
