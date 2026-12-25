@@ -35,5 +35,11 @@ Open an issue. Include your computer's model: *Settings > About* shows it. For s
 
 ## Licence
 
-[MIT](LICENSE) for MargayOS's own files. The packages it installs have their own licences. MargayOS is based on Arch Linux
-and isn't affiliated with it.
+[MIT](LICENSE) for MargayOS's own files: scripts, settings, theme and artwork. There are three exceptions:
+
+- The patches in `patches/` follow the licence of the program they change (Calamares: GPL-3.0-or-later).
+- The fonts are under the SIL Open Font License: [Dela Gothic One](branding/font/OFL.txt) and the
+  [website's fonts](docs/site/fonts/LICENSES.txt).
+- Every package on the ISO keeps its own licence, listed on an installed system in `/usr/share/licenses`.
+
+MargayOS is based on Arch Linux and isn't affiliated with it.

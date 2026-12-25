@@ -19,8 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-This covers the files of MargayOS itself: scripts, settings, theme, artwork. The patches
-in patches/ follow the licence of the program they change (Calamares:
-GPL-3.0-or-later). Every package on the ISO keeps its own licence, listed on
-an installed system in /usr/share/licenses.
