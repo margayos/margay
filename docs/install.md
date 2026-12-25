@@ -17,11 +17,13 @@ space.
    - Windows: Rufus, in *DD mode*, or balenaEtcher.
    - Linux: `sudo dd if=margayos-<date>-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync`.
      Find the right `/dev/sdX` with `lsblk`: the wrong one erases that disk.
+   - Linux, the safer way: our script [write-usb.sh](../tools/write-usb.sh). It offers USB drives only, and checks the
+     stick afterwards.
 
 ## 3. Try it
 
 Start the computer from the stick (often F12, F9 or Esc right after switching it on). Check Wi-Fi, sound, the touchpad
-and sleep. Nothing on your computer changes until you install.
+and sleep. Without a network cable, it offers you Wi-Fi first. Nothing on your computer changes until you install.
 
 **Secure Boot on?** The first start shows a blue screen with an error. Press Enter on *OK*, then any key within
 10 seconds. Choose *Enroll key from disk*, `MARGAY_EFI`, `ENROLL_THIS_KEY.cer`, *Continue*, *Yes*, *Reboot*.
@@ -62,12 +64,13 @@ untick them for a smaller system. The rest needs internet. The page adds up the 
 ![The Apps page: groups with tick boxes and sizes. Three coding tools are ticked, and the total is shown below the list.](site/img/shots/install-apps.webp)
 
 If a download fails, the installation carries on. The first login tells you which apps are missing and how to add them.
-*Settings > Apps* has the same list later.
+*Settings > Apps and coding* has the same list later.
 
 ## 6. First start
 
 - **Secure Boot on?** The blue screen comes back once: *Enroll MOK*, *Continue*, *Yes*, password `margay`. It waits only
-  10 seconds. If you miss it: *Enroll key from disk*, then `EFI/`, `margay/`, `MOK.cer`.
+  10 seconds. If you miss it, the next start says *Verification failed*: press Enter, then any key. Choose *Enroll key
+  from disk*, the computer's own disk (its name often starts with `SYSTEM`), then `EFI/`, `margay/`, `MOK.cer`.
 
   ![The blue screen, with a menu of four choices: Continue boot, Enroll MOK, Enroll key from disk, Enroll hash from disk. Enroll MOK is selected.](site/img/shots/install-key.webp)
 

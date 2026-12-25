@@ -12,7 +12,8 @@ A light, private, Arch-based desktop for people who build things.
 
 - **Safe from the first start:** hardened kernel, firewall, AppArmor, encrypted DNS, a different device address on every
   network, no telemetry. Full-disk encryption is one tick in the installer.
-- **Light:** runs with 2 GB of memory. In our test installs it uses about 650 MB after login and about 5 GB of disk.
+- **Light:** runs with 2 GB of memory. In our test installs it uses about 700 MB after login (500 MB on an old
+  computer with the simpler desktop) and about 5 GB of disk.
 - **Made for code:** compilers, containers and editors are included, and coding agents are one tick away. `margay-agent`
   runs an agent in a box where it can only change the project you give it.
 - **Yours:** windows side by side or classic, ten colours, light or dark, two kernels, 78 optional apps. Choose in the
