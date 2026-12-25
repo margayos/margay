@@ -34,12 +34,12 @@ An installed MargayOS gets every update as it comes. A release is a new download
 
 ### Tested
 
-In virtual machines, with the test build before these last four fixes:
+In virtual machines:
 
 - An installation with Secure Boot and an encrypted disk, next to a stand-in Windows. Every byte of the Windows
   partitions stayed the same.
 - A signed update, going back to the undo point before it, and starting again after a missed blue screen.
-- *Fix startup* in the repair tool on the USB stick, after deleting the start files.
+- The repair tool on the USB stick: starting again after the start files were deleted, and a new login password.
 - `tools/write-usb.sh` with a good stick, a bad one, one that is too small, and a damaged image.
 
 ### Before it goes public
