@@ -52,6 +52,8 @@ leads nowhere. Its parts:
 - `docs/site/site.css` and `page.js`: the shared look and movement, edited in place.
 - *Install* and *Using it* are made from `docs/install.md` and `docs/using.md`, *Releases* from `CHANGELOG.md`, the
   shortcuts and the app list from the system's own files. Change those, then run the script.
+- Screenshots: `python3 branding/site/add_shots.py <folder with PNG files>` brings them in (it needs Pillow). Describe each
+  one in `branding/site/shots.json`, then run `make_site.py`. The home page shows them once there is at least one.
 - `branding/site/download.json`: fill it in for a release (`version`, `size`, `url`, `checksums`), and the Download page
   shows the button instead of "Not yet".
 

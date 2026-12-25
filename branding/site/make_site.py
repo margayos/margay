@@ -6,7 +6,8 @@
    A page starts with a comment holding its title and description. Inside it can use:
      <!--cat mood=happy cls=f-->    the cat (tag=g inside another drawing)
      <!--guide docs/using.md-->     a guide, with its table of contents
-     <!--if release-->..<!--else-->..<!--end-->   depends on "version" in download.json"""
+     <!--if release-->..<!--else-->..<!--end-->   depends on "version" in download.json
+     <!--if shots-->..<!--end-->    only when there are screenshots (add_shots.py brings them in)"""
 import html, json, re, sys
 from pathlib import Path
 here = Path(__file__).resolve().parent; top = here.parents[1]; out = Path(sys.argv[1]) if len(sys.argv) > 1 else top/"docs/site"
@@ -18,6 +19,7 @@ REPO = "https://github.com/margayos/margay"
 system = top/"packages/margay-system/root"
 groups = json.load(open(system/"usr/share/margay/apps.json"))
 release = json.load(open(sys.argv[2] if len(sys.argv) > 2 else here/"download.json"))
+shots = json.load(open(here/"shots.json"))   # made by add_shots.py
 esc = lambda t: html.escape(t, False)
 
 # ---------- drawings ----------
@@ -39,6 +41,18 @@ def keyboard():
         for t in letters: s += key(x, 16 + i*43, w, t, t.lower()); x += w + 6.6
         if x < 440: s += key(x, 16 + i*43, 464 - x, "" if i == 1 else "Shift", "enter" if i == 1 else "shift")
     return s + key(16, 145, 92, "SUPER", "meta", "hot") + key(114.6, 145, 240, "", " ") + key(361.2, 145, 48, "F1", "f1") + key(415.8, 145, 48.2, "Esc", "escape")
+
+# ---------- screenshots ----------
+def picture(name, sizes):
+    s = shots[name]; at = f"img/shots/{name}"
+    return (f'<a class="shot" href="{at}.webp"><img src="{at}.webp" srcset="{at}-small.webp {s["w"]//2}w, {at}.webp {s["w"]}w" sizes="{sizes}" '
+            f'width="{s["w"]}" height="{s["h"]}" loading="lazy" alt="{html.escape(s["alt"])}"></a>')
+def views():
+    """The ones with a "tab" are on the home page, in this order."""
+    names = [n for n, s in shots.items() if s.get("tab")]
+    return ('<fieldset class="views"><legend class="sr">Screenshots</legend>'
+            + "".join(f'<label><input class="sr" type="radio" name="v"{" checked" if i == 0 else ""}><span>{esc(shots[n]["tab"])}</span></label>' for i, n in enumerate(names))
+            + '</fieldset>\n  <div class="shots"><!--cat mood=curious cls=f-->' + "".join(picture(n, "(max-width:1380px) 90vw, 1240px") for n in names) + "</div>")
 
 # ---------- guides: the part of Markdown they use ----------
 slug = lambda t: re.sub(r"\s", "-", re.sub(r"[^\w\s-]", "", t.lower()))   # the same names GitHub gives them
@@ -63,6 +77,7 @@ def md(text):
             while not L[j].startswith("```"): j += 1
             s += '<pre class="cmd" tabindex="0">' + re.sub(r"(?m)((?:^|\s)#.*)$", r"<i>\1</i>", esc("\n".join(L[i+1:j]))) + "</pre>"; j += 1
         elif m := re.match(r"(#+) (.*)", l): s += f'<h{len(m[1])} id="{slug(m[2])}">{inline(m[2])}</h{len(m[1])}>'
+        elif m := re.fullmatch(r"!\[.*\]\(site/img/shots/([\w-]+)\.webp\)", l): s += picture(m[1], "(max-width:900px) 90vw, 720px")
         elif l[0] == "|":
             while j < len(L) and L[j][:1] == "|": j += 1
             rows = [[inline(c.strip()) for c in r.strip("|").split("|")] for r in L[i:j]]
@@ -111,9 +126,10 @@ def releases():
 
 # ---------- putting the pages together ----------
 def fill(s):
-    s = re.sub(r"<!--if release-->(.*?)<!--else-->(.*?)<!--end-->", lambda m: m[1 if release["version"] else 2], s, flags=re.S)
+    have = {"release": release["version"], "shots": shots}
+    s = re.sub(r"<!--if (\w+)-->(.*?)(?:<!--else-->(.*?))?<!--end-->", lambda m: (m[2] if have[m[1]] else m[3]) or "", s, flags=re.S)
     s = re.sub(r"<!--guide (\S+) ?(.*?)-->", lambda m: guide(m[1], *filter(None, m[2].split(";"))), s)
-    for name, make in (("APPS", apps), ("SHORTCUTS", shortcuts), ("RELEASES", releases), ("KEYBOARD", keyboard)):
+    for name, make in (("APPS", apps), ("SHORTCUTS", shortcuts), ("RELEASES", releases), ("KEYBOARD", keyboard), ("VIEWS", views)):
         if f"<!--{name}-->" in s: s = s.replace(f"<!--{name}-->", make())
     s = re.sub(r"<!--cat ?([^>]*?)-->", lambda m: cat(**dict(a.split("=", 1) for a in m[1].replace("+", "\0").split())).replace("\0", " "), s)
     s = s.replace("{{N}}", str(sum(len(g["packages"]) for g in groups))).replace("{{SITE}}", SITE).replace("{{REPO}}", REPO)
@@ -136,7 +152,7 @@ bad = []
 for name, s in pages.items():
     ids = lambda t: set(re.findall(r'\bid="([^"]+)"', t))
     if len(ids(s)) != len(re.findall(r'\bid="', s)): bad.append(f"{name}: an id is used twice")
-    for u in re.findall(r'\b(?:href|src)="([^"]*)"', s):
+    for u in re.findall(r'\b(?:href|src)="([^"]*)"', s) + re.findall(r'([^"\s]+) \d+w\b', s):
         if u.startswith(("http", "data:")): continue
         file, _, anchor = u.removeprefix(base).partition("#"); file = file or name
         if file not in pages and not (top/"docs/site"/file).exists() or anchor and anchor not in ids(pages.get(file, "")): bad.append(f"{name}: {u}")
