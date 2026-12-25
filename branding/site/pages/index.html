@@ -11,7 +11,7 @@ description: A light, private Linux desktop for people who build things. Sharp. 
     <h1>MargayOS</h1>
     <p>A light, private desktop for people who build things.</p>
     <p class="tag">Sharp. Light. Yours.</p>
-    <div class="go"><a class="btn" href="#safe">See what's inside</a><a class="btn b" href="download.html">When can I get it?</a></div>
+    <div class="go"><a class="btn" href="<!--if shots-->#look<!--else-->#safe<!--end-->">See what's inside</a><a class="btn b" href="download.html">When can I get it?</a></div>
   </div>
 </section>
 
@@ -41,6 +41,14 @@ description: A light, private Linux desktop for people who build things. Sharp. 
   </ul>
 </section>
 
+<!--if shots-->
+<section class="band" id="look">
+  <h2>This is the real thing</h2>
+  <p class="lead soft">Screenshots of MargayOS. Pick one, or open it in full size. The code editor is one of the optional apps.</p>
+  <!--VIEWS-->
+</section>
+
+<!--end-->
 <section class="band two" id="safe">
   <div><h2>Safe from the first start</h2><p class="lead soft">You don't have to read a guide to be protected. Everything with a tick is on before you log in for the first time.</p>
   <a class="more" href="security.html">How it works, and where it ends</a></div>
@@ -139,7 +147,7 @@ On branch main
 <s>4</s>      <em>return</em> cat.look()</pre></div>
     </div>
    </div>
-   <p class="soft" style="font-size:15px;margin:22px 0 0">A drawing, not a screenshot. Real ones come with the first test version.</p>
+   <p class="soft" style="font-size:15px;margin:22px 0 0">A drawing you can play with. <!--if shots--><a href="#look">The real screenshots are further up.</a><!--else-->Real screenshots come with the first test version.<!--end--></p>
   </div>
  </div>
 </section>

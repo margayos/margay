@@ -45,7 +45,7 @@ document.documentElement.classList.add("js");try{const c=sessionStorage.accent;/
     <h1>MargayOS</h1>
     <p>A light, private desktop for people who build things.</p>
     <p class="tag">Sharp. Light. Yours.</p>
-    <div class="go"><a class="btn" href="#safe">See what's inside</a><a class="btn b" href="download.html">When can I get it?</a></div>
+    <div class="go"><a class="btn" href="#look">See what's inside</a><a class="btn b" href="download.html">When can I get it?</a></div>
   </div>
 </section>
 
@@ -74,6 +74,15 @@ document.documentElement.classList.add("js");try{const c=sessionStorage.accent;/
     <li><button type="button" data-m="happy" aria-pressed="false"><b>Happy</b><span>The update worked. You only get this face when it did.</span></button></li>
   </ul>
 </section>
+
+
+<section class="band" id="look">
+  <h2>This is the real thing</h2>
+  <p class="lead soft">Screenshots of MargayOS. Pick one, or open it in full size. The code editor is one of the optional apps.</p>
+  <fieldset class="views"><legend class="sr">Screenshots</legend><label><input class="sr" type="radio" name="v" checked><span>Side by side</span></label><label><input class="sr" type="radio" name="v"><span>Classic windows</span></label><label><input class="sr" type="radio" name="v"><span>Light</span></label><label><input class="sr" type="radio" name="v"><span>Settings</span></label><label><input class="sr" type="radio" name="v"><span>Launcher</span></label><label><input class="sr" type="radio" name="v"><span>Lock screen</span></label></fieldset>
+  <div class="shots"><svg class="cat f" data-mood="curious" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg><a class="shot" href="img/shots/desktop.webp"><img src="img/shots/desktop.webp" srcset="img/shots/desktop-small.webp 960w, img/shots/desktop.webp 1920w" sizes="(max-width:1380px) 90vw, 1240px" width="1920" height="1200" loading="lazy" alt="Three windows side by side: a code editor with a small Python file, a terminal where an update has just finished with a happy cat, and Settings."></a><a class="shot" href="img/shots/classic.webp"><img src="img/shots/classic.webp" srcset="img/shots/classic-small.webp 960w, img/shots/classic.webp 1920w" sizes="(max-width:1380px) 90vw, 1240px" width="1920" height="1200" loading="lazy" alt="Overlapping windows on the spotted wallpaper: the file manager, a terminal and Settings, with a taskbar at the bottom."></a><a class="shot" href="img/shots/light.webp"><img src="img/shots/light.webp" srcset="img/shots/light-small.webp 960w, img/shots/light.webp 1920w" sizes="(max-width:1380px) 90vw, 1240px" width="1920" height="1200" loading="lazy" alt="The light theme in teal: the file manager, a terminal and a code editor side by side."></a><a class="shot" href="img/shots/settings.webp"><img src="img/shots/settings.webp" srcset="img/shots/settings-small.webp 960w, img/shots/settings.webp 1920w" sizes="(max-width:1380px) 90vw, 1240px" width="1920" height="1200" loading="lazy" alt="The Settings window on its Look page, with ten colours, light or dark, the wallpaper and links to the settings files."></a><a class="shot" href="img/shots/launcher.webp"><img src="img/shots/launcher.webp" srcset="img/shots/launcher-small.webp 960w, img/shots/launcher.webp 1920w" sizes="(max-width:1380px) 90vw, 1240px" width="1920" height="1200" loading="lazy" alt="The app launcher in the middle of the screen. The letters &quot;te&quot; are typed and a list of matching apps is shown."></a><a class="shot" href="img/shots/lock.webp"><img src="img/shots/lock.webp" srcset="img/shots/lock-small.webp 960w, img/shots/lock.webp 1920w" sizes="(max-width:1380px) 90vw, 1240px" width="1920" height="1200" loading="lazy" alt="The lock screen: the time, a password box and the big cat asleep in the corner."></a></div>
+</section>
+
 
 <section class="band two" id="safe">
   <div><h2>Safe from the first start</h2><p class="lead soft">You don't have to read a guide to be protected. Everything with a tick is on before you log in for the first time.</p>
@@ -173,7 +182,7 @@ On branch main
 <s>4</s>      <em>return</em> cat.look()</pre></div>
     </div>
    </div>
-   <p class="soft" style="font-size:15px;margin:22px 0 0">A drawing, not a screenshot. Real ones come with the first test version.</p>
+   <p class="soft" style="font-size:15px;margin:22px 0 0">A drawing you can play with. <a href="#look">The real screenshots are further up.</a></p>
   </div>
  </div>
 </section>

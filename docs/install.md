@@ -28,7 +28,11 @@ and sleep. Nothing on your computer changes until you install.
 
 ## 4. Install
 
-Open the installer and follow the pages. On *Partitions*, choose one:
+Open the installer and follow the pages.
+
+![The first page of the installer, with the list of steps on the left and a choice of language.](site/img/shots/install-welcome.webp)
+
+On *Partitions*, choose one:
 
 | Choice | What happens |
 |---|---|
@@ -36,8 +40,12 @@ Open the installer and follow the pages. On *Partitions*, choose one:
 | **Use free space or one partition** | Click the grey *Free Space* to use empty space. Clicking a partition instead **erases that partition**. |
 | **Erase disk** | Removes everything, Windows included. |
 
+![The Partitions page with Install alongside and Encrypt system chosen. Two bars show the disk before and after, with Windows made smaller.](site/img/shots/install-disk.webp)
+
 Tick *Encrypt system* if a thief shouldn't be able to read your files. The *Summary* page shows every change before it
 happens. Read it, then press *Install*.
+
+![The Summary page: time zone, keyboard, and the disk before and after.](site/img/shots/install-summary.webp)
 
 **Windows can't be shrunk?** The installer says why. Two common reasons:
 
@@ -51,6 +59,8 @@ happens. Read it, then press *Install*.
 The installer offers 78 apps in 13 groups. *Developer tools* and *Gaming parts* are on the stick and already ticked:
 untick them for a smaller system. The rest needs internet. The page adds up the size and warns above 15 GB.
 
+![The Apps page: groups with tick boxes and sizes. Three coding tools are ticked, and the total is shown below the list.](site/img/shots/install-apps.webp)
+
 If a download fails, the installation carries on. The first login tells you which apps are missing and how to add them.
 *Settings > Apps* has the same list later.
 
@@ -58,6 +68,9 @@ If a download fails, the installation carries on. The first login tells you whic
 
 - **Secure Boot on?** The blue screen comes back once: *Enroll MOK*, *Continue*, *Yes*, password `margay`. It waits only
   10 seconds. If you miss it: *Enroll key from disk*, then `EFI/`, `margay/`, `MOK.cer`.
+
+  ![The blue screen, with a menu of four choices: Continue boot, Enroll MOK, Enroll key from disk, Enroll hash from disk. Enroll MOK is selected.](site/img/shots/install-key.webp)
+
 - The start menu lists your other systems and waits 10 seconds. With an encrypted disk, press Enter without a password
   to get to Windows.
 - If a Windows update puts Windows first again, choose *MargayOS* in the computer's own boot menu, or move it to the

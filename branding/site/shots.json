@@ -1,0 +1,63 @@
+{
+ "desktop": {
+  "alt": "Three windows side by side: a code editor with a small Python file, a terminal where an update has just finished with a happy cat, and Settings.",
+  "tab": "Side by side",
+  "w": 1920,
+  "h": 1200
+ },
+ "classic": {
+  "alt": "Overlapping windows on the spotted wallpaper: the file manager, a terminal and Settings, with a taskbar at the bottom.",
+  "tab": "Classic windows",
+  "w": 1920,
+  "h": 1200
+ },
+ "light": {
+  "alt": "The light theme in teal: the file manager, a terminal and a code editor side by side.",
+  "tab": "Light",
+  "w": 1920,
+  "h": 1200
+ },
+ "settings": {
+  "alt": "The Settings window on its Look page, with ten colours, light or dark, the wallpaper and links to the settings files.",
+  "tab": "Settings",
+  "w": 1920,
+  "h": 1200
+ },
+ "launcher": {
+  "alt": "The app launcher in the middle of the screen. The letters \"te\" are typed and a list of matching apps is shown.",
+  "tab": "Launcher",
+  "w": 1920,
+  "h": 1200
+ },
+ "lock": {
+  "alt": "The lock screen: the time, a password box and the big cat asleep in the corner.",
+  "tab": "Lock screen",
+  "w": 1920,
+  "h": 1200
+ },
+ "install-welcome": {
+  "alt": "The first page of the installer, with the list of steps on the left and a choice of language.",
+  "w": 1120,
+  "h": 770
+ },
+ "install-disk": {
+  "alt": "The Partitions page with Install alongside and Encrypt system chosen. Two bars show the disk before and after, with Windows made smaller.",
+  "w": 1120,
+  "h": 770
+ },
+ "install-summary": {
+  "alt": "The Summary page: time zone, keyboard, and the disk before and after.",
+  "w": 1120,
+  "h": 770
+ },
+ "install-apps": {
+  "alt": "The Apps page: groups with tick boxes and sizes. Three coding tools are ticked, and the total is shown below the list.",
+  "w": 1120,
+  "h": 770
+ },
+ "install-key": {
+  "alt": "The blue screen, with a menu of four choices: Continue boot, Enroll MOK, Enroll key from disk, Enroll hash from disk. Enroll MOK is selected.",
+  "w": 960,
+  "h": 600
+ }
+}
