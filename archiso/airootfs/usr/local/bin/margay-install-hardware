@@ -1,0 +1,38 @@
+#!/bin/bash
+# Installer step 2: drop everything this machine doesn't need, then build the initramfs.
+# keep a copy of everything this prints
+[[ ${LOGGED:-} ]] || { LOGGED=1 "$0" "$@" 2>&1 | tee -a /var/log/margay-install.log; exit "${PIPESTATUS[0]}"; }
+set -euo pipefail
+drop() {
+    local p installed=()
+    for p in "$@"; do if pacman -Qq "$p" &>/dev/null; then installed+=("$p"); fi; done
+    ((${#installed[@]} == 0)) || pacman -Rns --noconfirm "${installed[@]}"
+}
+
+# nvidia-open drives Turing (GTX 16xx / RTX 20xx, device id 0x1e00) and newer.
+# Older cards use nouveau, which nvidia-utils would blacklist.
+nvidia=no
+for dev in /sys/bus/pci/devices/*; do
+    [[ $(<"$dev/vendor") == 0x10de && $(<"$dev/class") == 0x030[02]* ]] || continue
+    if (( $(<"$dev/device") >= 0x1e00 )); then nvidia=yes; fi
+done
+if [[ $nvidia == yes ]]; then
+    echo 'options nvidia_drm modeset=1' > /etc/modprobe.d/margay-nvidia.conf
+else
+    drop nvidia-open-dkms nvidia-settings lib32-nvidia-utils nvidia-utils dkms \
+         linux-hardened-headers linux-zen-headers
+fi
+
+virt=$(systemd-detect-virt --vm 2>/dev/null || true)
+[[ $virt == oracle ]] || { drop virtualbox-guest-utils; rm -f /etc/systemd/system/multi-user.target.wants/vboxservice.service; }
+[[ $virt == kvm || $virt == qemu ]] || drop qemu-guest-agent spice-vdagent
+
+# Live-image tools
+drop calamares ckbcomp mkinitcpio-archiso syslinux edk2-shell memtest86+-efi squashfs-tools arch-install-scripts
+rm -rf /etc/calamares /usr/lib/calamares /usr/share/calamares /usr/share/applications/margay-install.desktop /usr/local/bin/margay-install
+
+# Boot straight into a snapshot from GRUB: needs a writable overlay on top of it
+if [[ $(findmnt -no FSTYPE /) == btrfs ]] && ! grep -q grub-btrfs-overlayfs /etc/mkinitcpio.conf; then
+    sed -i -E 's/^(HOOKS=[("].*filesystems)/\1 grub-btrfs-overlayfs/' /etc/mkinitcpio.conf
+fi
+mkinitcpio -P

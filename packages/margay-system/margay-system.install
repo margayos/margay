@@ -1,0 +1,7 @@
+post_install() { channel; }
+post_upgrade() { channel; }
+# The first version that knows its download address switches the MargayOS updates on, once. After that it is
+# your choice: `margay-admin channel off` stays off.
+channel() {
+    [ ! -f usr/share/margay/channel ] || [ -e etc/margay/channel ] || usr/local/bin/margay-admin channel default
+}

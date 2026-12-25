@@ -1,0 +1,6 @@
+#!/bin/sh
+# Start the graphical installer (live session only).
+[ -d /run/archiso ] || { notify-send "MargayOS is already installed"; exit 1; }
+pidof calamares >/dev/null && exit 0
+# gtk3 platform theme + dark GTK theme give Qt a dark palette (text drawn outside the stylesheet)
+exec sudo -E QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=gtk3 GTK_THEME=Adwaita:dark calamares

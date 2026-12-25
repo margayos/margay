@@ -1,0 +1,5 @@
+---
+type: job
+interface: python
+name: margayluks
+script: main.py

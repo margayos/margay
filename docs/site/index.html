@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MargayOS</title>
+<meta name="description" content="A light, private Linux desktop for people who build things. Sharp. Light. Yours.">
+<meta name="theme-color" content="#0E0D0C">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://margayos.github.io/margay/">
+<meta property="og:url" content="https://margayos.github.io/margay/">
+<meta property="og:title" content="MargayOS">
+<meta property="og:description" content="A light, private Linux desktop for people who build things. Sharp. Light. Yours.">
+<meta property="og:image" content="https://margayos.github.io/margay/img/preview.jpg">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/touch.png">
+<link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<script>/* the colour picked on the home page stays while you look around */
+document.documentElement.classList.add("js");try{const c=sessionStorage.accent;/^#\w{6}$/.test(c)&&document.documentElement.style.setProperty("--accent",c)}catch{}</script>
+<link rel="stylesheet" href="site.css">
+<script src="page.js" defer></script>
+</head>
+<body class="p-index">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <nav aria-label="Main">
+    <a class="home" href="index.html" aria-current="page"><svg class="cat f" data-mood="awake" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg>MargayOS</a>
+    <div class="links" id="links" popover>
+      <button class="close" type="button" popovertarget="links" popovertargetaction="hide">Close</button>
+      <a href="install.html">Install</a><a href="using.html">Using it</a><a href="security.html">Security</a><a href="releases.html">Releases</a><a href="help.html">Help</a><a href="about.html">About</a>
+      <svg class="cat f" data-mood="curious" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg>
+    </div>
+    <a class="btn small" href="download.html">Download</a>
+    <button class="menu" type="button" popovertarget="links">Menu</button>
+  </nav>
+</header>
+<main id="main">
+<section class="opening">
+  <div class="art"><picture>
+    <source media="(max-width:1040px)" srcset="img/margay-small.webp">
+    <img src="img/margay.webp" width="1920" height="1080" alt="A margay, a small spotted wildcat, curled up asleep. Its spots drift away across the page.">
+  </picture></div>
+  <div class="hero">
+    <h1>MargayOS</h1>
+    <p>A light, private desktop for people who build things.</p>
+    <p class="tag">Sharp. Light. Yours.</p>
+    <div class="go"><a class="btn" href="#safe">See what's inside</a><a class="btn b" href="download.html">When can I get it?</a></div>
+  </div>
+</section>
+
+<section class="band" id="moods">
+  <div class="stage" data-on="curious">
+    <div>
+      <h2>The cat tells you what's going on</h2>
+      <p class="lead soft">The margay is a small wildcat with very big eyes. Ours lives in your system.</p>
+      <div class="say" aria-hidden="true">
+        <div class="m1">14:30<small>Friday 25 December</small></div>
+        <div class="m2"><b>12 updates are ready</b>Click to update. An undo point is made first.</div>
+        <div class="m3"><em>❯</em> margay-update
+          <em>Margay update</em>
+          <em>System</em>
+          Synchronizing package databases…</div>
+        <div class="m4"><em>❯</em> margay-update
+          <em>Done. Everything is up to date.</em></div>
+      </div>
+    </div>
+    <div class="rise"><svg class="cat f" data-mood="curious" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg><span class="z" aria-hidden="true">z</span><span class="z" aria-hidden="true">z</span></div>
+  </div>
+  <ul class="tabs">
+    <li><button type="button" data-m="asleep" aria-pressed="false"><b>Asleep</b><span>Your screen is locked. It sleeps until you come back.</span></button></li>
+    <li><button type="button" data-m="curious" aria-pressed="true"><b>Curious</b><span>Updates are ready when you are.</span></button></li>
+    <li><button type="button" data-m="looking" aria-pressed="false"><b>Looking around</b><span>An update is running.</span></button></li>
+    <li><button type="button" data-m="happy" aria-pressed="false"><b>Happy</b><span>The update worked. You only get this face when it did.</span></button></li>
+  </ul>
+</section>
+
+<section class="band two" id="safe">
+  <div><h2>Safe from the first start</h2><p class="lead soft">You don't have to read a guide to be protected. Everything with a tick is on before you log in for the first time.</p>
+  <a class="more" href="security.html">How it works, and where it ends</a></div>
+  <ul class="on">
+    <li><h3>Hardened kernel</h3><p>The core of the system, built to be harder to break into.</p></li>
+    <li><h3>Firewall</h3><p>Other computers can't connect to yours unless you allow it.</p></li>
+    <li><h3>Encrypted DNS</h3><p>The names of the sites you visit are looked up in private, unless a network blocks that.</p></li>
+    <li><h3>A new address everywhere</h3><p>Each network sees a different device address, so they can't follow you around.</p></li>
+    <li><h3>AppArmor</h3><p>Keeps programs that have a rule set inside it.</p></li>
+    <li><h3>No telemetry</h3><p>MargayOS doesn't collect anything about how you use it.</p></li>
+    <li><h3>Signed updates</h3><p>Your computer refuses system updates that don't carry a trusted signature.</p></li>
+    <li class="you"><h3>Disk encryption</h3><p>Your choice: one tick in the installer.</p></li>
+  </ul>
+</section>
+
+<section class="band" id="light">
+  <h2>Light enough for your old laptop</h2>
+  <div class="nums">
+    <div><div class="big">2<small>GB</small></div><p>of memory is enough to run it</p></div>
+    <div><div class="big">650<small>MB</small></div><p>of memory in use after you log in</p></div>
+    <div><div class="big">5<small>GB</small></div><p>on your disk with the standard choices</p></div>
+  </div>
+  <p>Old graphics card? MargayOS notices and starts a simpler desktop that doesn't need a fast one. The numbers come from our test installs in a virtual machine.</p>
+  <svg class="cat f" data-mood="awake" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg>
+</section>
+
+<section class="band two box" id="agents">
+  <svg class="crate" viewBox="0 0 440 330" role="img" aria-label="The Margay cat sitting in a cardboard box with the name of a project on it">
+    <path fill="#5f3f25" d="M104 148H336L358 178H82Z"/>
+    <path fill="#8a5c36" d="M82 178L104 148L40 122L10 154Z"/><path fill="#a06d42" d="M358 178L336 148L400 122L430 154Z"/>
+    <g transform="translate(122.5 12) scale(1.22) translate(-20 -26)"><g class="cat f" data-mood="curious"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></g></g>
+    <path fill="#c48f58" d="M82 178H358V318H82Z"/><path fill="#ab7845" d="M300 178H358V318H300Z"/>
+    <path fill="#d9a872" d="M82 178H358V184H82Z"/>
+    <path fill="#b27f4b" d="M206 184H232V318H206Z" opacity=".55"/>
+    <g fill="var(--accent)" stroke="#0E0D0C" stroke-width="4"><rect x="134" y="164" width="44" height="36" rx="18"/><rect x="262" y="164" width="44" height="36" rx="18"/><path d="M149 188v10M163 188v10M277 188v10M291 188v10" stroke-linecap="round"/></g>
+    <rect x="98" y="228" width="186" height="58" rx="5" fill="#F3E6CF"/>
+    <text x="191" y="265" text-anchor="middle" font-family="Mono,monospace" font-size="22" fill="#0E0D0C">~/my-project</text>
+  </svg>
+  <div>
+    <h2>Coding agents get a box</h2>
+    <p class="lead soft">Tick Claude Code, Codex, OpenCode and others in the installer. Start them with one extra word, and they can only change the project you're in.</p>
+    <pre class="cmd demo" tabindex="0" aria-label="Example: an agent in the box"><span style="--n:0">~/my-project <b>❯</b> margay-agent claude</span><span style="--n:1"><i>change</i> src/app.py       <b>done</b></span><span style="--n:2"><i>read</i>   ~/.ssh/id_ed25519 <u>no such file</u></span><span style="--n:3"><i>write</i>  /usr/bin/hello   <u>read-only</u></span></pre>
+    <dl class="reach">
+      <div><dt>Can change</dt><dd>This project folder, and the agents' own settings and downloads</dd></div>
+      <div><dt>Can only read</dt><dd>Installed programs, system settings, your name in Git</dd></div>
+      <div><dt>Can't see</dt><dd>Your SSH keys, passwords, browser and other projects</dd></div>
+    </dl>
+    <p class="soft" style="margin-top:14px">The internet stays on, because agents need it. So keep secrets out of the project folder.</p>
+    <a class="more" href="using.html#coding-agents">All the agents, and how to start them</a>
+  </div>
+</section>
+
+<section class="band" id="yours">
+ <div class="two">
+  <div>
+    <h2>Change your mind any time</h2>
+    <p class="lead soft">Choose in the installer, change it later in Settings. Try it here.</p>
+    <fieldset><legend>Colour</legend><div class="dots">
+      <label style="--d:#E5A63F"><input class="sr" type="radio" name="c" id="c-ochre" checked aria-label="Ochre"><i></i></label>
+      <label style="--d:#5B9DFF"><input class="sr" type="radio" name="c" id="c-blue" aria-label="Blue"><i></i></label>
+      <label style="--d:#2FC6B8"><input class="sr" type="radio" name="c" id="c-teal" aria-label="Teal"><i></i></label>
+      <label style="--d:#5FCB7A"><input class="sr" type="radio" name="c" id="c-green" aria-label="Green"><i></i></label>
+      <label style="--d:#F6C945"><input class="sr" type="radio" name="c" id="c-amber" aria-label="Amber"><i></i></label>
+      <label style="--d:#FF8F4D"><input class="sr" type="radio" name="c" id="c-orange" aria-label="Orange"><i></i></label>
+      <label style="--d:#FF6B6B"><input class="sr" type="radio" name="c" id="c-red" aria-label="Red"><i></i></label>
+      <label style="--d:#F57FC4"><input class="sr" type="radio" name="c" id="c-pink" aria-label="Pink"><i></i></label>
+      <label style="--d:#8A7CFF"><input class="sr" type="radio" name="c" id="c-violet" aria-label="Violet"><i></i></label>
+      <label style="--d:#9AA5BE"><input class="sr" type="radio" name="c" id="c-slate" aria-label="Slate"><i></i></label>
+    </div></fieldset>
+    <fieldset><legend>Windows</legend><div class="seg">
+      <label><input class="sr" type="radio" name="w" id="tiling" checked><span>Side by side</span></label>
+      <label><input class="sr" type="radio" name="w" id="easy"><span>Classic</span></label>
+    </div></fieldset>
+    <fieldset><legend>Brightness</legend><div class="seg">
+      <label><input class="sr" type="radio" name="m" id="dark-m" checked><span>Dark</span></label>
+      <label><input class="sr" type="radio" name="m" id="light-m"><span>Light</span></label>
+    </div></fieldset>
+  </div>
+  <div class="desk">
+   <div class="scr" role="img" aria-label="A drawing of the MargayOS desktop with a terminal, an editor and Settings. It changes with your choices.">
+    <div class="bar"><span><svg class="cat " data-mood="awake" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg><b>1</b>2</span><span>Fri 25 Dec 14:30</span><span>84%</span></div>
+    <div class="area">
+      <div class="wall"><svg class="cat f" data-mood="awake" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg></div>
+      <div class="win w3"><div class="set"><p>Settings</p><p>Firewall <i></i></p><p>Private DNS <i></i></p><p>Tidy up the SSD <i></i></p></div></div>
+      <div class="win w1"><div class="t">Terminal<span>×</span></div><pre><em>❯</em> margay-update
+<svg class="cat face" data-mood="happy" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg><em>Done. Everything is up to date.</em>
+
+<em>❯</em> git status
+On branch main
+<s>nothing to commit</s>
+
+<em>❯</em> </pre></div>
+      <div class="win w2 me"><div class="t">cat.py<span>×</span></div><pre><s>1</s>  <em>def</em> wake(cat):
+<s>2</s>      <em>if</em> cat.asleep:
+<s>3</s>          cat.stretch()
+<s>4</s>      <em>return</em> cat.look()</pre></div>
+    </div>
+   </div>
+   <p class="soft" style="font-size:15px;margin:22px 0 0">A drawing, not a screenshot. Real ones come with the first test version.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band two undo" id="undo">
+  <svg class="scene" viewBox="0 0 560 400" role="img" aria-label="The cat pushes a mug off the table. Going back puts it on the table again.">
+    <g transform="translate(24 64) scale(1.76) translate(-20 -26)"><g class="cat " data-mood="awake"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></g></g>
+    <path fill="#F3E6CF" d="M-1200 278H424a5 5 0 0 1 5 5v14H-1200Z"/><path fill="#c9b591" d="M-1200 290H429v7H-1200Z"/>
+    <g class="mug"><path d="M399 226h13a15 15 0 0 1 0 32h-13" fill="none" stroke="#F3E6CF" stroke-width="9"/><path fill="#F3E6CF" d="M342 212h60v52a14 14 0 0 1-14 14h-32a14 14 0 0 1-14-14Z"/><path fill="#0E0D0C" d="M372 224l14 17h-9v20h-10v-20h-9Z"/></g>
+    <g class="paw"><rect x="246" y="240" width="90" height="38" rx="19" fill="var(--accent)" stroke="#A63F24" stroke-width="5"/><path d="M318 250v9M328 251v8" stroke="#A63F24" stroke-width="4" stroke-linecap="round" transform="translate(-4 8)"/></g>
+    <g class="bits" fill="#F3E6CF"><path d="M450 392l8-34 20 6 4 28Z"/><path d="M462 392l2-26 24-6 8 32Z"/><path d="M474 392l12-30 22 12-4 18Z"/><path d="M480 392a16 16 0 0 1 26-14l-7 7a7 7 0 0 0-9 7Z"/></g>
+  </svg>
+  <div>
+    <h2>Bad update? Go back</h2>
+    <p>MargayOS saves an undo point before every update. If something breaks, pick yesterday's system in the start menu. Your own files stay as they are.</p>
+    <p>If it won't start at all, the USB stick has a <a href="install.html#if-something-goes-wrong">repair tool</a>.</p>
+    <p class="how" aria-live="polite"></p>
+    <button class="btn" type="button">Install an update</button>
+  </div>
+</section>
+
+<section class="band two games" id="games">
+  <div>
+    <h2>Good at games, too</h2>
+    <p>Steam's parts and a frame counter are included, along with a second kernel made for speed. Don't play? Untick them and they're gone.</p>
+    <p>Heroic, Lutris, Minecraft launchers and RetroArch are one tick away.</p>
+  </div>
+  <svg class="cat " data-mood="awake" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg>
+  <i class="laser" aria-hidden="true"></i>
+</section>
+
+<section class="band" id="apps">
+  <h2>78 apps, one tick each</h2>
+  <p class="lead soft">Pick what you need. The sizes are the ones the installer shows, and you can add the rest later.</p>
+  <div class="pick">
+    <div class="sum"><div class="belly"><svg class="cat f" data-mood="awake" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg></div>
+      <div class="total"><b>4.9</b><small>GB</small><br>for the whole system, at most.<br><span class="sumtext">8 apps ticked, up to 725 MB.</span></div></div>
+    <div><fieldset><legend>Developer tools (included)</legend><label><input class="sr" type="checkbox" data-mb="190" checked><span>C and C++ tools</span></label><label><input class="sr" type="checkbox" data-mb="50" checked><span>JavaScript and TypeScript</span></label><label><input class="sr" type="checkbox" data-mb="35" checked><span>Python tools</span></label><label><input class="sr" type="checkbox" data-mb="220" checked><span>Rust</span></label><label><input class="sr" type="checkbox" data-mb="70" checked><span>Containers</span></label><label><input class="sr" type="checkbox" data-mb="60" checked><span>Terminal helpers</span></label></fieldset><fieldset><legend>Gaming parts (included)</legend><label><input class="sr" type="checkbox" data-mb="40" checked><span>Steam</span></label><label><input class="sr" type="checkbox" data-mb="60" checked><span>GameMode and MangoHud</span></label></fieldset><fieldset><legend>AI coding tools</legend><label><input class="sr" type="checkbox" data-mb="330"><span>Claude Code</span></label><label><input class="sr" type="checkbox" data-mb="402"><span>Codex</span></label><label><input class="sr" type="checkbox" data-mb="267"><span>OpenCode</span></label><label><input class="sr" type="checkbox" data-mb="530"><span>T3 Code</span></label><label><input class="sr" type="checkbox" data-mb="900"><span>Hermes Agent</span></label><label><input class="sr" type="checkbox" data-mb="60"><span>Pi</span></label><label><input class="sr" type="checkbox" data-mb="65"><span>Gemini CLI</span></label><label><input class="sr" type="checkbox" data-mb="170"><span>Qwen Code</span></label><label><input class="sr" type="checkbox" data-mb="200"><span>GitHub Copilot CLI</span></label><label><input class="sr" type="checkbox" data-mb="87"><span>Ollama</span></label></fieldset><fieldset><legend>Passwords, privacy</legend><label><input class="sr" type="checkbox" data-mb="344"><span>Bitwarden</span></label><label><input class="sr" type="checkbox" data-mb="34"><span>KeePassXC</span></label><label><input class="sr" type="checkbox" data-mb="66"><span>Ente Auth</span></label><label><input class="sr" type="checkbox" data-mb="145"><span>Cryptomator</span></label><label><input class="sr" type="checkbox" data-mb="59"><span>VeraCrypt</span></label><label><input class="sr" type="checkbox" data-mb="71"><span>OpenSnitch</span></label><label><input class="sr" type="checkbox" data-mb="34"><span>Metadata Cleaner</span></label></fieldset><fieldset><legend>VPN</legend><label><input class="sr" type="checkbox" data-mb="118"><span>Proton VPN</span></label><label><input class="sr" type="checkbox" data-mb="426"><span>Mullvad VPN</span></label><label><input class="sr" type="checkbox" data-mb="55"><span>Tailscale</span></label><label><input class="sr" type="checkbox" data-mb="4"><span>OpenVPN support</span></label></fieldset><fieldset><legend>Tor and private browsing</legend><label><input class="sr" type="checkbox" data-mb="94"><span>Tor Browser</span></label><label><input class="sr" type="checkbox" data-mb="307"><span>Mullvad Browser</span></label><label><input class="sr" type="checkbox" data-mb="154"><span>OnionShare</span></label></fieldset><fieldset><legend>Chat and email</legend><label><input class="sr" type="checkbox" data-mb="369"><span>Signal</span></label><label><input class="sr" type="checkbox" data-mb="543"><span>Element</span></label><label><input class="sr" type="checkbox" data-mb="198"><span>Telegram</span></label><label><input class="sr" type="checkbox" data-mb="14"><span>Discord</span></label><label><input class="sr" type="checkbox" data-mb="336"><span>Thunderbird</span></label></fieldset><fieldset><legend>Office and reading</legend><label><input class="sr" type="checkbox" data-mb="590"><span>LibreOffice</span></label><label><input class="sr" type="checkbox" data-mb="688"><span>Joplin</span></label><label><input class="sr" type="checkbox" data-mb="381"><span>Obsidian</span></label><label><input class="sr" type="checkbox" data-mb="31"><span>Xournal++</span></label><label><input class="sr" type="checkbox" data-mb="246"><span>Foliate</span></label><label><input class="sr" type="checkbox" data-mb="687"><span>Calibre</span></label></fieldset><fieldset><legend>Music and video</legend><label><input class="sr" type="checkbox" data-mb="184"><span>VLC</span></label><label><input class="sr" type="checkbox" data-mb="38"><span>Strawberry</span></label><label><input class="sr" type="checkbox" data-mb="438"><span>OBS Studio</span></label><label><input class="sr" type="checkbox" data-mb="64"><span>HandBrake</span></label></fieldset><fieldset><legend>Creative</legend><label><input class="sr" type="checkbox" data-mb="248"><span>GIMP</span></label><label><input class="sr" type="checkbox" data-mb="286"><span>Krita</span></label><label><input class="sr" type="checkbox" data-mb="345"><span>Inkscape</span></label><label><input class="sr" type="checkbox" data-mb="260"><span>darktable</span></label><label><input class="sr" type="checkbox" data-mb="770"><span>Kdenlive</span></label><label><input class="sr" type="checkbox" data-mb="85"><span>Audacity</span></label><label><input class="sr" type="checkbox" data-mb="2648"><span>Blender</span></label><label><input class="sr" type="checkbox" data-mb="1034"><span>FreeCAD</span></label><label><input class="sr" type="checkbox" data-mb="1094"><span>KiCad</span></label></fieldset><fieldset><legend>Development</legend><label><input class="sr" type="checkbox" data-mb="1159"><span>Code - OSS</span></label><label><input class="sr" type="checkbox" data-mb="337"><span>Zed</span></label><label><input class="sr" type="checkbox" data-mb="22"><span>lazygit</span></label><label><input class="sr" type="checkbox" data-mb="776"><span>DBeaver</span></label><label><input class="sr" type="checkbox" data-mb="331"><span>Docker</span></label><label><input class="sr" type="checkbox" data-mb="309"><span>Virtual Machine Manager</span></label><label><input class="sr" type="checkbox" data-mb="238"><span>Go</span></label><label><input class="sr" type="checkbox" data-mb="575"><span>.NET SDK</span></label><label><input class="sr" type="checkbox" data-mb="197"><span>mise</span></label><label><input class="sr" type="checkbox" data-mb="199"><span>Godot</span></label></fieldset><fieldset><legend>Gaming</legend><label><input class="sr" type="checkbox" data-mb="622"><span>Heroic</span></label><label><input class="sr" type="checkbox" data-mb="361"><span>Lutris</span></label><label><input class="sr" type="checkbox" data-mb="537"><span>Bottles</span></label><label><input class="sr" type="checkbox" data-mb="199"><span>Prism Launcher</span></label><label><input class="sr" type="checkbox" data-mb="1250"><span>Minecraft modding kit</span></label><label><input class="sr" type="checkbox" data-mb="93"><span>Modrinth App</span></label><label><input class="sr" type="checkbox" data-mb="98"><span>RetroArch</span></label></fieldset><fieldset><legend>Files and backup</legend><label><input class="sr" type="checkbox" data-mb="216"><span>KDE Connect</span></label><label><input class="sr" type="checkbox" data-mb="34"><span>Syncthing</span></label><label><input class="sr" type="checkbox" data-mb="30"><span>Nextcloud</span></label><label><input class="sr" type="checkbox" data-mb="58"><span>LocalSend</span></label><label><input class="sr" type="checkbox" data-mb="30"><span>qBittorrent</span></label></fieldset></div>
+  </div>
+</section>
+
+<section class="band" id="install">
+  <h2>Try it first, install it later</h2>
+  <ol class="steps">
+    <li><h3>Make a USB stick</h3><p>Write the download to a stick of 8 GB or more. This erases the stick.</p></li>
+    <li><h3>Start from it</h3><p>You get the full desktop. Check Wi-Fi, sound and sleep. Nothing on your computer changes yet.</p></li>
+    <li><h3>Install</h3><p>Next to Windows, in place of another Linux, or on the whole disk. You see every change before it happens.</p></li>
+  </ol>
+  <div class="know">
+    <div><h3>Keeping Windows?</h3><p>Back up your files and save your BitLocker recovery key first. If Windows is encrypted, make room for MargayOS in Windows itself, under Disk Management.</p></div>
+    <div><h3>Secure Boot can stay on</h3><p>The first start shows a blue screen that asks you to trust our key. You do that once for the stick and once after installing.</p></div>
+  </div>
+  <a class="btn" style="margin-top:44px" href="install.html">Read the install guide</a>
+</section>
+
+<section class="band" id="download">
+
+  <h2>Not ready to download yet</h2>
+  <p class="lead soft">So far MargayOS has only been tested in virtual machines. It has to prove itself on real computers first.</p>
+  <a class="btn" style="margin-top:28px" href="download.html">See what's still to do</a>
+
+  <p class="purr" aria-live="polite">You can pet the cat while you wait.</p>
+  <button class="pet" type="button" aria-label="Pet the cat"><svg class="cat f" data-mood="awake" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg></button>
+</section>
+</main>
+<footer>
+  <nav aria-label="All pages">
+    <div><h2>MargayOS</h2><a href="download.html">Download</a><a href="releases.html">Releases</a><a href="about.html">About and credits</a></div>
+    <div><h2>Guides</h2><a href="install.html">Install it</a><a href="using.html">Use it</a><a href="security.html">Security and privacy</a><a href="help.html">Questions and problems</a></div>
+    <div><h2>On GitHub</h2><a href="https://github.com/margayos/margay">Source code</a><a href="https://github.com/margayos/margay/issues">Known problems</a><a href="https://github.com/margayos/margay/security/advisories/new">Report a security problem</a></div>
+  </nav>
+  <p>Based on Arch Linux, not affiliated with it. MargayOS's own files are under the MIT licence.</p>
+</footer>
+</body>
+</html>

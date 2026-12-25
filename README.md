@@ -1,0 +1,39 @@
+<img src="docs/site/img/preview.jpg" alt="MargayOS. Sharp. Light. Yours." width="100%">
+
+# MargayOS
+
+A light, private, Arch-based desktop for people who build things.
+
+> [!WARNING]
+> **Not ready to download yet.** So far MargayOS has only been tested in virtual machines. The first public version will
+> be a test version: back up your files before you try it.
+
+## What you get
+
+- **Safe from the first start:** hardened kernel, firewall, AppArmor, encrypted DNS, a different device address on every
+  network, no telemetry. Full-disk encryption is one tick in the installer.
+- **Light:** runs with 2 GB of memory. In our test installs it uses about 650 MB after login and about 5 GB of disk.
+- **Made for code:** compilers, containers and editors are included, and coding agents are one tick away. `margay-agent`
+  runs an agent in a box where it can only change the project you give it.
+- **Yours:** windows side by side or classic, ten colours, light or dark, two kernels, 78 optional apps. Choose in the
+  installer, change it later in Settings.
+- **Easy to undo:** an undo point before every update, and a repair tool on the USB stick.
+- **Good at games:** Steam's parts, GameMode, MangoHud and a faster kernel.
+
+## Guides
+
+- [Installing](docs/install.md), also next to Windows and with Secure Boot
+- [Using it](docs/using.md): updates, going back, coding agents, privacy
+- [Building and testing](docs/building.md)
+- [What changed](CHANGELOG.md)
+- [Design decisions and limits](SPEC.md)
+
+## Something wrong?
+
+Open an issue. Include your computer's model: *Settings > About* shows it. For security problems, see
+[SECURITY.md](SECURITY.md) and report them privately.
+
+## Licence
+
+[MIT](LICENSE) for MargayOS's own files. The packages it installs have their own licences. MargayOS is based on Arch Linux
+and isn't affiliated with it.

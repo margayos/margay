@@ -1,0 +1,17 @@
+#!/bin/sh
+# Rewrites os-release with the MargayOS name. Runs at image build time and, through a
+# pacman hook, whenever the `filesystem` package is upgraded.
+cat > /usr/lib/os-release <<'EOF'
+NAME="MargayOS"
+PRETTY_NAME="MargayOS"
+ID=margay
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;229;166;63"
+HOME_URL="https://margayos.github.io/margay/"
+BUG_REPORT_URL="https://github.com/margayos/margay/issues"
+DOCUMENTATION_URL="https://wiki.archlinux.org/"
+LOGO=margay
+EOF
+printf '\033[38;2;229;166;63mMargayOS\033[0m \\r (\\l)\n\n' > /etc/issue
+exit 0

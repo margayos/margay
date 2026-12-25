@@ -1,0 +1,57 @@
+#!/bin/bash
+# Repair an installed MargayOS from the live USB.
+set -uo pipefail
+[[ $EUID == 0 ]] || exec sudo --preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR "$0" "$@" # the file manager needs the screen
+b=$'\e[1;35m' n=$'\e[0m' T=/run/margay-repair
+[[ -d /run/archiso ]] || { echo "This is for the live USB. On an installed system use Settings > Updates and undo."; read -r _; exit 1; }
+close() { umount -R -q "$T" 2>/dev/null || umount -R -l -q "$T" 2>/dev/null; cryptsetup close margay-repair 2>/dev/null; }
+trap close EXIT; close; mkdir -p "$T"
+open_system() { # finds the disk, asks for its password, mounts everything
+    local list=() d t f i
+    while read -r d t f; do [[ $f == btrfs || $f == crypto_LUKS || $f == ext4 ]] && list+=("$d $f"); done < <(lsblk -rpno NAME,TYPE,FSTYPE | awk '$2=="part"')
+    ((${#list[@]})) || { echo "No Linux system found on this computer."; return 1; }
+    echo; echo "Where is MargayOS installed?"; i=1
+    for d in "${list[@]}"; do echo "  $i) ${d%% *}  $(lsblk -dno SIZE "${d%% *}")  ${d#* }  $(lsblk -dno PARTLABEL "${d%% *}")"; ((i++)); done
+    read -rp "Number: " i; [[ $i =~ ^[0-9]+$ && $i -ge 1 && $i -le ${#list[@]} ]] || return 1
+    d=${list[i-1]%% *}; f=${list[i-1]#* }
+    if [[ $f == crypto_LUKS ]]; then echo "This disk is encrypted."; 
+        # still open when the window was closed with something running in it
+        [[ $(cryptsetup status margay-repair 2>/dev/null) == *"device:  $d"* ]] || cryptsetup open "$d" margay-repair || return 1
+        d=/dev/mapper/margay-repair; f=$(blkid -o value -s TYPE $d); fi
+    if [[ $f == btrfs ]]; then mount -o subvol=@ "$d" "$T" || return 1; else mount "$d" "$T" || return 1; fi
+    grep -q '^ID=margay' "$T/etc/os-release" 2>/dev/null || { echo "That is not a MargayOS system."; close; return 1; }
+    for i in dev proc sys run; do mount --rbind /$i "$T/$i"; mount --make-rslave "$T/$i"; done
+    if [[ -e /dev/mapper/margay-repair ]]; then # the installed fstab uses another name for the open disk
+        while read -r s m o; do mount -o "$o" /dev/mapper/margay-repair "$T$m" || return 1; done < <(awk '$3=="btrfs" && $2!="/" {match($4,/subvol=[^,]*/); print $1, $2, substr($4,RSTART,RLENGTH)}' "$T/etc/fstab")
+        while read -r m; do chroot "$T" mount "$m"; done < <(awk '$2=="/boot/efi"{print $2}' "$T/etc/fstab")
+    else chroot "$T" mount -a; fi
+    echo "Opened: $(. "$T/etc/os-release"; echo "$PRETTY_NAME") on $(cat "$T/etc/hostname")"
+}
+inside() { chroot "$T" /usr/bin/env PATH=/usr/local/bin:/usr/bin "$@"; }
+echo "${b}Margay repair${n}   Nothing is changed until you choose something below."
+open_system || { read -rp "Press Enter to close. " _; exit 1; }
+while :; do
+    cat <<M
+
+  1) Fix startup            MargayOS no longer starts, or Windows took over
+  2) New login password     you forgot it (the disk password stays the same)
+  3) Go back to an undo point
+  4) Copy files off         opens the file manager in the installed system
+  5) Command line inside the installed system
+  6) Quit
+M
+    read -rp "Number: " a || break
+    case $a in
+        1) if [[ -d /sys/firmware/efi ]]; then inside margay-secureboot setup
+           else lsblk -dpno NAME,SIZE,MODEL; read -rp "Disk to start from (for example /dev/sda): " d; [[ -b $d ]] && inside margay-secureboot bios "$d"; fi
+           inside mkinitcpio -P && inside margay-secureboot sign
+           [[ -s $T/boot/grub/grub.cfg ]] || inside grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 # undo points are only listed when there is a menu already
+           inside grub-mkconfig -o /boot/grub/grub.cfg && echo "${b}Done.${n} Restart without the USB stick." ;;
+        2) awk -F: '$3>=1000 && $3<60000{print "  "$1}' "$T/etc/passwd"; read -rp "User name: " u; inside passwd "$u" && inside faillock --user "$u" --reset ;;
+        3) inside margay-rollback && {
+               echo "${b}Restart without the USB stick.${n} Login passwords are the ones from that day too."; read -rp "Press Enter to close. " _; break; } ;; # what is open here is now the old system
+        4) echo "Close the file manager to come back here."; dbus-run-session thunar "$T/home" >/dev/null 2>&1 || ls "$T/home" ;;
+        5) echo "Type exit to come back."; inside zsh -l ;;
+        6|q) break ;;
+    esac
+done

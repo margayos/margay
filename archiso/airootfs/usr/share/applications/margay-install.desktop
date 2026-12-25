@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install MargayOS
+Comment=Install MargayOS on this computer
+Exec=/usr/local/bin/margay-install
+Icon=margay
+Terminal=false
+Categories=System;

@@ -1,0 +1,421 @@
+#!/usr/bin/python3 -I
+"""Margay Settings: everything the installer asks, and more, in one window."""
+import json, os, re, shutil, subprocess, sys, threading
+from pathlib import Path
+import gi
+gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+
+HOME = Path.home(); CFG = HOME / ".config/margay"
+ACCENTS = {"ochre": "E5A63F", "blue": "5B9DFF", "teal": "2FC6B8", "green": "5FCB7A", "amber": "F6C945",
+           "orange": "FF8F4D", "red": "FF6B6B", "pink": "F57FC4", "violet": "8A7CFF", "slate": "9AA5BE"}
+
+
+def out(*cmd, timeout=6):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def start(*cmd):
+    try:
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e:
+        APP.toast(f"Could not start {cmd[0]}: {e.strerror}")
+
+
+# the name lets the desktops open it in front, in the middle
+TERMINAL = ["foot", "-a", "margay-terminal", "-W", "100x30", "-T"]
+def terminal(title, *cmd): start(*TERMINAL, title, *cmd)
+
+
+def background(work, done=None):
+    """Slow things never block the window."""
+    def go():
+        result = work()
+        if done: GLib.idle_add(lambda: done(result) and False)
+    threading.Thread(target=go, daemon=True).start()
+
+
+def read(path, default=""):
+    try: return Path(path).read_text().strip()
+    except OSError: return default
+
+
+class Page(Adw.PreferencesPage):
+    def __init__(self, title, icon):
+        super().__init__(title=title, icon_name=icon); self.box = None
+
+    def group(self, title=None, note=None):
+        self.box = Adw.PreferencesGroup(title=title or "", description=note or ""); self.add(self.box); return self.box
+
+    def row(self, title, note="", icon=None, action=None, suffix=None):
+        r = Adw.ActionRow(title=title, subtitle=note, use_markup=False)
+        if icon: r.add_prefix(Gtk.Image(icon_name=icon))
+        if suffix: r.add_suffix(suffix)
+        if action:
+            r.set_activatable(True); r.connect("activated", lambda *_: action()); r.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        self.box.add(r); return r
+
+    def button(self, title, note, label, action):
+        b = Gtk.Button(label=label, valign=Gtk.Align.CENTER); b.connect("clicked", lambda *_: action()); return self.row(title, note, suffix=b)
+
+    def switch(self, title, note, value, action):
+        """action(on) returns False if it did not work, and the switch goes back."""
+        r = Adw.SwitchRow(title=title, subtitle=note, active=bool(value), use_markup=False)
+        def flip(*_):
+            if getattr(r, "quiet", False): return
+            on = r.get_active()
+            def back(ok):
+                if ok is False: r.quiet = True; r.set_active(not on); r.quiet = False; APP.toast("That was not changed")
+            background(lambda: action(on), back)
+        r.connect("notify::active", flip); self.box.add(r); return r
+
+    def choice(self, title, note, options, value, action):
+        """options: {id: label}"""
+        ids = list(options); r = Adw.ComboRow(title=title, subtitle=note, model=Gtk.StringList.new(list(options.values())), use_markup=False)
+        r.set_selected(ids.index(value) if value in ids else 0); r.last = r.get_selected()
+        def pick(*_):
+            i = r.get_selected()
+            if i == r.last: return
+            def back(ok):
+                if ok is False: i0 = r.last; r.set_selected(i0); APP.toast("That was not changed")
+                else: r.last = i
+            background(lambda: action(ids[i]), back)
+        r.connect("notify::selected", pick); self.box.add(r); return r
+
+
+def admin(*args):
+    ok = subprocess.run(["pkexec", "/usr/local/bin/margay-admin", *args], capture_output=True, text=True)
+    return ok.returncode == 0
+
+
+def look(*args): return subprocess.run(["margay-look", *args], capture_output=True).returncode == 0
+
+
+def look_page():
+    p = Page("Look", "preferences-desktop-appearance-symbolic"); s = json.loads(out("margay-look", "show") or "{}")
+    p.group("Colour", "Borders, buttons, folders, highlights and the terminal prompt")
+    row = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=10, min_children_per_line=5, column_spacing=6, row_spacing=6, homogeneous=True)
+    css = "".join(f".a-{n} {{ background: #{c}; min-width: 40px; min-height: 40px; border-radius: 99px; padding: 0; color: #100E0B; }}\n" for n, c in ACCENTS.items())
+    provider = Gtk.CssProvider(); provider.load_from_string(css)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider, 700)
+    buttons = {}
+    def pick(name):
+        for n, b in buttons.items(): b.set_icon_name("object-select-symbolic" if n == name else "")
+        background(lambda: look("accent", name), lambda _: APP.recolour())
+    for n in ACCENTS:
+        b = Gtk.Button(tooltip_text=n.capitalize(), css_classes=["circular", "a-" + n], halign=Gtk.Align.CENTER); buttons[n] = b
+        if s.get("accent") == n: b.set_icon_name("object-select-symbolic")
+        b.connect("clicked", lambda _, n=n: pick(n)); row.append(b)
+    p.box.add(row)
+    p.group("Theme")
+    p.choice("Light or dark", "Bar, menus, windows and most apps", {"dark": "Dark", "light": "Light"}, s.get("mode"), lambda v: look("mode", v))
+    walls = {str(f): f.stem.capitalize() for f in sorted(Path("/usr/share/backgrounds/margay").glob("*.*g"))}  # png and jpg
+    if s.get("wallpaper") not in walls: walls[s.get("wallpaper", "")] = "Your picture"
+    p.choice("Wallpaper", "", walls, s.get("wallpaper"), lambda v: look("wallpaper", v))
+    def own():
+        d = Gtk.FileDialog(title="Choose a picture")
+        def done(dlg, res):
+            try: f = dlg.open_finish(res).get_path()
+            except GLib.Error: return
+            background(lambda: look("wallpaper", f))
+        d.open(APP.win, None, done)
+    p.button("Your own picture", "PNG or JPG", "Choose", own)
+    p.group("Fine-tuning", "Your own files win over everything here, and changes here keep them")
+    for title, f in (("Bar", "waybar/style.css"), ("Terminal", "foot/foot.ini"), ("Hyprland", "hypr/hyprland.lua"), ("Sway", "sway/config"), ("Easy mode", "labwc/rc.xml")):
+        p.row(title, "~/.config/" + f, action=lambda f=f: start("mousepad", str(HOME / ".config" / f)))
+    return p
+
+
+def desktop_page():
+    p = Page("Desktop", "video-display-symbolic")
+    p.group("Windows", "Used from the next login")
+    now = read(CFG / "session") or read("/etc/margay/session") or "auto"
+    p.choice("Style", "Tiling arranges windows for you. Easy mode has title bars and a taskbar", {"auto": "Tiling (picks the best for this PC)", "easy": "Easy mode", "hyprland": "Tiling: Hyprland", "sway": "Tiling: Sway, lighter"}, now, lambda v: look("desktop", v))
+    p.button("Log out now", "Save your work first", "Log out", lambda: start("margay-menu", "power"))
+    p.group("Everyday")
+    p.switch("Clipboard history", "SUPER + Shift + V. Kept in memory only, gone after a restart. Used from the next login", not (CFG / "no-clipboard-history").exists(),
+             lambda on: (CFG.mkdir(parents=True, exist_ok=True), (CFG / "no-clipboard-history").unlink(missing_ok=True) if on else (CFG / "no-clipboard-history").touch()) and True)
+    apps = sorted((a for a in Gio.AppInfo.get_all_for_type("x-scheme-handler/https")), key=lambda a: a.get_name())
+    if apps:
+        d = Gio.AppInfo.get_default_for_type("x-scheme-handler/https", False)
+        def browser(v):
+            a = next(a for a in apps if a.get_id() == v)
+            return all([a.set_as_default_for_type(t) for t in ("x-scheme-handler/http", "x-scheme-handler/https", "text/html")])
+        p.choice("Web browser", "Opens your links", {a.get_id(): a.get_name() for a in apps}, d.get_id() if d else None, browser)
+    p.group("Start at login")
+    auto = HOME / ".config/autostart"; files = sorted(auto.glob("*.desktop")) if auto.is_dir() else []
+    for f in files:
+        name = (re.search(r"^Name=(.*)", read(f), re.M) or [None, f.stem])[1]
+        def flip(on, f=f):
+            t = re.sub(r"(?m)^Hidden=.*\n?", "", f.read_text()); f.write_text(t if on else t.replace("[Desktop Entry]\n", "[Desktop Entry]\nHidden=true\n", 1)); return True
+        p.switch(name, "", "Hidden=true" not in read(f), flip)
+    def add():
+        dlg = Adw.Dialog(title="Start at login", content_width=380, content_height=520); lb = Gtk.ListBox(css_classes=["boxed-list"], margin_start=12, margin_end=12, margin_top=12, margin_bottom=12)
+        every = sorted((a for a in Gio.AppInfo.get_all() if a.should_show()), key=lambda a: a.get_name().lower())
+        for a in every:
+            r = Adw.ActionRow(title=a.get_name(), activatable=True, use_markup=False); lb.append(r)
+        def chosen(_, r):
+            a = every[r.get_index()]; auto.mkdir(parents=True, exist_ok=True); shutil.copy(a.get_filename(), auto / a.get_id()); dlg.close(); APP.toast(f"{a.get_name()} starts at login from now on")
+        lb.connect("row-activated", chosen); tv = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=lb)); tv.add_top_bar(Adw.HeaderBar()); dlg.set_child(tv); dlg.present(APP.win)
+    p.button("Add an app", "", "Add", add)
+    return p
+
+
+def shortcuts_page():
+    p = Page("Shortcuts", "input-keyboard-symbolic"); groups = []
+
+    def run(*args):
+        r = subprocess.run(["margay-keys", *args], capture_output=True, text=True); text = r.stdout.strip()
+        if text: APP.toast(text.splitlines()[0])
+        fill()
+
+    def capture(title, done):
+        """A window that waits for the next keys. The desktop's own shortcuts are off while it is open."""
+        w = Gtk.Window(title="Press the new keys", transient_for=APP.win, modal=True, default_width=420, default_height=190, resizable=False)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, valign=Gtk.Align.CENTER, margin_start=20, margin_end=20)
+        box.append(Gtk.Label(label=title, css_classes=["title-3"], wrap=True, justify=Gtk.Justification.CENTER))
+        hint = Gtk.Label(label="Press the keys together, for example SUPER and T.\nEsc cancels.", css_classes=["dim-label"], justify=Gtk.Justification.CENTER, wrap=True); box.append(hint); w.set_child(box)
+        c = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        def pressed(_, keyval, code, state):
+            name = Gdk.keyval_name(keyval) or ""
+            if name in ("Super_L", "Super_R", "Meta_L", "Meta_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Shift_L", "Shift_R", "ISO_Level3_Shift", "Caps_Lock", "Num_Lock"): return True
+            mods = [m for m, bit in (("SUPER", Gdk.ModifierType.SUPER_MASK), ("CTRL", Gdk.ModifierType.CONTROL_MASK), ("ALT", Gdk.ModifierType.ALT_MASK), ("SHIFT", Gdk.ModifierType.SHIFT_MASK)) if state & bit]
+            if name == "Escape" and not mods: w.close(); return True
+            ok, plain, *_ = w.get_display().translate_key(code, 0, c.get_group())  # the key itself: 1, not !
+            combo = "+".join(mods + [Gdk.keyval_name(plain) if ok and plain else name])
+            r = subprocess.run(["margay-keys", "check", combo], capture_output=True, text=True)
+            if r.returncode: hint.set_label(r.stdout.strip())
+            else: w.close(); done(r.stdout.strip())
+            return True
+        c.connect("key-pressed", pressed); w.add_controller(c)
+        def grab(*_):
+            s = w.get_surface()
+            if s: s.inhibit_system_shortcuts(None)
+        w.connect("map", grab); w.present()
+
+    def edit(i):
+        d = Adw.Dialog(title=i["title"], content_width=440); g = Adw.PreferencesGroup(margin_top=12, margin_bottom=18, margin_start=18, margin_end=18)
+        def leave(*args): d.close(); run(*args)
+        for k, nice in zip(i["keys"], i["pretty"]):
+            row = Adw.ActionRow(title=nice, use_markup=False); b = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text="Remove", valign=Gtk.Align.CENTER, css_classes=["flat"])
+            b.connect("clicked", lambda _, k=k: leave("set", i["id"], *[x for x in i["keys"] if x != k])); row.add_suffix(b); g.add(row)
+        def button(label, action, css=()):
+            row = Adw.ButtonRow(title=label); [row.add_css_class(c) for c in css]; row.connect("activated", lambda *_: action()); g.add(row)
+        button("Change to other keys", lambda: (d.close(), capture(i["title"], lambda k: run("set", i["id"], k))), ["suggested-action"])
+        if i["keys"]: button("Add a second shortcut", lambda: (d.close(), capture(i["title"], lambda k: run("set", i["id"], *i["keys"], k))))
+        if i.get("own"): button("Delete", lambda: leave("remove", i["id"]), ["destructive-action"])
+        elif i["keys"] != i["default"]: button("Back to the original keys", lambda: leave("reset", i["id"]))
+        tv = Adw.ToolbarView(content=g); tv.add_top_bar(Adw.HeaderBar()); d.set_child(tv); d.present(APP.win)
+
+    def add():
+        d = Adw.Dialog(title="Your own shortcut", content_width=440); g = Adw.PreferencesGroup(margin_top=12, margin_bottom=18, margin_start=18, margin_end=18, description="Pick an app, or type any command")
+        apps = sorted((a for a in Gio.AppInfo.get_all() if a.should_show()), key=lambda a: a.get_name().lower())
+        pick = Adw.ComboRow(title="App", model=Gtk.StringList.new(["None: use a command"] + [a.get_name() for a in apps])); name = Adw.EntryRow(title="Name"); cmd = Adw.EntryRow(title="Command")
+        def chosen(*_):
+            n = pick.get_selected()
+            if n: name.set_text(apps[n - 1].get_name()); cmd.set_text("gtk-launch " + apps[n - 1].get_id().removesuffix(".desktop"))
+        pick.connect("notify::selected", chosen)
+        go = Adw.ButtonRow(title="Choose the keys"); go.add_css_class("suggested-action")
+        def next_(*_):
+            n, c = name.get_text().strip(), cmd.get_text().strip()
+            if not c: APP.toast("Pick an app or type a command first"); return
+            d.close(); capture(n or c, lambda k: run("add", n or c, c, k))
+        go.connect("activated", next_)
+        for x in (pick, name, cmd, go): g.add(x)
+        tv = Adw.ToolbarView(content=g); tv.add_top_bar(Adw.HeaderBar()); d.set_child(tv); d.present(APP.win)
+
+    def fill():
+        for g in groups: p.remove(g)
+        groups.clear(); items = json.loads(out("margay-keys", "json") or "[]")
+        for i in items:
+            if not groups or groups[-1].get_title() != i["group"]: groups.append(p.group(i["group"]))
+            p.row(i["title"], "", action=lambda i=i: edit(i), suffix=Gtk.Label(label="   ".join(i["pretty"]) or "none", css_classes=[] if i["keys"] == i["default"] else ["accent"]))
+
+    p.group(None, "Click a line to change it. The same keys work in every desktop style")
+    p.button("Add your own", "Start any app or command", "Add", add)
+    p.button("Back to the original keys", "Keeps your own shortcuts", "Reset all", lambda: run("reset"))
+    fill(); return p
+
+
+def network_page():
+    p = Page("Network", "network-wireless-symbolic"); wifi = "wifi:" in out("nmcli", "-t", "-f", "TYPE,DEVICE", "device")
+    p.group("Connections")
+    if wifi: p.switch("Wi-Fi", "", out("nmcli", "radio", "wifi") == "enabled", lambda on: subprocess.run(["nmcli", "radio", "wifi", "on" if on else "off"]).returncode == 0)
+    p.row("Choose a network", "Wi-Fi networks and passwords", action=lambda: terminal("Networks", "nmtui"))
+    p.row("VPN and details", "Fixed addresses, VPN files, shared connections", action=lambda: start("nm-connection-editor"))
+    if wifi:
+        p.group("Wi-Fi networks nearby"); box = p.box; wait = p.row("Searching…")
+        def found(text):
+            box.remove(wait); seen = set()
+            for line in text.splitlines():
+                used, sig, sec, ssid = (re.split(r"(?<!\\):", line, maxsplit=3) + [""] * 4)[:4]; ssid = ssid.replace("\\:", ":")
+                if not ssid or ssid in seen or len(seen) > 14: continue
+                seen.add(ssid); r = Adw.ActionRow(title=ssid, subtitle=f"{sig}%  {'open' if not sec else sec}" + ("  connected" if used == "*" else ""), use_markup=False)
+                if used != "*": b = Gtk.Button(label="Connect", valign=Gtk.Align.CENTER); b.connect("clicked", lambda _, s=ssid: terminal("Wi-Fi", "nmcli", "--ask", "device", "wifi", "connect", s)); r.add_suffix(b)
+                box.add(r)
+            if not seen: box.add(Adw.ActionRow(title="No networks found"))
+        background(lambda: out("nmcli", "-t", "-f", "IN-USE,SIGNAL,SECURITY,SSID", "device", "wifi", "list", timeout=20), found)
+    p.group("Bluetooth")
+    if os.path.isdir("/sys/class/bluetooth") and os.listdir("/sys/class/bluetooth"):
+        p.switch("Bluetooth", "", "Powered: yes" in out("bluetoothctl", "show"), lambda on: "succeeded" in out("bluetoothctl", "power", "on" if on else "off"))
+        p.row("Devices", "Connect headphones, mice, phones", action=lambda: start("blueman-manager"))
+    else: p.row("No Bluetooth on this computer")
+    p.group("Sound")
+    p.row("Speakers, microphones, volume per app", "", action=lambda: start("pavucontrol"))
+    if shutil.which("kdeconnect-app"):
+        p.group("Phone"); p.row("KDE Connect", "Files, clipboard and notifications", action=lambda: start("kdeconnect-app"))
+    return p
+
+
+def power_page():
+    p = Page("Screen and power", "battery-good-symbolic")
+    p.group("Screen")
+    p.switch("Night light", "Warmer colours from 20:00 to 6:30", (CFG / "night-light").exists(), lambda on: look("night", "on" if on else "off"))
+    idle = HOME / ".config/hypr/hypridle.conf"; m = re.search(r"timeout = (\d+)", read(idle)); mins = str(int(m[1]) // 60) if m else "10"
+    def lock(v):
+        t = idle.read_text(); n = [int(v) * 60, int(v) * 60 + 60] if v != "0" else [10**7, 10**7]; it = iter(n)
+        idle.write_text(re.sub(r"timeout = \d+", lambda _: f"timeout = {next(it, n[-1])}", t)); subprocess.run(["pkill", "-x", "hypridle"]); start("hypridle"); return True
+    p.choice("Lock when idle", "The screen turns off a minute later. Never while a video or game is in full screen", {"3": "3 minutes", "5": "5 minutes", "10": "10 minutes", "20": "20 minutes", "30": "30 minutes", "0": "Never"}, mins if mins in ("3", "5", "10", "20", "30") else "0", lock)
+    modes = {"power-saver": "Save power", "balanced": "Balanced", "performance": "Full speed"}; have = out("powerprofilesctl", "list")
+    if have:
+        p.group("Power"); p.choice("Power mode", "", {k: v for k, v in modes.items() if k in have}, out("powerprofilesctl", "get"), lambda v: subprocess.run(["powerprofilesctl", "set", v]).returncode == 0)
+    import glob
+    f = (glob.glob("/sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode") + glob.glob("/sys/class/power_supply/BAT*/charge_control_end_threshold") + [None])[0]
+    if f: p.switch("Protect the battery", "Stops charging early (about 60 to 80%), which makes it last for years longer", read(f) == "1" or (f.endswith("threshold") and read(f, "100") != "100"), lambda on: admin("battery-limit", "on" if on else "off"))
+    return p
+
+
+def privacy_page():
+    p = Page("Privacy and security", "security-high-symbolic")
+    p.group("Internet")
+    dns = (re.search(r"Margay: (\w+)", read("/etc/systemd/resolved.conf.d/10-margay.conf")) or [0, "quad9"])[1].lower()
+    p.choice("Private DNS", "Who looks up web addresses for you. Encrypted, except the last choice", {"quad9": "Quad9: blocks harmful sites", "mullvad": "Mullvad: keeps no logs", "cloudflare": "Cloudflare: fast", "network": "The network's own"}, dns if dns in ("quad9", "mullvad", "cloudflare", "network") else "quad9", lambda v: admin("dns", v))
+    mac = (re.search(r"wifi\.cloned-mac-address=(\w+)", read("/etc/NetworkManager/conf.d/10-margay-privacy.conf")) or [0, "stable"])[1]
+    p.choice("Network address (MAC)", "What other devices on a network see", {"stable": "Different on every network", "random": "New at every connection", "real": "The real one"}, "real" if mac == "permanent" else mac, lambda v: admin("mac", v))
+    p.switch("Firewall", "Nobody can connect to this computer unless you allow it", "ENABLED=yes" in read("/etc/ufw/ufw.conf"), lambda on: admin("firewall", "on" if on else "off"))
+    p.group("Protection")
+    zen = 'linux-zen"' in read("/etc/default/grub")
+    p.choice("Kernel", "Used after a restart. The other one stays in the start menu", {"safer": "Safer: hardened", "faster": "Faster: zen, better for games"}, "faster" if zen else "safer", lambda v: admin("kernel", v))
+    crypt = "crypt" in out("lsblk", "-rno", "TYPE")
+    p.row("Disk encryption", "On" if crypt else "Off. It can only be set up while installing", icon="changes-prevent-symbolic")
+    trim = dict(l.split(" ", 1) for l in reversed(out("lsblk", "-srno", "TYPE,DISC-MAX", out("findmnt", "-no", "SOURCE", "/").partition("[")[0]).splitlines()) if " " in l)
+    if crypt and trim.get("disk", "0B") != "0B":
+        p.switch("Tidy up the SSD (TRIM)", "Keeps it fast. Off: nobody who takes the disk out can see how full it is", trim.get("crypt", "0B") != "0B", lambda on: admin("trim", "on" if on else "off"))
+    sb = out("mokutil", "--sb-state"); p.row("Secure Boot", "On" if "enabled" in sb else "Off, or not available", icon="security-high-symbolic")
+    p.switch("Skip the login password at startup", "Sensible only with disk encryption. The lock screen still asks", "[initial_session]" in read("/etc/greetd/config.toml"), lambda on: admin("autologin", "on" if on else "off"))
+    p.row("Password store", "Saved passwords and keys of your apps", action=lambda: start("seahorse"))
+    return p
+
+
+def installer_apps():
+    try: return json.loads(read("/usr/share/margay/apps.json", "[]"))
+    except ValueError: return []
+
+
+def installed():
+    tools = dict(l.split(" ", 1) for l in out("margay-tools", "list").splitlines() if " " in l)
+    return {("pacman", x) for x in out("pacman", "-Qq").split()} | {("flatpak", x) for x in out("flatpak", "list", "--app", "--columns=application").split()} | {("user-tool", t) for t, v in tools.items() if v == "installed"}
+
+
+def app_parts(a): return {(k, x) for k in ("pacman", "flatpak", "user-tool") if k in a for x in (a[k] if k == "pacman" else [a[k]])}
+
+
+def app_button(a, have):
+    b = Gtk.Button(valign=Gtk.Align.CENTER)
+    def show(have):
+        b.on = app_parts(a) <= have; b.set_label("Remove" if b.on else "Add"); b.set_sensitive(True)
+        (b.remove_css_class if b.on else b.add_css_class)("suggested-action")
+    def work():
+        subprocess.run([*TERMINAL, a["name"], "sh", "-c", 'margay-app "$@"; echo; printf "Press Enter to close. "; read -r _', "sh", "remove" if b.on else "add", a["name"]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return installed()
+    b.connect("clicked", lambda *_: (b.set_sensitive(False), background(work, show))); show(have); return b
+
+
+def apps_page():
+    p = Page("Apps and coding", "applications-engineering-symbolic"); have = installed()
+    p.group(None, "The same list as in the installer. Adding or removing opens a terminal, so you see what happens")
+    for g in installer_apps():
+        e = Adw.ExpanderRow(title=g["name"].replace(" (included)", ""), subtitle=g.get("description", ""), use_markup=False); p.box.add(e)
+        for a in g["packages"]:
+            r = Adw.ActionRow(title=a["name"], subtitle=a.get("description", "") + (f"  ({a['size']} MB)" if a.get("size") else ""), use_markup=False)
+            r.add_suffix(app_button(a, have)); e.add_row(r)
+    p.group("Coding agents", "margay-agent NAME starts an agent in a box: it can change the project folder you are in, and can't see your keys, browser data or other projects")
+    p.row("How to use the box", "margay-agent claude, margay-agent codex, …", action=lambda: terminal("margay-agent", "sh", "-c", "margay-agent; echo; printf 'Press Enter to close. '; read -r _"))
+    return p
+
+
+CHANNEL = Path("/usr/share/margay/channel")
+
+
+def updates_page():
+    p = Page("Updates and undo", "software-update-available-symbolic")
+    p.group("Updates"); last = HOME / ".local/state/margay/updated"
+    note = "Never updated yet" if not last.exists() else "Last: " + GLib.DateTime.new_from_unix_local(int(last.stat().st_mtime)).format("%e %B %Y, %H:%M")
+    p.button("Update everything", note + ". An undo point is made first", "Update", lambda: terminal("Margay update", "margay-update"))
+    days = read(CFG / "update-days", "7")
+    p.choice("Remind me", "", {"1": "Every day", "7": "Every week", "30": "Every month", "0": "Never"}, days, lambda v: (CFG.mkdir(parents=True, exist_ok=True), (CFG / "update-days").write_text(v)) and True)
+    if CHANNEL.exists():
+        p.switch("MargayOS updates", "Fixes and new features for the settings, tools and look", read("/etc/margay/channel").startswith("http"), lambda on: admin("channel", "default" if on else "off"))
+    else:
+        p.group("MargayOS updates", "Fixes for the settings, tools and look. Paste the address once it is online; empty: off. Only packages with the MargayOS signature are accepted")
+        now = read("/etc/margay/channel"); r = Adw.EntryRow(title="Address, starting with https://", text=now if now.startswith("http") else "", show_apply_button=True); p.box.add(r)
+        r.connect("apply", lambda r: background(lambda u=r.get_text().strip().rstrip("/"): admin("channel", u or "off"), lambda ok: APP.toast("Saved" if ok else "No MargayOS packages at that address")))
+    p.group("Undo points", "Made before and after every update. Your own files are not part of them")
+    p.button("Make one now", "", "Make", lambda: background(lambda: admin("snapshot"), lambda ok: APP.toast("Undo point made" if ok else "That did not work")))
+    p.button("Go back to one", "Shows the list and asks for a number. Works after a restart", "Choose", lambda: terminal("Undo points", "sh", "-c", 'margay-rollback; printf "\\nPress Enter to close. "; read -r _'))
+    p.group("Backups", "Undo points don't protect against a broken or lost computer. Backups do")
+    p.button("Back up your files", "Encrypted, to a USB drive or another computer, by itself on a schedule", "Open", lambda: start("pika-backup"))
+    return p
+
+
+def about_page():
+    p = Page("About", "help-about-symbolic"); mem = re.search(r"MemTotal:\s+(\d+)", read("/proc/meminfo")); cpu = re.search(r"model name\s*: (.*)", read("/proc/cpuinfo"))
+    p.group("This computer")
+    for t, v in (("System", "MargayOS " + out("pacman", "-Q", "margay-system").partition(" ")[2].partition("-")[0] + ", based on Arch Linux"), ("Kernel", os.uname().release), ("Processor", cpu[1] if cpu else "?"), ("Memory", f"{int(mem[1]) / 1048576:.1f} GB"),
+                 ("Disk", (lambda d: f"{d.free // 10**9} GB free of {d.total // 10**9} GB")(shutil.disk_usage("/")))): p.row(t, v)
+    p.group("Help"); p.row("Keyboard shortcuts", action=lambda: APP.go("shortcuts")); p.row("Arch Wiki", "Nearly everything there works on MargayOS", action=lambda: start("margay-browser", "https://wiki.archlinux.org/"))
+    return p
+
+
+PAGES = [("look", look_page), ("desktop", desktop_page), ("shortcuts", shortcuts_page), ("network", network_page), ("power", power_page), ("privacy", privacy_page), ("apps", apps_page), ("updates", updates_page), ("about", about_page)]
+TITLES = {"look": ("Look", "preferences-desktop-appearance-symbolic"), "desktop": ("Desktop", "video-display-symbolic"), "shortcuts": ("Shortcuts", "input-keyboard-symbolic"), "network": ("Network, Bluetooth, sound", "network-wireless-symbolic"), "power": ("Screen and power", "battery-good-symbolic"),
+          "privacy": ("Privacy and security", "security-high-symbolic"), "apps": ("Apps and coding", "applications-engineering-symbolic"), "updates": ("Updates and undo", "software-update-available-symbolic"), "about": ("About", "help-about-symbolic")}
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="org.margaylinux.settings", flags=Gio.ApplicationFlags.NON_UNIQUE); self.want = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in TITLES else "look"
+
+    def do_activate(self):
+        self.css = Gtk.CssProvider(); Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css, 900); self.recolour()
+        self.win = Adw.ApplicationWindow(application=self, title="Settings", default_width=920, default_height=640)
+        self.list = Gtk.ListBox(css_classes=["navigation-sidebar"]); self.stack = Gtk.Stack(); self.built = set()
+        for key, _ in PAGES:
+            box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8); box.append(Gtk.Image(icon_name=TITLES[key][1])); box.append(Gtk.Label(label=TITLES[key][0], xalign=0)); self.list.append(box)
+        side = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.list)); side.add_top_bar(Adw.HeaderBar())
+        self.toasts = Adw.ToastOverlay(child=self.stack); main = Adw.ToolbarView(content=self.toasts); main.add_top_bar(Adw.HeaderBar(show_title=True))
+        self.content = Adw.NavigationPage(title="Look", child=main)
+        split = Adw.NavigationSplitView(sidebar=Adw.NavigationPage(title="Settings", child=side), content=self.content, min_sidebar_width=230); self.win.set_content(split)
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640sp")); narrow.add_setter(split, "collapsed", True); self.win.add_breakpoint(narrow); self.win.set_size_request(360, 300)
+        self.list.connect("row-selected", lambda _, r: r and (self.show(PAGES[r.get_index()][0]), split.set_show_content(True)))
+        self.list.select_row(self.list.get_row_at_index([k for k, _ in PAGES].index(self.want))); self.win.present()
+
+    def go(self, key): self.list.select_row(self.list.get_row_at_index([k for k, _ in PAGES].index(key)))
+
+    def show(self, key):
+        if key not in self.built:  # pages are built when first opened: quick start on slow PCs
+            self.built.add(key); self.stack.add_named(dict(PAGES)[key](), key)
+        self.stack.set_visible_child_name(key); self.content.set_title(TITLES[key][0])
+
+    def recolour(self):
+        c = (json.loads(out("margay-look", "show") or "{}")).get("accent_now", "E5A63F"); self.css.load_from_string(f":root {{ --accent-bg-color: #{c}; --accent-color: #{c}; --accent-fg-color: #100E0B; }}")
+
+    def toast(self, text): self.toasts.add_toast(Adw.Toast(title=text, timeout=4))
+
+
+APP = App()
+if __name__ == "__main__":
+    APP.run([])

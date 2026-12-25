@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security and privacy · MargayOS</title>
+<meta name="description" content="What protects you in MargayOS, what your computer contacts by itself, and what it can&#x27;t protect you from.">
+<meta name="theme-color" content="#0E0D0C">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://margayos.github.io/margay/security.html">
+<meta property="og:url" content="https://margayos.github.io/margay/security.html">
+<meta property="og:title" content="Security and privacy · MargayOS">
+<meta property="og:description" content="What protects you in MargayOS, what your computer contacts by itself, and what it can&#x27;t protect you from.">
+<meta property="og:image" content="https://margayos.github.io/margay/img/preview.jpg">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/touch.png">
+<link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<script>/* the colour picked on the home page stays while you look around */
+document.documentElement.classList.add("js");try{const c=sessionStorage.accent;/^#\w{6}$/.test(c)&&document.documentElement.style.setProperty("--accent",c)}catch{}</script>
+<link rel="stylesheet" href="site.css">
+<script src="page.js" defer></script>
+</head>
+<body class="p-security">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <nav aria-label="Main">
+    <a class="home" href="index.html"><svg class="cat f" data-mood="awake" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg>MargayOS</a>
+    <div class="links" id="links" popover>
+      <button class="close" type="button" popovertarget="links" popovertargetaction="hide">Close</button>
+      <a href="install.html">Install</a><a href="using.html">Using it</a><a href="security.html" aria-current="page">Security</a><a href="releases.html">Releases</a><a href="help.html">Help</a><a href="about.html">About</a>
+      <svg class="cat f" data-mood="curious" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg>
+    </div>
+    <a class="btn small" href="download.html">Download</a>
+    <button class="menu" type="button" popovertarget="links">Menu</button>
+  </nav>
+</header>
+<main id="main">
+<section class="open c-night">
+  <div class="words">
+    <h1>Eyes open</h1>
+    <p class="lead">What protects you, what your computer contacts by itself, and what we can't protect you from.</p>
+  </div>
+  <div class="trick eyes"><svg class="cat f" data-mood="curious" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg></div>
+</section>
+
+<section class="band raised" id="on">
+  <h2>On from the first start</h2>
+  <dl class="facts" style="margin-top:36px">
+    <div><dt>Firewall</dt><dd>Nobody can connect to your computer from outside. You can still connect to everything.</dd></div>
+    <div><dt>Hardened kernel</dt><dd>The core of the system, built with extra protection against attacks. If you prefer speed, a faster kernel is one choice away. Both stay installed.</dd></div>
+    <div><dt>AppArmor</dt><dd>Locks programs into a set of rules. It only helps with programs that have such rules, and many don't.</dd></div>
+    <div><dt>Encrypted DNS</dt><dd>DNS turns names like example.org into addresses. Yours go through an encrypted connection to Quad9, which also blocks known harmful sites. You can pick Mullvad, Cloudflare or your network's own instead.</dd></div>
+    <div><dt>Changing device address</dt><dd>Each network sees a different address, so they can't recognise you from one to the next. While your computer looks for Wi-Fi, the address is random.</dd></div>
+    <div><dt>Signed updates</dt><dd>Your computer refuses system packages without a trusted signature, even if somebody takes over a download server.</dd></div>
+    <div><dt>Limit on wrong passwords</dt><dd>After six wrong tries within 15 minutes, the account is locked for two minutes.</dd></div>
+    <div><dt>Forgetful clipboard</dt><dd>The clipboard history is only kept in memory. After a restart it's gone.</dd></div>
+    <div><dt>A box for coding agents</dt><dd>Started with <code>margay-agent</code>, they can change your project but can't see your keys, passwords or browser. <a href="using.html#coding-agents">How to use it</a></dd></div>
+  </dl>
+</section>
+
+<section class="band" id="your-choice">
+  <h2>For you to decide</h2>
+  <div class="split">
+    <div><h3 style="margin-bottom:8px">Disk encryption</h3><p class="soft">One tick in the installer, and nobody can read your files from a stolen computer that is switched off. You can't add it later, so decide before you install. If you forget the password, nobody can get your files back, and that includes us.</p></div>
+    <div><h3 style="margin-bottom:8px">Secure Boot</h3><p class="soft">It can stay on. Your computer makes its own key while installing and signs each new kernel with it. That is why it asks you to trust a key at the first start.</p></div>
+  </div>
+</section>
+
+<section class="band bone" id="connections">
+  <h2>What it contacts by itself</h2>
+  <p class="lead">Nothing on this list goes to us. MargayOS has no accounts, no statistics and no crash reports.</p>
+  <dl class="facts" style="margin-top:36px">
+    <div><dt>Quad9</dt><dd>Looks up the names of the sites and servers you use. Change it in <em>Settings &gt; Privacy and security</em>.</dd></div>
+    <div><dt>Arch Linux</dt><dd>A tiny file shows whether the internet works, or whether a hotel or train wants you to log in first. The keys that updates are checked with are refreshed once a week.</dd></div>
+    <div><dt>Time servers</dt><dd>Your clock is set by the NTP Pool, a group of volunteers' servers.</dd></div>
+    <div><dt>Arch's download servers and Flathub</dt><dd>Once a week, to see if there are updates. Change how often in <em>Settings &gt; Updates and undo</em>, or switch it off.</dd></div>
+  </dl>
+  <p style="margin-top:28px">Like every server, they see your internet address. Your browser, Steam, coding agents and other apps connect to their own makers, under their own rules.</p>
+</section>
+
+<section class="band" id="limits">
+  <h2>What it can't do</h2>
+  <ul class="on" style="margin-top:44px">
+    <li class="you"><h3>Make you anonymous</h3><p>Your provider still sees which servers you connect to. For more privacy, add Tor Browser or a VPN in the installer.</p></li>
+    <li class="you"><h3>Force encrypted DNS</h3><p>If a network blocks it, names are looked up the normal way. You get a message when that happens.</p></li>
+    <li class="you"><h3>Keep an agent offline</h3><p>Coding agents need the internet, even in the box. Whatever is in the project folder can leave your computer.</p></li>
+    <li class="you"><h3>Cover Docker</h3><p>Ports that you publish with Docker go around the firewall. Docker does that on every Linux.</p></li>
+    <li class="you"><h3>Replace a backup</h3><p>Undo points are on the same disk as everything else. A backup app is on the list in the installer.</p></li>
+    <li class="you"><h3>Show you an outside check</h3><p>No independent expert has looked at MargayOS yet. The source code is open, so anyone can.</p></li>
+  </ul>
+</section>
+
+<section class="band raised center" id="report">
+  <h2>Found a hole?</h2>
+  <p class="lead soft">Please tell us in private, so it can be fixed before others use it. If the problem is in a package from Arch Linux, <a href="https://security.archlinux.org">Arch's security team</a> is the right place.</p>
+  <a class="btn" style="margin-top:28px" href="https://github.com/margayos/margay/security/advisories/new">Report it privately</a>
+</section>
+</main>
+<footer>
+  <nav aria-label="All pages">
+    <div><h2>MargayOS</h2><a href="download.html">Download</a><a href="releases.html">Releases</a><a href="about.html">About and credits</a></div>
+    <div><h2>Guides</h2><a href="install.html">Install it</a><a href="using.html">Use it</a><a href="security.html">Security and privacy</a><a href="help.html">Questions and problems</a></div>
+    <div><h2>On GitHub</h2><a href="https://github.com/margayos/margay">Source code</a><a href="https://github.com/margayos/margay/issues">Known problems</a><a href="https://github.com/margayos/margay/security/advisories/new">Report a security problem</a></div>
+  </nav>
+  <p>Based on Arch Linux, not affiliated with it. MargayOS's own files are under the MIT licence.</p>
+</footer>
+</body>
+</html>

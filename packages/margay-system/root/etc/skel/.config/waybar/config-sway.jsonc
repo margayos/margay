@@ -1,0 +1,6 @@
+{
+    "include": ["~/.config/waybar/config.jsonc"],
+    "modules-left": ["custom/margay", "sway/workspaces", "sway/mode", "sway/window"],
+    "sway/workspaces": { "format": "{name}" },
+    "sway/window": { "max-length": 60 }
+}

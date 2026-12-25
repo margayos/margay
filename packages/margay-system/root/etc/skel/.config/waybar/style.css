@@ -1,0 +1,84 @@
+/* Margay Night. margay-look changes these colours for you; your own changes stay */
+* {
+    font-family: "JetBrains Mono", "Symbols Nerd Font", "Inter", sans-serif;
+    font-size: 13px;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+}
+
+window#waybar {
+    background: #1E1713;
+    color: #F3E6CF;
+}
+
+tooltip {
+    background: #1E1713;
+    border: 1px solid #33281f;
+    border-radius: 10px;
+}
+
+tooltip label { color: #F3E6CF; }
+
+#custom-margay {
+    color: #E5A63F;
+    font-size: 17px;
+    padding: 0 12px;
+}
+
+#custom-margay:hover { background: #33281f; }
+
+#workspaces button {
+    padding: 0 8px;
+    margin: 4px 2px;
+    color: #B8A78D;
+    background: transparent;
+    border-radius: 10px;
+}
+
+#workspaces button:hover { background: #33281f; box-shadow: none; }
+
+#workspaces button.active,
+#workspaces button.focused {
+    background: #E5A63F;
+    color: #100E0B;
+}
+
+#workspaces button.urgent {
+    background: #FF6154;
+    color: #120F0C;
+}
+
+#window { color: #B8A78D; padding: 0 10px; }
+
+#mode,
+#clock,
+#tray,
+#pulseaudio,
+#network,
+#cpu,
+#memory,
+#backlight,
+#battery,
+#bluetooth,
+#custom-settings,
+#custom-power { padding: 0 8px; }
+#custom-settings:hover, #custom-power:hover { color: #E5A63F; }
+#custom-record { color: #120F0C; background: #FF6154; border-radius: 10px; margin: 4px; padding: 0 10px; }
+
+#taskbar button { padding: 0 10px; margin: 4px 2px; color: #B8A78D; border-radius: 10px; }
+#taskbar button:hover { background: #33281f; box-shadow: none; }
+#taskbar button.active { background: #33281f; color: #F3E6CF; box-shadow: inset 0 -2px #E5A63F; }
+
+#mode { color: #E5A63F; }
+#network.disconnected, #pulseaudio.muted { color: #B8A78D; }
+#battery.warning { color: #F2D479; }
+#battery.critical:not(.charging) { color: #FF6154; }
+
+#custom-install {
+    background: #E5A63F;
+    color: #100E0B;
+    border-radius: 10px;
+    margin: 4px 6px;
+    padding: 0 12px;
+}

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing · MargayOS</title>
+<meta name="description" content="Step by step from a USB stick to an installed MargayOS, also next to Windows and with Secure Boot.">
+<meta name="theme-color" content="#0E0D0C">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://margayos.github.io/margay/install.html">
+<meta property="og:url" content="https://margayos.github.io/margay/install.html">
+<meta property="og:title" content="Installing · MargayOS">
+<meta property="og:description" content="Step by step from a USB stick to an installed MargayOS, also next to Windows and with Secure Boot.">
+<meta property="og:image" content="https://margayos.github.io/margay/img/preview.jpg">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/touch.png">
+<link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<script>/* the colour picked on the home page stays while you look around */
+document.documentElement.classList.add("js");try{const c=sessionStorage.accent;/^#\w{6}$/.test(c)&&document.documentElement.style.setProperty("--accent",c)}catch{}</script>
+<link rel="stylesheet" href="site.css">
+<script src="page.js" defer></script>
+</head>
+<body class="p-install">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <nav aria-label="Main">
+    <a class="home" href="index.html"><svg class="cat f" data-mood="awake" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg>MargayOS</a>
+    <div class="links" id="links" popover>
+      <button class="close" type="button" popovertarget="links" popovertargetaction="hide">Close</button>
+      <a href="install.html" aria-current="page">Install</a><a href="using.html">Using it</a><a href="security.html">Security</a><a href="releases.html">Releases</a><a href="help.html">Help</a><a href="about.html">About</a>
+      <svg class="cat f" data-mood="curious" viewBox="20 26 160 122" aria-hidden="true"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></svg>
+    </div>
+    <a class="btn small" href="download.html">Download</a>
+    <button class="menu" type="button" popovertarget="links">Menu</button>
+  </nav>
+</header>
+<main id="main">
+<section class="open c-bark">
+  <div class="words">
+    <h1>Install it</h1>
+    <p class="lead">From an empty USB stick to your own desktop. You can try everything first, and nothing on your computer changes until you say so.</p>
+  </div>
+  <div class="trick mid"><svg viewBox="0 0 520 290" role="img" aria-label="The cat looking over a big USB stick">
+    <g transform="translate(118 4) scale(1.36) translate(-20 -26)"><g class="cat f" data-mood="curious"><path class="fur" d="M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"/><path class="hole marks" d="M43 74C36 62 35 52 40 48C46 46 56 54 63 64C55 67 48 70 43 74ZM157 74C164 62 165 52 160 48C154 46 144 54 137 64C145 67 152 70 157 74ZM96 52L104 52L102 88L98 88ZM80 56L88 53L93 82L90 84ZM120 56L112 53L107 82L110 84Z"/><g class="e o"><path class="hole" d="M44 124C48 104 62 96 74 100C86 104 92 114 93 126C84 138 72 142 60 140C52 138 46 132 44 124Z"/><ellipse class="p" cx="70" cy="120" rx="7.5" ry="17"/></g><g class="e o"><path class="hole" d="M156 124C152 104 138 96 126 100C114 104 108 114 107 126C116 138 128 142 140 140C148 138 154 132 156 124Z"/><ellipse class="p" cx="130" cy="120" rx="7.5" ry="17"/></g><path class="e s hole" d="M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110ZM157 114C150 140 114 144 105 119L113 115C120 131 141 128 148 110Z"/><path class="e g hole" d="M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134ZM157 131C152 100 112 98 105 129L114 132C120 113 142 114 148 134Z"/></g></g>
+    <path fill="#B8A78D" d="M392 184h100a7 7 0 0 1 7 7v62a7 7 0 0 1-7 7H392Z"/><path fill="#43301F" d="M446 200h24v14h-24zM446 230h24v14h-24z"/>
+    <rect x="22" y="166" width="374" height="112" rx="24" fill="#F3E6CF"/><circle cx="56" cy="222" r="13" fill="#43301F"/>
+    <text x="226" y="237" text-anchor="middle" font-family="Dela,sans-serif" font-size="42" fill="#0E0D0C">MargayOS</text>
+    <g class="paws"><rect x="136" y="150" width="50" height="42" rx="21"/><rect x="268" y="150" width="50" height="42" rx="21"/><path d="M153 178v11M169 178v11M285 178v11M301 178v11"/></g>
+  </svg></div>
+</section>
+<div class="band guide"><details class="toc" open><summary>On this page</summary><ul><li><a href="#1-before-you-start">1. Before you start</a></li><li><a href="#2-make-the-usb-stick">2. Make the USB stick</a></li><li><a href="#3-try-it">3. Try it</a></li><li><a href="#4-install">4. Install</a></li><li><a href="#5-optional-apps">5. Optional apps</a></li><li><a href="#6-first-start">6. First start</a></li><li><a href="#if-something-goes-wrong">If something goes wrong</a></li></ul></details><div class="doc"><p>You need a USB stick of 8 GB or more, about an hour, and a 64-bit PC with at least 2 GB of memory and 15 GB of free disk space.</p><h2 id="1-before-you-start">1. Before you start</h2><ul><li><b>Back up your files</b> to another drive. Any installer that changes disks can go wrong.</li><li><b>Keeping Windows?</b> Save your BitLocker recovery key first: sign in at <a href="https://aka.ms/myrecoverykey">https://aka.ms/myrecoverykey</a> and write it down. Changing how the computer starts can make Windows ask for it once.</li><li>In Windows, hold <em>Shift</em> while you click <em>Shut down</em>. A normal shutdown keeps the disk in use (Fast Startup).</li></ul><h2 id="2-make-the-usb-stick">2. Make the USB stick</h2><ol><li>Put the ISO and <code>SHA256SUMS</code> in one folder and check the download: <code>sha256sum -c SHA256SUMS</code>.</li><li>Write the ISO to the stick. <b>This erases the stick.</b><ul><li>Windows: Rufus, in <em>DD mode</em>, or balenaEtcher.</li><li>Linux: <code>sudo dd if=margayos-&lt;date&gt;-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync</code>. Find the right <code>/dev/sdX</code> with <code>lsblk</code>: the wrong one erases that disk.</li></ul></li></ol><h2 id="3-try-it">3. Try it</h2><p>Start the computer from the stick (often F12, F9 or Esc right after switching it on). Check Wi-Fi, sound, the touchpad and sleep. Nothing on your computer changes until you install.</p><p><b>Secure Boot on?</b> The first start shows a blue screen with an error. Press Enter on <em>OK</em>, then any key within 10 seconds. Choose <em>Enroll key from disk</em>, <code>MARGAY_EFI</code>, <code>ENROLL_THIS_KEY.cer</code>, <em>Continue</em>, <em>Yes</em>, <em>Reboot</em>.</p><h2 id="4-install">4. Install</h2><p>Open the installer and follow the pages. On <em>Partitions</em>, choose one:</p><div class="wide"><table><thead><tr><th>Choice</th><th>What happens</th></tr></thead><tbody><tr><td><b>Install alongside</b></td><td>Shrinks Windows or another Linux and uses the space that frees up. Drag the divider to choose how much. Windows needs at least 18 GB free for this.</td></tr><tr><td><b>Use free space or one partition</b></td><td>Click the grey <em>Free Space</em> to use empty space. Clicking a partition instead <b>erases that partition</b>.</td></tr><tr><td><b>Erase disk</b></td><td>Removes everything, Windows included.</td></tr></tbody></table></div><p>Tick <em>Encrypt system</em> if a thief shouldn't be able to read your files. The <em>Summary</em> page shows every change before it happens. Read it, then press <em>Install</em>.</p><p><b>Windows can't be shrunk?</b> The installer says why. Two common reasons:</p><ul><li><b>BitLocker or device encryption</b>, on by default on many Windows 11 PCs. Only Windows can shrink it: open Disk Management, right-click <code>C:</code>, choose <em>Shrink Volume</em>, free at least 20 GB (40 GB is better) and leave it empty. Then pick <em>Use free space</em> in our installer.</li><li><b>Windows wasn't completely shut down.</b> See step 1.</li></ul><h2 id="5-optional-apps">5. Optional apps</h2><p>The installer offers 78 apps in 13 groups. <em>Developer tools</em> and <em>Gaming parts</em> are on the stick and already ticked: untick them for a smaller system. The rest needs internet. The page adds up the size and warns above 15 GB.</p><p>If a download fails, the installation carries on. The first login tells you which apps are missing and how to add them. <em>Settings &gt; Apps</em> has the same list later.</p><h2 id="6-first-start">6. First start</h2><ul><li><b>Secure Boot on?</b> The blue screen comes back once: <em>Enroll MOK</em>, <em>Continue</em>, <em>Yes</em>, password <code>margay</code>. It waits only 10 seconds. If you miss it: <em>Enroll key from disk</em>, then <code>EFI/</code>, <code>margay/</code>, <code>MOK.cer</code>.</li><li>The start menu lists your other systems and waits 10 seconds. With an encrypted disk, press Enter without a password to get to Windows.</li><li>If a Windows update puts Windows first again, choose <em>MargayOS</em> in the computer's own boot menu, or move it to the top in the firmware settings.</li></ul><h2 id="if-something-goes-wrong">If something goes wrong</h2><p>Start the USB stick again and choose <b>Repair an installed MargayOS</b>. It also opens encrypted disks, with your password. It can undo an update, repair the start menu, set a new password or copy your files to another drive.</p><p>The installer's own report is in <code>/var/log/margay-install.log</code>.</p></div></div>
+</main>
+<footer>
+  <nav aria-label="All pages">
+    <div><h2>MargayOS</h2><a href="download.html">Download</a><a href="releases.html">Releases</a><a href="about.html">About and credits</a></div>
+    <div><h2>Guides</h2><a href="install.html">Install it</a><a href="using.html">Use it</a><a href="security.html">Security and privacy</a><a href="help.html">Questions and problems</a></div>
+    <div><h2>On GitHub</h2><a href="https://github.com/margayos/margay">Source code</a><a href="https://github.com/margayos/margay/issues">Known problems</a><a href="https://github.com/margayos/margay/security/advisories/new">Report a security problem</a></div>
+  </nav>
+  <p>Based on Arch Linux, not affiliated with it. MargayOS's own files are under the MIT licence.</p>
+</footer>
+</body>
+</html>

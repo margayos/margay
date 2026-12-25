@@ -1,0 +1,10 @@
+// Easy mode: taskbar at the bottom. Shared parts come from config.jsonc.
+{
+    "position": "bottom",
+    "height": 38,
+    "modules-left": ["custom/margay", "wlr/taskbar"],
+    "modules-center": [],
+    "modules-right": ["custom/install", "custom/record", "tray", "bluetooth", "network", "pulseaudio", "backlight", "battery", "custom/settings", "clock", "custom/power"],
+    "wlr/taskbar": { "format": "{icon} {title:.18}", "icon-size": 20, "icon-theme": "Papirus-Dark", "on-click": "minimize-raise", "on-click-middle": "close", "tooltip-format": "{title}" },
+    "include": ["~/.config/waybar/config.jsonc"]
+}

@@ -1,0 +1,82 @@
+<!--
+title: Download · MargayOS
+description: Where MargayOS is on the way to its first public version, what your computer needs, and how to check a download.
+-->
+<section class="open c-accent">
+  <div class="words">
+<!--if release-->
+    <h1>Download</h1>
+    <p class="lead">MargayOS {{r.version}}, a {{r.kind}}. {{r.size}}, for 64-bit Intel and AMD computers. Back up your files before you try it.</p>
+    <div class="go"><a class="btn" href="{{r.url}}">Download the ISO</a><a class="btn b" href="#check">Check your download</a></div>
+<!--else-->
+    <h1>Not yet</h1>
+    <p class="lead">There is nothing to download so far. MargayOS works in virtual machines, and now it has to prove itself on real computers.</p>
+    <div class="go"><a class="btn" href="#road">What's still to do</a><a class="btn b" href="releases.html">What's done</a></div>
+<!--end-->
+  </div>
+<!--if release-->
+  <div class="trick"><button class="pet" type="button" aria-label="Pet the cat"><!--cat mood=curious cls=f--></button></div>
+<!--else-->
+  <div class="trick"><button class="pet" type="button" aria-label="Pet the sleeping cat"><!--cat mood=asleep--></button><span class="z" aria-hidden="true">z</span><span class="z" aria-hidden="true">z</span></div>
+<!--end-->
+</section>
+<!--if release--><!--else-->
+<section class="band" id="road">
+  <h2>From here to a stable version</h2>
+  <ol class="steps four">
+    <li class="now"><h3>Virtual machines</h3><p>We are here. It installs, starts, updates and goes back again.</p></li>
+    <li><h3>A first real laptop</h3><p>With Windows next to it, Wi-Fi, a battery and everything else a virtual machine doesn't have.</p></li>
+    <li><h3>Public test version</h3><p>The first download on this page. For people with a backup who like to tell us what breaks.</p></li>
+    <li><h3>Stable version</h3><p>When nothing is left on the “Not tested yet” list below.</p></li>
+  </ol>
+</section>
+<!--end-->
+<section class="band raised" id="tested">
+  <h2>What we know, and what we don't</h2>
+  <div class="split">
+    <div><h3>Works in our virtual machines</h3>
+      <ul class="on">
+        <li>Computers with UEFI and older ones with BIOS</li>
+        <li>Secure Boot, left switched on</li>
+        <li>Encrypted disks</li>
+        <li>Installing without internet</li>
+        <li>Installing next to Windows partitions, on test disks laid out like a laptop's</li>
+        <li>Going back after an update, and the repair tool</li>
+        <li>2 GB of memory</li>
+      </ul></div>
+    <div><h3>Not tested yet</h3>
+      <ul class="on">
+        <li class="you">Any real computer</li>
+        <li class="you">A real Windows next to it</li>
+        <li class="you">Wi-Fi, Bluetooth and sleep</li>
+        <li class="you">NVIDIA graphics cards</li>
+        <li class="you">Games in Steam</li>
+      </ul></div>
+  </div>
+</section>
+
+<section class="band bone" id="needs">
+  <h2>What your computer needs</h2>
+  <dl class="facts" style="margin-top:36px">
+    <div><dt>Processor</dt><dd>64-bit, from Intel or AMD. It doesn't run on Macs with Apple's own chips, a Raspberry Pi or other ARM computers.</dd></div>
+    <div><dt>Memory</dt><dd>2 GB. Web browsers and coding tools are happier with 8.</dd></div>
+    <div><dt>Free disk space</dt><dd>15 GB, or the installer won't start. The system takes about 5 of them. The rest is for your apps, files and undo points.</dd></div>
+    <div><dt>USB stick</dt><dd>8 GB or more. Everything on it will be erased.</dd></div>
+    <div><dt>Graphics</dt><dd>Intel, AMD or NVIDIA. NVIDIA cards from the GTX 16 and RTX 20 series on get NVIDIA's own driver, older ones the open one.</dd></div>
+    <div><dt>Internet</dt><dd>Not needed to install. Only extra apps and updates need it.</dd></div>
+  </dl>
+</section>
+
+<section class="band" id="check">
+  <h2>Check your download</h2>
+  <p class="lead soft">Every download comes with a small file named SHA256SUMS. It shows whether your copy is complete. Put both in the same folder and open a terminal there.</p>
+<!--if release-->
+  <p style="margin-top:24px"><a class="btn" href="{{r.checksums}}">Get SHA256SUMS</a></p>
+<!--else--><!--end-->
+  <div class="three">
+    <div><h3>Linux</h3><pre class="cmd" tabindex="0">sha256sum -c SHA256SUMS</pre><p class="soft">It should say OK behind the file name.</p></div>
+    <div><h3>Windows</h3><pre class="cmd" tabindex="0">Get-FileHash margayos-*.iso</pre><p class="soft">In PowerShell. Compare the long number with the one in SHA256SUMS. Big or small letters don't matter.</p></div>
+    <div><h3>macOS</h3><pre class="cmd" tabindex="0">shasum -a 256 -c SHA256SUMS</pre><p class="soft">It should say OK behind the file name.</p></div>
+  </div>
+  <a class="more" href="install.html#2-make-the-usb-stick">Next: make the USB stick</a>
+</section>

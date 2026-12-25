@@ -1,0 +1,87 @@
+#!/usr/bin/python3 -I
+"""Add or remove an app from the MargayOS list (the one in the installer and in Settings), together with the
+services it needs and its opening in the firewall.
+  margay-app list             margay-app add NAME...             margay-app remove NAME...
+  margay-app get PACKAGE...   only packages from Arch, for the other margay-* tools
+"""
+import json, os, subprocess, sys, time
+
+SYNC = "/var/lib/pacman/sync"
+
+
+def run(*cmd, **env):
+    return subprocess.run(cmd, env={**os.environ, **env}).returncode == 0
+
+
+def out(*cmd):
+    try: return subprocess.run(cmd, capture_output=True, text=True).stdout
+    except OSError: return ""
+
+
+def yes(question):
+    try: return input(question + " [Y/n] ").strip().lower() not in ("n", "no")
+    except EOFError: return False
+
+
+def install(packages):
+    """(it worked, there was an error). No error and not worked: you answered no."""
+    p = subprocess.Popen(["sudo", "pacman", "-S", "--needed", *packages], stderr=subprocess.PIPE); said = b""
+    while part := os.read(p.stderr.fileno(), 4096):  # pacman's questions come this way too: show them at once
+        sys.stderr.buffer.write(part); sys.stderr.buffer.flush(); said += part
+    ok = p.wait() == 0  # an error is a full line, a question that got a "no" is not
+    return ok, not ok and said.endswith(b"\n") and b"sudo: " not in said
+
+
+def get(packages):
+    """An old package list names files that are gone from the servers, and new packages may need newer libraries."""
+    days = (time.time() - os.stat(SYNC).st_mtime) / 86400 if os.path.exists(SYNC + "/core.db") else None
+    if days is not None and days < 1:
+        ok, error = install(packages)
+        if ok or not error: return ok
+        if not yes("\nThat did not work. Often an update helps. Update everything and try again?"): return False
+    else:
+        print("The list of packages is " + (f"{days:.0f} days old." if days else "missing."), "New apps are made for an up-to-date system.")
+        if not yes("Update everything first?"): return install(packages)[0]
+    return run("margay-update", MARGAY_NO_PAUSE="1") and install(packages)[0]
+
+
+def add(app):
+    if "user-tool" in app: return run("margay-tools", "add", app["user-tool"], MARGAY_NO_PAUSE="1")
+    if not (run("flatpak", "install", "flathub", app["flatpak"]) if "flatpak" in app else get(app["pacman"])): return False
+    ok = True
+    for unit in app.get("enable", []): ok &= run("sudo", "systemctl", "enable", "--now", unit)
+    for unit in app.get("enable-user", []): ok &= run("systemctl", "--user", "enable", "--now", unit)
+    for port in app.get("ports", []): ok &= run("sudo", "ufw", "allow", port)
+    return ok
+
+
+def remove(app):
+    if "user-tool" in app: return run("margay-tools", "remove", app["user-tool"])
+    for unit in app.get("enable", []): run("sudo", "systemctl", "disable", "--now", unit)
+    for unit in app.get("enable-user", []): run("systemctl", "--user", "disable", "--now", unit)
+    if not (run("flatpak", "uninstall", app["flatpak"]) if "flatpak" in app else run("sudo", "pacman", "-Rns", *app["pacman"])): return False
+    for port in app.get("ports", []): run("sudo", "ufw", "delete", "allow", port)
+    return True
+
+
+def main():
+    apps = {a["name"].lower(): a for g in json.load(open("/usr/share/margay/apps.json")) for a in g["packages"]}
+    what, names = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    if what == "get" and names: return get(names)
+    if what == "list":
+        have, flat = set(out("pacman", "-Qq").split()), set(out("flatpak", "list", "--app", "--columns=application").split())
+        tools = dict(l.split(" ", 1) for l in out("margay-tools", "list").splitlines() if " " in l)
+        for a in apps.values():
+            on = tools.get(a["user-tool"]) == "installed" if "user-tool" in a else a["flatpak"] in flat if "flatpak" in a else have.issuperset(a["pacman"])
+            print("installed" if on else "-        ", a["name"])
+        return True
+    if what not in ("add", "remove") or not names: print(__doc__.strip()); return False
+    ok = True
+    for n in names:
+        if n.lower() not in apps: print(f"Not in the MargayOS list: {n}. See: margay-app list"); ok = False; continue
+        ok &= bool((add if what == "add" else remove)(apps[n.lower()]))
+    return ok
+
+
+try: sys.exit(0 if main() else 1)
+except KeyboardInterrupt: sys.exit(130)

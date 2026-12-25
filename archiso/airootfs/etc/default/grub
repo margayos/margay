@@ -1,0 +1,21 @@
+# /etc/default/grub - MargayOS
+# (no GRUB_SAVEDEFAULT: GRUB can't write its state on Btrfs)
+GRUB_DEFAULT=0
+GRUB_TOP_LEVEL="/boot/vmlinuz-linux-hardened"
+GRUB_TIMEOUT=3
+GRUB_TIMEOUT_STYLE=menu
+GRUB_DISTRIBUTOR="MargayOS"
+GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet lsm=landlock,lockdown,yama,integrity,apparmor,bpf apparmor=1 zswap.enabled=0 nmi_watchdog=0 vt.default_red=14,255,163,242,131,229,121,217,138,255,163,242,131,240,121,243 vt.default_grn=13,97,196,212,169,166,199,203,122,97,196,212,169,190,199,230 vt.default_blu=12,84,108,121,219,63,192,178,99,84,108,121,219,106,192,207"
+GRUB_CMDLINE_LINUX=""
+GRUB_PRELOAD_MODULES="part_gpt part_msdos"
+GRUB_ENABLE_CRYPTODISK=y
+GRUB_TERMINAL_INPUT=console
+GRUB_GFXMODE=auto
+GRUB_GFXPAYLOAD_LINUX=keep
+GRUB_THEME="/usr/share/grub/themes/margay/theme.txt"
+GRUB_DISABLE_RECOVERY=true
+# Other systems in the menu: os-prober on BIOS PCs, 30_margay_other_systems on UEFI ones
+GRUB_DISABLE_OS_PROBER=false
+[ ! -d /sys/firmware/efi ] || GRUB_DISABLE_OS_PROBER=true
+GRUB_DISABLE_SUBMENU=y
+GRUB_DISABLE_BOOTNEXT=true

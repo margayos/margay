@@ -1,0 +1,64 @@
+<!--
+title: Security and privacy · MargayOS
+description: What protects you in MargayOS, what your computer contacts by itself, and what it can't protect you from.
+-->
+<section class="open c-night">
+  <div class="words">
+    <h1>Eyes open</h1>
+    <p class="lead">What protects you, what your computer contacts by itself, and what we can't protect you from.</p>
+  </div>
+  <div class="trick eyes"><!--cat mood=curious cls=f--></div>
+</section>
+
+<section class="band raised" id="on">
+  <h2>On from the first start</h2>
+  <dl class="facts" style="margin-top:36px">
+    <div><dt>Firewall</dt><dd>Nobody can connect to your computer from outside. You can still connect to everything.</dd></div>
+    <div><dt>Hardened kernel</dt><dd>The core of the system, built with extra protection against attacks. If you prefer speed, a faster kernel is one choice away. Both stay installed.</dd></div>
+    <div><dt>AppArmor</dt><dd>Locks programs into a set of rules. It only helps with programs that have such rules, and many don't.</dd></div>
+    <div><dt>Encrypted DNS</dt><dd>DNS turns names like example.org into addresses. Yours go through an encrypted connection to Quad9, which also blocks known harmful sites. You can pick Mullvad, Cloudflare or your network's own instead.</dd></div>
+    <div><dt>Changing device address</dt><dd>Each network sees a different address, so they can't recognise you from one to the next. While your computer looks for Wi-Fi, the address is random.</dd></div>
+    <div><dt>Signed updates</dt><dd>Your computer refuses system packages without a trusted signature, even if somebody takes over a download server.</dd></div>
+    <div><dt>Limit on wrong passwords</dt><dd>After six wrong tries within 15 minutes, the account is locked for two minutes.</dd></div>
+    <div><dt>Forgetful clipboard</dt><dd>The clipboard history is only kept in memory. After a restart it's gone.</dd></div>
+    <div><dt>A box for coding agents</dt><dd>Started with <code>margay-agent</code>, they can change your project but can't see your keys, passwords or browser. <a href="using.html#coding-agents">How to use it</a></dd></div>
+  </dl>
+</section>
+
+<section class="band" id="your-choice">
+  <h2>For you to decide</h2>
+  <div class="split">
+    <div><h3 style="margin-bottom:8px">Disk encryption</h3><p class="soft">One tick in the installer, and nobody can read your files from a stolen computer that is switched off. You can't add it later, so decide before you install. If you forget the password, nobody can get your files back, and that includes us.</p></div>
+    <div><h3 style="margin-bottom:8px">Secure Boot</h3><p class="soft">It can stay on. Your computer makes its own key while installing and signs each new kernel with it. That is why it asks you to trust a key at the first start.</p></div>
+  </div>
+</section>
+
+<section class="band bone" id="connections">
+  <h2>What it contacts by itself</h2>
+  <p class="lead">Nothing on this list goes to us. MargayOS has no accounts, no statistics and no crash reports.</p>
+  <dl class="facts" style="margin-top:36px">
+    <div><dt>Quad9</dt><dd>Looks up the names of the sites and servers you use. Change it in <em>Settings &gt; Privacy and security</em>.</dd></div>
+    <div><dt>Arch Linux</dt><dd>A tiny file shows whether the internet works, or whether a hotel or train wants you to log in first. The keys that updates are checked with are refreshed once a week.</dd></div>
+    <div><dt>Time servers</dt><dd>Your clock is set by the NTP Pool, a group of volunteers' servers.</dd></div>
+    <div><dt>Arch's download servers and Flathub</dt><dd>Once a week, to see if there are updates. Change how often in <em>Settings &gt; Updates and undo</em>, or switch it off.</dd></div>
+  </dl>
+  <p style="margin-top:28px">Like every server, they see your internet address. Your browser, Steam, coding agents and other apps connect to their own makers, under their own rules.</p>
+</section>
+
+<section class="band" id="limits">
+  <h2>What it can't do</h2>
+  <ul class="on" style="margin-top:44px">
+    <li class="you"><h3>Make you anonymous</h3><p>Your provider still sees which servers you connect to. For more privacy, add Tor Browser or a VPN in the installer.</p></li>
+    <li class="you"><h3>Force encrypted DNS</h3><p>If a network blocks it, names are looked up the normal way. You get a message when that happens.</p></li>
+    <li class="you"><h3>Keep an agent offline</h3><p>Coding agents need the internet, even in the box. Whatever is in the project folder can leave your computer.</p></li>
+    <li class="you"><h3>Cover Docker</h3><p>Ports that you publish with Docker go around the firewall. Docker does that on every Linux.</p></li>
+    <li class="you"><h3>Replace a backup</h3><p>Undo points are on the same disk as everything else. A backup app is on the list in the installer.</p></li>
+    <li class="you"><h3>Show you an outside check</h3><p>No independent expert has looked at MargayOS yet. The source code is open, so anyone can.</p></li>
+  </ul>
+</section>
+
+<section class="band raised center" id="report">
+  <h2>Found a hole?</h2>
+  <p class="lead soft">Please tell us in private, so it can be fixed before others use it. If the problem is in a package from Arch Linux, <a href="https://security.archlinux.org">Arch's security team</a> is the right place.</p>
+  <a class="btn" style="margin-top:28px" href="{{REPO}}/security/advisories/new">Report it privately</a>
+</section>

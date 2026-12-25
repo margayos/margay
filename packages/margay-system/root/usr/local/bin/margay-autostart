@@ -1,0 +1,32 @@
+#!/bin/sh
+# Started once by every desktop (Hyprland, Sway, easy mode): everything they share.
+#   margay-autostart hyprland|sway|easy
+session=${1:?}; cfg="$HOME/.config"
+export CLIPHIST_DB_PATH="$XDG_RUNTIME_DIR/cliphist.db" # clipboard history stays in memory
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
+    SWAYSOCK HYPRLAND_INSTANCE_SIGNATURE CLIPHIST_DB_PATH XCURSOR_THEME XCURSOR_SIZE QT_QPA_PLATFORMTHEME 2>/dev/null
+xdg-user-dirs-update # Downloads, Documents, ...
+margay-look login    # first login: apply the look picked in the installer
+margay-look follow   # then: settings and shortcuts that came with an update
+margay-keys apply
+if [ -x "$HOME/.local/bin/margay-gsettings" ]; then sh "$HOME/.local/bin/margay-gsettings"; fi
+
+[ "$session" = sway ] || margay-look wallpaper-start
+waybar -c "$cfg/waybar/config-$session.jsonc" &
+mako &
+/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 &
+if [ ! -d /run/archiso ]; then hypridle & fi # never lock the live USB in the middle of an installation
+if [ ! -e "$cfg/margay/no-clipboard-history" ]; then
+    wl-paste --type text --watch cliphist store &
+    wl-paste --type image --watch cliphist store &
+fi
+[ -r "$cfg/margay/night-light" ] && margay-look night on
+margay-welcome &
+
+# "Start at login" of your apps. System-wide autostart files are ignored (they duplicate what the bar does), except these.
+sleep 3
+for f in "$cfg"/autostart/*.desktop /etc/xdg/autostart/org.kde.kdeconnect.daemon.desktop; do
+    [ -r "$f" ] || continue
+    grep -qiE '^(Hidden=true|X-GNOME-Autostart-enabled=false)' "$f" || gio launch "$f" >/dev/null 2>&1 &
+done
+wait

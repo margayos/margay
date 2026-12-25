@@ -1,0 +1,202 @@
+#!/usr/bin/python3 -I
+"""Change how MargayOS looks. It edits the colours inside your own config files, so your other changes stay.
+
+  margay-look accent ochre|blue|teal|green|amber|orange|red|pink|violet|slate|#RRGGBB
+  margay-look mode dark|light
+  margay-look wallpaper default|minimal|/path/to/picture
+  margay-look night on|off              warmer colours in the evening
+  margay-look desktop auto|hyprland|sway|easy    (from the next login)
+  margay-look follow                    settings files you never changed follow the updates (runs at login)
+  margay-look show
+"""
+import colorsys, json, os, re, shutil, subprocess, sys
+from pathlib import Path
+
+HOME = Path.home(); CFG = HOME / ".config"; STATE = CFG / "margay/look.json"
+ACCENTS = {"ochre": "E5A63F", "blue": "5B9DFF", "teal": "2FC6B8", "green": "5FCB7A", "amber": "F6C945",
+           "orange": "FF8F4D", "red": "FF6B6B", "pink": "F57FC4", "violet": "8A7CFF", "slate": "9AA5BE"}
+GNOME = {"ochre": "yellow", "amber": "yellow", "violet": "purple"}
+INK = "100E0B"  # text on the accent: dark in both modes
+DARK = dict(ink=INK, bg="0E0D0C", surface="1E1713", overlay="33281F", muted="B8A78D", faint="8A7A63", text="F3E6CF", urgent="FF6154", onurgent="120F0C",
+            green="A3C46C", yellow="F2D479", blue="83A9DB", cyan="79C7C0", white="D9CBB2")
+LIGHT = dict(ink=INK, bg="FAF5EC", surface="F1E8D9", overlay="DDCFB8", muted="6E5F4B", faint="7A694F", text="231A12", urgent="C22F2F", onurgent="FFFAF2",
+             green="4B7A1E", yellow="8A5E00", blue="2F62A8", cyan="1B7A72", white="4A3D2E")
+FILES = ["hypr/hyprland.lua", "hypr/hyprlock.conf", "sway/config", "swaylock/config", "waybar/style.css", "mako/config",
+         "foot/foot.ini", "fuzzel/fuzzel.ini", "labwc/themerc-override", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css"]
+WALLS = "/usr/share/backgrounds/margay/"
+LOCKS = ("hypr/hyprlock.conf", "swaylock/config")
+
+
+def run(*cmd, wait=True):
+    try:
+        if wait:
+            return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout.strip()
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def rgb(h): return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def hexa(c): return "".join(f"{max(0, min(255, round(v))):02X}" for v in c)
+
+
+def contrast(a, b):
+    """1 (the same) to 21 (black on white). Text needs 4.5, large shapes 3."""
+    def light(h): return sum(k * (v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4) for k, v in zip((.2126, .7152, .0722), (c / 255 for c in rgb(h))))
+    x, y = sorted((light(a), light(b))); return (y + .05) / (x + .05)
+
+
+def colours(s):
+    """Every colour of a look: the lists above, the accent, its partner for borders, and the colour of selected text."""
+    dark = s["mode"] == "dark"; names = DARK if dark else LIGHT; accent = s["accent_hex"]
+    while not dark and contrast(accent, names["bg"]) < 3.2: accent = hexa(v * .97 for v in rgb(accent))  # accents are made for dark
+    h, l, t = colorsys.rgb_to_hls(*(v / 255 for v in rgb(accent)))
+    second = "B4472A" if s["accent_hex"] == ACCENTS["ochre"] else hexa(v * 255 for v in colorsys.hls_to_rgb(h, l * .68, t * .55))
+    k = .35 if dark else .45; selected = hexa(a * k + b * (1 - k) for a, b in zip(rgb(accent), rgb(names["bg"])))
+    out = {}
+    for k, v in dict(names, accent=accent, second=second, selected=selected).items():
+        while v in out.values(): v = f"{(int(v, 16) + 1) % 0x1000000:06X}"  # every colour once, or switching back could not tell them apart
+        out[k] = v
+    return out
+
+
+SHIPPED = {"accent": "ochre", "accent_hex": "E5A63F", "mode": "dark", "wallpaper": WALLS + "default.jpg"}
+
+
+def load():
+    state = dict(SHIPPED)
+    for f in (Path("/etc/margay/look.json"), STATE):
+        if f == STATE and f.exists():
+            state.update(json.loads(f.read_text()))
+    return state
+
+
+def lock_picture(s):
+    """The cat sleeps while the screen is locked. If you chose your own picture, the lock screen shows that."""
+    return "/usr/share/margay/lock.png" if s["wallpaper"].startswith(WALLS) else s["wallpaper"]
+
+
+def painter(old, new):
+    """A function that turns the colours of look `old` into those of look `new`."""
+    a, b = colours(old), colours(new); pairs = {a[k]: b[k] for k in a if a[k] != b[k]}
+    def paint(text, name):
+        picture = lock_picture if name.endswith(LOCKS) else lambda s: s["wallpaper"]
+        out = re.sub("|".join(pairs), lambda m: pairs[m[0].upper()], text, flags=re.I) if pairs else text
+        return out.replace(picture(old), picture(new))
+    return paint
+
+
+def recolour(old, new):
+    paint = painter(old, new)
+    for name in FILES:
+        f = CFG / name
+        if not f.is_file():
+            continue
+        text = f.read_text(); out = paint(text, name)
+        if out != text:
+            f.write_text(out)
+
+
+def follow():
+    """/etc/skel only reaches new users. Bring its updates here too, but never touch a file you changed yourself."""
+    skel = Path("/etc/skel"); kept = HOME / ".local/state/margay/skel"  # skel as it was when your files were last updated
+    paint = painter(SHIPPED, load()); looks = {".config/" + n for n in FILES}; first = not kept.exists(); changed = False
+    for f in (f for f in skel.rglob("*") if f.is_file()):
+        rel = str(f.relative_to(skel)); mine, old = HOME / rel, kept / rel; new = f.read_bytes(); before = old.read_bytes() if old.exists() else None
+        if new == before: continue
+        dress = (lambda b: paint(b.decode(), rel).encode()) if rel in looks else (lambda b: b)
+        if not first and (mine.read_bytes() == dress(before) if mine.exists() and before is not None else not mine.exists() and before is None):
+            mine.parent.mkdir(parents=True, exist_ok=True); mine.write_bytes(dress(new)); mine.chmod(f.stat().st_mode & 0o777); changed = True
+        old.parent.mkdir(parents=True, exist_ok=True); old.write_bytes(new)
+    if changed: reload()
+
+
+def folders(s):
+    """Folder icons in exactly your accent colour: a small icon theme in your home, on top of Papirus. Returns its name."""
+    base = "Papirus-Dark" if s["mode"] == "dark" else "Papirus"; source = Path("/usr/share/icons") / base
+    theme = HOME / f".local/share/icons/Margay-folders-{s['accent_hex']}-{s['mode']}"
+    if not source.is_dir(): return base
+    if not (theme / "index.theme").exists():
+        tint = {was: "#" + hexa(v * k for v in rgb(s["accent_hex"])) for was, k in (("#f9bd30", 1), ("#e19d00", .84), ("#594411", .36))}  # front, back, sign
+        sizes = (16, 22, 24, 32, 48, 64); index = f"[Icon Theme]\nName=MargayOS folders\nInherits={base},hicolor\nDirectories=" + ",".join(f"{n}x{n}/places" for n in sizes) + "\n"
+        for n in sizes:
+            index += f"\n[{n}x{n}/places]\nContext=Places\nSize={n}\n" + ("Type=Scalable\nMinSize=64\nMaxSize=512\n" if n == 64 else "Type=Fixed\n")
+            to = theme / f"{n}x{n}/places"; to.mkdir(parents=True, exist_ok=True)
+            for f in (source / f"{n}x{n}/places").glob("*-yellow*.svg"):
+                (to / f.name.replace("-yellow", "", 1)).write_text(re.sub("|".join(tint), lambda m: tint[m[0].lower()], f.read_text(), flags=re.I))
+        (theme / "index.theme").write_text(index)
+    return theme.name
+
+
+def desktop_settings(s):
+    dark = s["mode"] == "dark"; g = "org.gnome.desktop.interface"
+    for key, value in {"color-scheme": "prefer-dark" if dark else "prefer-light", "gtk-theme": "adw-gtk3-dark" if dark else "adw-gtk3",
+                       "accent-color": GNOME.get(s["accent"], s["accent"]), "icon-theme": folders(s)}.items():
+        run("gsettings", "set", g, key, value)
+    for old in (HOME / ".local/share/icons").glob("Margay-folders-*"):
+        if old.name != folders(s): shutil.rmtree(old, ignore_errors=True)
+
+
+def wallpaper(s):
+    run("pkill", "-x", "swaybg")
+    bg = (DARK if s["mode"] == "dark" else LIGHT)["bg"]
+    run("swaybg", "-m", "fill", "-c", bg, "-i", s["wallpaper"], wait=False)
+
+
+def reload():
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"): run("hyprctl", "reload")
+    if os.environ.get("SWAYSOCK"): run("swaymsg", "reload")
+    if os.environ.get("LABWC_PID"): run("labwc", "--reconfigure")
+    run("pkill", "-USR2", "-x", "waybar"); run("makoctl", "reload")
+
+
+def night(on):
+    flag = CFG / "margay/night-light"
+    run("pkill", "-x", "wlsunset")
+    if on:
+        flag.parent.mkdir(parents=True, exist_ok=True); flag.touch()
+        # fixed hours: no location needed. -S sunrise, -s sunset
+        run("wlsunset", "-t", "3800", "-T", "6500", "-S", "06:30", "-s", "20:00", "-d", "1800", wait=False)
+    else:
+        flag.unlink(missing_ok=True)
+
+
+def save(s):
+    STATE.parent.mkdir(parents=True, exist_ok=True); STATE.write_text(json.dumps(s, indent=1))
+
+
+def main(a):
+    if not a or a[0] not in ("accent", "mode", "wallpaper", "night", "desktop", "show", "login", "follow", "wallpaper-start"):
+        print(__doc__); return 2
+    old = load(); new = dict(old); what, value = a[0], a[1] if len(a) > 1 else ""
+    if what == "show": print(json.dumps(old | {"accent_now": colours(old)["accent"]}, indent=1)); return 0
+    if what == "follow": follow(); return 0
+    if what == "wallpaper-start": wallpaper(old); return 0
+    if what == "night": night(value == "on"); return 0
+    if what == "desktop":
+        if value not in ("auto", "hyprland", "sway", "easy"): return 2
+        (CFG / "margay").mkdir(parents=True, exist_ok=True); (CFG / "margay/session").write_text(value + "\n"); return 0
+    if what == "login":  # first login only: what was picked in the installer (nothing on the live USB)
+        first = Path("/etc/margay/look.json")
+        if STATE.exists(): return 0
+        pick = json.loads(first.read_text()) if first.exists() else {}; new["mode"] = pick.get("mode", "dark"); value = pick.get("accent", "ochre"); what = "accent"
+    if what == "accent":
+        pick = ACCENTS.get(value, value.lstrip("#").upper())
+        if not re.fullmatch("[0-9A-F]{6}", pick): print("Unknown colour. Try: " + " ".join(ACCENTS)); return 2
+        new.update(accent=value if value in ACCENTS else "slate", accent_hex=pick)
+    elif what == "mode":
+        if value not in ("dark", "light"): return 2
+        new["mode"] = value
+    elif what == "wallpaper":
+        path = value if value.startswith("/") else next((str(f) for f in Path(WALLS).glob(value + ".*")), f"{WALLS}{value}.jpg")
+        if not Path(path).is_file(): print("No such picture: " + path); return 2
+        new["wallpaper"] = path
+    recolour(old, new); save(new); desktop_settings(new); reload()
+    if not os.environ.get("SWAYSOCK") and os.environ.get("WAYLAND_DISPLAY"): wallpaper(new)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

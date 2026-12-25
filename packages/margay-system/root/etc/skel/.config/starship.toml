@@ -1,0 +1,43 @@
+# MargayOS - prompt
+add_newline = true
+command_timeout = 500
+format = "$username$hostname$directory$git_branch$git_status$python$nodejs$rust$cmd_duration$line_break$character"
+
+[character]
+success_symbol = "[>](bold purple)"
+error_symbol = "[>](bold red)"
+
+[username]
+style_user = "bright-black"
+format = "[$user]($style)"
+
+[hostname]
+format = "[@$hostname]($style) "
+style = "bright-black"
+
+[directory]
+style = "bold purple"
+truncation_length = 3
+
+[git_branch]
+style = "white"
+format = "[$symbol$branch]($style) "
+
+[git_status]
+style = "purple"
+
+[python]
+style = "bright-black"
+format = "[py $virtualenv]($style) "
+
+[nodejs]
+style = "bright-black"
+format = "[node $version]($style) "
+
+[rust]
+style = "bright-black"
+format = "[rs $version]($style) "
+
+[cmd_duration]
+style = "bright-black"
+format = "[$duration]($style)"

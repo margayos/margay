@@ -1,0 +1,16 @@
+#!/bin/sh
+# Alt+Tab for the tiling desktops. margay-windows last: the window used before this one; list: pick from a list
+if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
+    list=$(hyprctl clients -j | jq -r 'sort_by(.focusHistoryID)[] | select(.mapped) | "\(.address)\t\(.class)  \(.title)"')
+    go() { hyprctl dispatch "hl.dsp.focus({ window = \"address:$1\" })" >/dev/null; }
+elif [ -n "$SWAYSOCK" ]; then
+    list=$(swaymsg -t get_tree | jq -r 'def w: if ((.nodes + .floating_nodes) | length) == 0 and (.pid != null) then . else
+        (. as $n | .focus[]? as $f | ($n.nodes + $n.floating_nodes)[] | select(.id == $f) | w) end;
+        w | "\(.id)\t\(.app_id // .window_properties.class)  \(.name)"')
+    go() { swaymsg "[con_id=$1] focus" >/dev/null; }
+else exit 0; fi
+case $1 in
+    last) id=$(echo "$list" | sed -n 2p | cut -f1) ;;
+    *) n=$(echo "$list" | cut -f2- | fuzzel --dmenu --index --width=60 --prompt='window > ') || exit 0; id=$(echo "$list" | sed -n "$((n + 1))p" | cut -f1) ;;
+esac
+[ -n "$id" ] && go "$id"

@@ -1,0 +1,37 @@
+#!/bin/sh
+# Autostarted by both sessions. Live ISO: offer the installer. Installed: one-time hint.
+cat=/usr/share/icons/hicolor/128x128/apps/margay.png
+if [ -d /run/archiso ]; then
+    sleep 2
+    choice=$(printf '%s\n' "Install MargayOS" "Try it first" "Repair an installed MargayOS" "Show the keyboard shortcuts" |
+        fuzzel --dmenu --lines=4 --width=32 --prompt='Welcome > ') || exit 0
+    case $choice in
+        Install*) exec margay-install ;;
+        Repair*) exec foot -a margay-terminal -W 100x30 -T "Margay repair" sudo margay-repair ;;
+        Show*) exec margay-menu help ;;
+        *) notify-send -i "$cat" "Install any time" "Click Install in the top bar, or press SUPER + I." ;;
+    esac
+    exit 0
+fi
+# coding tools ticked in the installer
+[ -r /etc/margay/user-tools ] && [ ! -e "${XDG_STATE_HOME:-$HOME/.local/state}/margay/tools-done" ] && foot -a margay-terminal -W 100x30 -T "Coding tools" margay-tools first-login &
+marker="${XDG_STATE_HOME:-$HOME/.local/state}/margay/welcomed"
+# weekly update reminder (Settings > Updates and undo)
+(sleep 120; exec margay-update --check) &
+[ -e "$marker" ] && exit 0
+sleep 3
+notify-send -i "$cat" -t 20000 "Welcome to MargayOS" "SUPER + D opens apps, SUPER + I opens Settings, SUPER + F1 lists every shortcut."
+mkdir -p "${marker%/*}" && : > "$marker"
+
+# Apps ticked in the installer that could not be downloaded
+missing=/var/lib/margay/apps-not-installed.txt
+[ -e "$missing" ] || exit 0
+count=$(grep -c '^    ' "$missing")
+if [ "$count" = 1 ]; then
+    title="$(sed -n '5s/: .*//p' "$missing") was not installed"
+else
+    title="$count apps were not installed"
+fi
+# stays until clicked
+[ "$(notify-send -t 0 -A default=Show "$title" "Click here to see why and how to add what is missing.")" = default ] &&
+    exec foot -a margay-terminal -W 100x30 -T "Not installed" less "$missing"

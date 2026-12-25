@@ -1,0 +1,10 @@
+# The public half of the key that signs the MargayOS packages (made by tools/build-packages.sh).
+pkgname=margay-keyring
+pkgver=20261225
+pkgrel=2
+pkgdesc="MargayOS package signing key"
+arch=(any)
+url=https://github.com/margayos/margay
+license=(MIT)
+install=margay-keyring.install
+package() { install -Dm644 -t "$pkgdir/usr/share/pacman/keyrings" "$startdir"/margay{.gpg,-trusted,-revoked}; }

@@ -1,0 +1,46 @@
+# MargayOS - Sway (fallback session for old GPUs)
+# Same shortcuts and look as Hyprland.
+# If Sway will not start on a very old GPU: WLR_RENDERER=pixman sway
+
+set $mod Mod4
+
+include /etc/sway/config.d/*
+
+### Look
+font pango:Inter 10
+output * bg /usr/share/backgrounds/margay/default.jpg fill #0E0D0C
+seat * xcursor_theme Bibata-Modern-Classic 24
+
+default_border pixel 2
+default_floating_border pixel 2
+gaps inner 6
+gaps outer 4
+# class                 border  bg      text    indicator child_border
+client.focused          #E5A63F #1E1713 #F3E6CF #B4472A   #E5A63F
+client.focused_inactive #33281f #1E1713 #F3E6CF #33281f   #33281f
+client.unfocused        #33281f #0E0D0C #B8A78D #33281f   #33281f
+client.urgent           #FF6154 #1E1713 #F3E6CF #FF6154   #FF6154
+
+### Input
+# Keyboard layout: margay-session passes on the one picked in the installer.
+# Override here with: input type:keyboard xkb_layout us
+input type:touchpad {
+    tap enabled
+    natural_scroll enabled
+}
+floating_modifier $mod normal
+focus_follows_mouse yes
+
+### Autostart
+exec margay-autostart sway
+
+# never lock while something is in full screen (video, games)
+for_window [app_id=".*"] inhibit_idle fullscreen
+for_window [class=".*"] inhibit_idle fullscreen
+for_window [app_id="^(org\.pulseaudio\.pavucontrol|pavucontrol|blueman-manager|nm-connection-editor|galculator|org\.margaylinux\.settings|calamares|io\.calamares\.calamares)$"] floating enable
+# terminals that Settings, updates and reminders open: in front, in the middle
+for_window [app_id="^margay-terminal$"] floating enable, resize set width 70 ppt height 70 ppt, move position center
+
+### Shortcuts
+# Settings > Shortcuts writes them to this file. Add your own there, or below with bindsym.
+include ~/.config/sway/margay-keys

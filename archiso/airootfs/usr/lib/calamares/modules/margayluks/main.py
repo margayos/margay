@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Calamares job: disk-password keys that GRUB opens quickly and that are hard to guess.
+
+GRUB asks for the disk password. cryptsetup's own settings (1 GB of memory, 4 threads) take GRUB 5-8 s and may
+not fit on small computers, so the key is made again with 256 MB (128 MB on slow ones): 1-3 s.
+GRUB also only knows the US keyboard. For other layouts a second key is added: the text the same key presses
+give on a US keyboard, so the password can be typed the way it was chosen.
+"""
+import ctypes as C
+import re
+import subprocess
+import time
+
+import libcalamares
+from libcalamares.utils import debug, warning
+
+
+def pretty_name():
+    return "Set up the disk password"
+
+
+def cryptsetup(*args, secret=None):
+    r = subprocess.run(["cryptsetup", "-q", *args], input=secret, capture_output=True, timeout=300)
+    if r.returncode:
+        warning(f"margayluks: cryptsetup {args[0]}: {r.stderr.decode(errors='replace').strip()}")
+    return r.returncode == 0
+
+
+def us_typing(text, layout, variant):
+    """What a US keyboard would have produced for the same keys, or None if a key has no plain equivalent."""
+    class Names(C.Structure):
+        _fields_ = [(n, C.c_char_p) for n in ("rules", "model", "layout", "variant", "options")]
+    x = C.CDLL("libxkbcommon.so.0")
+    x.xkb_context_new.restype = x.xkb_keymap_new_from_names.restype = C.c_void_p
+    x.xkb_keymap_new_from_names.argtypes = [C.c_void_p, C.POINTER(Names), C.c_int]
+    x.xkb_keymap_key_get_syms_by_level.argtypes = [C.c_void_p, C.c_uint32, C.c_uint32, C.c_uint32, C.POINTER(C.POINTER(C.c_uint32))]
+    x.xkb_keysym_to_utf32.argtypes = [C.c_uint32]
+    x.xkb_keysym_to_utf32.restype = C.c_uint32
+    context = x.xkb_context_new(0)
+
+    def keys(lay, var):
+        keymap = x.xkb_keymap_new_from_names(context, C.byref(Names(None, None, lay.encode(), var.encode(), None)), 0)
+        table = {}
+        for code in [*range(10, 22), *range(24, 36), *range(38, 50), 51, *range(52, 62), 65, 94]:
+            for level in (0, 1):
+                syms = C.POINTER(C.c_uint32)()
+                if x.xkb_keymap_key_get_syms_by_level(keymap, code, 0, level, C.byref(syms)) == 1:
+                    char = x.xkb_keysym_to_utf32(syms[0])
+                    if char:
+                        table[(code, level)] = chr(char)
+        return table
+
+    where = {}
+    for key, char in keys(layout, variant).items():
+        where.setdefault(char, key)
+    us = keys("us", "")
+    out = [us.get(where.get(c)) for c in text]
+    return None if None in out else "".join(out)
+
+
+def run():
+    gs = libcalamares.globalstorage
+    root = gs.value("rootMountPoint")
+    done = set()
+    for part in gs.value("partitions") or []:
+        password, device = part.get("luksPassphrase"), part.get("device")
+        if not password or not device or device in done:
+            continue
+        done.add(device)
+        dump = subprocess.run(["cryptsetup", "luksDump", device], capture_output=True, text=True).stdout
+        if not re.search(r"Version:\s+2", dump):
+            debug(f"margayluks: {device} is not LUKS2")
+            continue
+        secret = password.encode()
+        kdf = ["--pbkdf", "argon2id", "--pbkdf-force-iterations", "4", "--pbkdf-parallel", "1", "--pbkdf-memory"]
+        started = time.monotonic()
+        cryptsetup("luksConvertKey", *kdf, "262144", "--key-slot", "0", "--key-file", "-", device, secret=secret)
+        memory = "262144"
+        if time.monotonic() - started > 6:  # old computer: GRUB would need more than 5 s
+            memory = "131072"
+            cryptsetup("luksConvertKey", *kdf, memory, "--key-slot", "0", "--key-file", "-", device, secret=secret)
+        # the key file is 2048 random bytes: slow hashing adds nothing but waiting at every start
+        cryptsetup("luksConvertKey", "--pbkdf", "pbkdf2", "--pbkdf-force-iterations", "1000", "--key-slot", "1",
+                   "--key-file", root + "/crypto_keyfile.bin", device)
+        cryptsetup("config", "--priority", "prefer", "--key-slot", "1", device)
+        # let the SSD know about freed space, or it gets slow over time. Settings can turn it off (margay-admin trim)
+        cryptsetup("refresh", "--allow-discards", "--persistent", "--key-file", root + "/crypto_keyfile.bin", part.get("luksMapperName") or "")
+        layout, variant = gs.value("keyboardLayout") or "us", gs.value("keyboardVariant") or ""
+        if layout != "us" or variant:
+            try:
+                typed = us_typing(password, layout, variant)
+            except Exception as e:
+                warning(f"margayluks: {e!r}")
+                typed = None
+            if typed and typed != password:
+                cryptsetup("luksAddKey", *kdf, memory, "--key-file", root + "/crypto_keyfile.bin", device, "-", secret=typed.encode())
+            elif typed is None:
+                gs.insert("margayTypeUS", True)

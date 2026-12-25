@@ -1,0 +1,65 @@
+<?xml version="1.0"?>
+<!-- MargayOS easy mode: overlapping windows, title bars, taskbar. Docs: man labwc-config -->
+<labwc_config>
+  <core><gap>0</gap></core>
+  <theme><name>Margay</name><cornerRadius>10</cornerRadius><titlebar><layout>icon:iconify,max,close</layout></titlebar>
+    <font place=""><name>Inter</name><size>10</size></font></theme>
+  <placement><policy>cascade</policy></placement>
+  <snapping><range>12</range><topMaximize>yes</topMaximize></snapping>
+  <desktops number="4"/>
+  <windowSwitcher show="yes" preview="yes" outlines="yes"/>
+  <libinput><device category="touchpad"><naturalScroll>yes</naturalScroll><tap>yes</tap></device></libinput>
+  <keyboard>
+    <!-- margay-keys: change these in Settings, Shortcuts -->
+    <keybind key="W-Return"><action name="Execute" command="foot"/></keybind>
+    <keybind key="W-d"><action name="Execute" command="margay-menu start"/></keybind>
+    <keybind key="W-Space"><action name="Execute" command="margay-menu start"/></keybind>
+    <keybind key="W-e"><action name="Execute" command="thunar"/></keybind>
+    <keybind key="W-b"><action name="Execute" command="margay-browser"/></keybind>
+    <keybind key="W-i"><action name="Execute" command="margay-menu install-or-settings"/></keybind>
+    <keybind key="W-F1"><action name="Execute" command="margay-menu help"/></keybind>
+    <keybind key="A-Tab"><action name="NextWindow"/></keybind>
+    <keybind key="W-Tab"><action name="NextWindow"/></keybind>
+    <keybind key="W-q"><action name="Close"/></keybind>
+    <keybind key="W-f"><action name="ToggleFullscreen"/></keybind>
+    <keybind key="W-v"><action name="ToggleAlwaysOnTop"/></keybind>
+    <keybind key="W-m"><action name="Iconify"/></keybind>
+    <keybind key="W-Left"><action name="SnapToEdge" direction="left"/></keybind>
+    <keybind key="W-Right"><action name="SnapToEdge" direction="right"/></keybind>
+    <keybind key="W-Up"><action name="ToggleMaximize"/></keybind>
+    <keybind key="W-Down"><action name="Iconify"/></keybind>
+    <keybind key="W-S-Left"><action name="MoveToEdge" direction="left"/></keybind>
+    <keybind key="W-S-Right"><action name="MoveToEdge" direction="right"/></keybind>
+    <keybind key="W-S-Up"><action name="MoveToEdge" direction="up"/></keybind>
+    <keybind key="W-S-Down"><action name="MoveToEdge" direction="down"/></keybind>
+    <keybind key="W-1"><action name="GoToDesktop" to="1"/></keybind>
+    <keybind key="W-2"><action name="GoToDesktop" to="2"/></keybind>
+    <keybind key="W-3"><action name="GoToDesktop" to="3"/></keybind>
+    <keybind key="W-4"><action name="GoToDesktop" to="4"/></keybind>
+    <keybind key="W-S-1"><action name="SendToDesktop" to="1"/></keybind>
+    <keybind key="W-S-2"><action name="SendToDesktop" to="2"/></keybind>
+    <keybind key="W-S-3"><action name="SendToDesktop" to="3"/></keybind>
+    <keybind key="W-S-4"><action name="SendToDesktop" to="4"/></keybind>
+    <keybind key="W-s"><action name="Execute" command="margay-screen menu"/></keybind>
+    <keybind key="Print"><action name="Execute" command="margay-screen full"/></keybind>
+    <keybind key="S-Print"><action name="Execute" command="margay-screen region"/></keybind>
+    <keybind key="W-S-v"><action name="Execute" command="margay-menu clipboard"/></keybind>
+    <keybind key="W-l"><action name="Execute" command="margay-lock"/></keybind>
+    <keybind key="W-S-e"><action name="Execute" command="margay-menu power"/></keybind>
+    <keybind key="W-S-r"><action name="Reconfigure"/></keybind>
+    <keybind key="XF86AudioRaiseVolume" allowWhenLocked="yes"><action name="Execute" command="margay-osd volume up"/></keybind>
+    <keybind key="XF86AudioLowerVolume" allowWhenLocked="yes"><action name="Execute" command="margay-osd volume down"/></keybind>
+    <keybind key="XF86AudioMute" allowWhenLocked="yes"><action name="Execute" command="margay-osd volume mute"/></keybind>
+    <keybind key="XF86AudioMicMute" allowWhenLocked="yes"><action name="Execute" command="margay-osd mic mute"/></keybind>
+    <keybind key="XF86MonBrightnessUp" allowWhenLocked="yes"><action name="Execute" command="margay-osd brightness up"/></keybind>
+    <keybind key="XF86MonBrightnessDown" allowWhenLocked="yes"><action name="Execute" command="margay-osd brightness down"/></keybind>
+    <keybind key="XF86AudioPlay" allowWhenLocked="yes"><action name="Execute" command="playerctl play-pause"/></keybind>
+    <keybind key="XF86AudioPause" allowWhenLocked="yes"><action name="Execute" command="playerctl play-pause"/></keybind>
+    <keybind key="XF86AudioNext" allowWhenLocked="yes"><action name="Execute" command="playerctl next"/></keybind>
+    <keybind key="XF86AudioPrev" allowWhenLocked="yes"><action name="Execute" command="playerctl previous"/></keybind>
+    <!-- margay-keys end -->
+    <!-- your own keybinds can go here -->
+    <keybind key="A-F4"><action name="Close"/></keybind>
+  </keyboard>
+  <mouse><default/></mouse>
+</labwc_config>

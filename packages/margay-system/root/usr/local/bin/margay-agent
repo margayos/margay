@@ -1,0 +1,46 @@
+#!/bin/bash
+# Run a coding agent (or any command) in a box: it can change this project folder and nothing else.
+#   margay-agent claude            in the folder you are in
+#   margay-agent --open codex      box off, like starting it directly
+#   margay-agent --allow ~/lib t3  one more folder it may change
+# Hidden from it: SSH and GPG keys, browser data, password stores, your other projects, other programs.
+# It keeps its own login and settings. The internet stays on: agents need it.
+set -euo pipefail
+extra=()
+while [[ ${1:-} == --* ]]; do
+    case $1 in
+        --open) shift; exec "$@" ;;
+        --allow) d=$(realpath -e -- "$2"); extra+=(--bind "$d" "$d"); shift 2 ;;
+        *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
+    esac
+done
+(($#)) || { sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2; }
+here=$(pwd -P)
+case $here in
+    "$HOME"|/|/home|/etc*|/usr*|/var*) echo "Go into a project folder first: here the agent could change everything you own." >&2; exit 1 ;;
+    "$HOME"/.*) echo "This is a settings folder, not a project." >&2; exit 1 ;;
+esac
+command -v "$1" >/dev/null || { echo "$1 is not installed. See Settings > Apps and coding." >&2; exit 1; }
+# first start: make its settings folder now, or the login would only exist inside the box and be gone afterwards
+case ${1##*/} in
+    claude) mkdir -p "$HOME/.claude"; [[ -s $HOME/.claude.json ]] || echo '{}' > "$HOME/.claude.json" ;;
+    opencode) mkdir -p "$HOME"/{.config,.local/share,.local/state,.cache}/opencode ;;
+    crush) mkdir -p "$HOME"/{.config,.local/share}/crush ;;
+    codex|gemini|qwen|pi|t3|hermes|copilot|aider) mkdir -p "$HOME/.${1##*/}" ;;
+esac
+own=()
+# each tool's own settings and login, plus download caches
+for d in .claude .claude.json .codex .config/opencode .local/share/opencode .local/state/opencode .cache/opencode .gemini .qwen .pi .t3 .hermes \
+         .config/crush .local/share/crush .copilot .config/goose .local/share/goose .aider .config/github-copilot .npm .cache/uv .cargo/registry .gradle .m2; do
+    [[ ! -e $HOME/$d ]] || own+=(--bind "$HOME/$d" "$HOME/$d")
+done
+# programs you installed yourself, and git's name and e-mail: readable only
+for d in .local/bin .local/lib .local/share/claude .local/share/uv .nvm .bun .rustup .cargo/bin .gitconfig .config/git; do
+    [[ ! -e $HOME/$d ]] || own+=(--ro-bind "$HOME/$d" "$HOME/$d")
+done
+exec bwrap --die-with-parent --new-session --unshare-pid --unshare-ipc --unshare-uts --hostname margay-box \
+    --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/bin /sbin --symlink usr/lib /lib --symlink usr/lib /lib64 \
+    --ro-bind /etc /etc --ro-bind-try /opt /opt --ro-bind /sys /sys --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --ro-bind-try /run/systemd/resolve /run/systemd/resolve \
+    --tmpfs /home --dir "$HOME" "${own[@]}" "${extra[@]}" --bind "$here" "$here" --chdir "$here" \
+    --unsetenv SSH_AUTH_SOCK --unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv WAYLAND_DISPLAY --unsetenv DISPLAY --unsetenv XDG_RUNTIME_DIR \
+    --setenv MARGAY_BOX 1 "$@"

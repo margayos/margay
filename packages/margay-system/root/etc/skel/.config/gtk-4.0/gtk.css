@@ -1,0 +1,24 @@
+/* MargayOS - colours of app windows. Settings > Look changes the accent. */
+:root { --accent-bg-color: #E5A63F; --accent-color: #E5A63F; --accent-fg-color: #100E0B; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --window-bg-color: rgb(14, 13, 12); --window-fg-color: rgb(243, 230, 207);
+    --view-bg-color: rgb(14, 13, 12); --view-fg-color: rgb(243, 230, 207);
+    --headerbar-bg-color: rgb(30, 23, 19); --headerbar-fg-color: rgb(243, 230, 207); --headerbar-backdrop-color: rgb(14, 13, 12);
+    --sidebar-bg-color: rgb(30, 23, 19); --sidebar-fg-color: rgb(243, 230, 207); --sidebar-backdrop-color: rgb(22, 18, 15);
+    --secondary-sidebar-bg-color: rgb(22, 18, 15); --secondary-sidebar-fg-color: rgb(243, 230, 207); --secondary-sidebar-backdrop-color: rgb(18, 15, 13);
+    --popover-bg-color: rgb(41, 32, 26); --popover-fg-color: rgb(243, 230, 207); --dialog-bg-color: rgb(30, 23, 19); --dialog-fg-color: rgb(243, 230, 207);
+    --card-bg-color: rgba(243, 230, 207, 0.08); --card-fg-color: rgb(243, 230, 207); --overview-bg-color: rgb(30, 23, 19); --thumbnail-bg-color: rgb(51, 40, 31);
+  }
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --window-bg-color: rgb(250, 245, 236); --window-fg-color: rgb(35, 26, 18);
+    --view-bg-color: rgb(255, 253, 249); --view-fg-color: rgb(35, 26, 18);
+    --headerbar-bg-color: rgb(241, 232, 217); --headerbar-fg-color: rgb(35, 26, 18); --headerbar-backdrop-color: rgb(250, 245, 236);
+    --sidebar-bg-color: rgb(241, 232, 217); --sidebar-fg-color: rgb(35, 26, 18); --sidebar-backdrop-color: rgb(246, 239, 227);
+    --secondary-sidebar-bg-color: rgb(246, 239, 227); --secondary-sidebar-fg-color: rgb(35, 26, 18); --secondary-sidebar-backdrop-color: rgb(248, 242, 232);
+    --popover-bg-color: rgb(255, 253, 249); --popover-fg-color: rgb(35, 26, 18); --dialog-bg-color: rgb(250, 245, 236); --dialog-fg-color: rgb(35, 26, 18);
+    --card-bg-color: rgb(255, 253, 249); --card-fg-color: rgb(35, 26, 18); --overview-bg-color: rgb(241, 232, 217); --thumbnail-bg-color: rgb(255, 253, 249);
+  }
+}

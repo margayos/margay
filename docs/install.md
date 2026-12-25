@@ -1,0 +1,71 @@
+# Installing MargayOS
+
+You need a USB stick of 8 GB or more, about an hour, and a 64-bit PC with at least 2 GB of memory and 15 GB of free disk
+space.
+
+## 1. Before you start
+
+- **Back up your files** to another drive. Any installer that changes disks can go wrong.
+- **Keeping Windows?** Save your BitLocker recovery key first: sign in at https://aka.ms/myrecoverykey and write it
+  down. Changing how the computer starts can make Windows ask for it once.
+- In Windows, hold *Shift* while you click *Shut down*. A normal shutdown keeps the disk in use (Fast Startup).
+
+## 2. Make the USB stick
+
+1. Put the ISO and `SHA256SUMS` in one folder and check the download: `sha256sum -c SHA256SUMS`.
+2. Write the ISO to the stick. **This erases the stick.**
+   - Windows: Rufus, in *DD mode*, or balenaEtcher.
+   - Linux: `sudo dd if=margayos-<date>-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync`.
+     Find the right `/dev/sdX` with `lsblk`: the wrong one erases that disk.
+
+## 3. Try it
+
+Start the computer from the stick (often F12, F9 or Esc right after switching it on). Check Wi-Fi, sound, the touchpad
+and sleep. Nothing on your computer changes until you install.
+
+**Secure Boot on?** The first start shows a blue screen with an error. Press Enter on *OK*, then any key within
+10 seconds. Choose *Enroll key from disk*, `MARGAY_EFI`, `ENROLL_THIS_KEY.cer`, *Continue*, *Yes*, *Reboot*.
+
+## 4. Install
+
+Open the installer and follow the pages. On *Partitions*, choose one:
+
+| Choice | What happens |
+|---|---|
+| **Install alongside** | Shrinks Windows or another Linux and uses the space that frees up. Drag the divider to choose how much. Windows needs at least 18 GB free for this. |
+| **Use free space or one partition** | Click the grey *Free Space* to use empty space. Clicking a partition instead **erases that partition**. |
+| **Erase disk** | Removes everything, Windows included. |
+
+Tick *Encrypt system* if a thief shouldn't be able to read your files. The *Summary* page shows every change before it
+happens. Read it, then press *Install*.
+
+**Windows can't be shrunk?** The installer says why. Two common reasons:
+
+- **BitLocker or device encryption**, on by default on many Windows 11 PCs. Only Windows can shrink it: open Disk
+  Management, right-click `C:`, choose *Shrink Volume*, free at least 20 GB (40 GB is better) and leave it empty. Then
+  pick *Use free space* in our installer.
+- **Windows wasn't completely shut down.** See step 1.
+
+## 5. Optional apps
+
+The installer offers 78 apps in 13 groups. *Developer tools* and *Gaming parts* are on the stick and already ticked:
+untick them for a smaller system. The rest needs internet. The page adds up the size and warns above 15 GB.
+
+If a download fails, the installation carries on. The first login tells you which apps are missing and how to add them.
+*Settings > Apps* has the same list later.
+
+## 6. First start
+
+- **Secure Boot on?** The blue screen comes back once: *Enroll MOK*, *Continue*, *Yes*, password `margay`. It waits only
+  10 seconds. If you miss it: *Enroll key from disk*, then `EFI/`, `margay/`, `MOK.cer`.
+- The start menu lists your other systems and waits 10 seconds. With an encrypted disk, press Enter without a password
+  to get to Windows.
+- If a Windows update puts Windows first again, choose *MargayOS* in the computer's own boot menu, or move it to the
+  top in the firmware settings.
+
+## If something goes wrong
+
+Start the USB stick again and choose **Repair an installed MargayOS**. It also opens encrypted disks, with your password.
+It can undo an update, repair the start menu, set a new password or copy your files to another drive.
+
+The installer's own report is in `/var/log/margay-install.log`.

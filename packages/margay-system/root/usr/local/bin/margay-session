@@ -1,0 +1,71 @@
+#!/bin/sh
+# Pick the best session for this machine:
+#   Hyprland on GPUs with GLES 3 acceleration, otherwise Sway
+#   (Sway also has the pixman software renderer, so it runs on almost anything).
+#   Easy mode (labwc): overlapping windows, title bars, taskbar
+# Choose: Settings > Desktop, or write auto|hyprland|sway|easy to ~/.config/margay/session;
+# kernel parameter margay.session=... wins over both
+
+# Keyboard layout chosen in the installer (Calamares writes this file)
+kbd=/etc/X11/xorg.conf.d/00-keyboard.conf
+if [ -r "$kbd" ]; then
+    opt() { sed -n "s/^[[:space:]]*Option[[:space:]]*\"$1\"[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$kbd" | head -n1; }
+    layout=$(opt XkbLayout); variant=$(opt XkbVariant); options=$(opt XkbOptions); model=$(opt XkbModel)
+    [ -n "$layout" ]  && export XKB_DEFAULT_LAYOUT="$layout"
+    [ -n "$variant" ] && export XKB_DEFAULT_VARIANT="$variant"
+    [ -n "$options" ] && export XKB_DEFAULT_OPTIONS="$options"
+    [ -n "$model" ]   && export XKB_DEFAULT_MODEL="$model"
+fi
+
+export QT_QPA_PLATFORMTHEME=gtk3 EDITOR="${EDITOR:-nano}"
+choice=""
+for arg in $(cat /proc/cmdline); do
+    case "$arg" in margay.session=*) choice="${arg#margay.session=}" ;; esac
+done
+[ -z "$choice" ] && [ -r "$HOME/.config/margay/session" ] && choice="$(head -n1 "$HOME/.config/margay/session")"
+[ -z "$choice" ] && [ -r /etc/margay/session ] && choice="$(head -n1 /etc/margay/session)"
+[ "$choice" = auto ] && choice=""
+
+render=no
+if [ -z "$choice" ]; then
+    choice=sway
+    for node in /sys/class/drm/renderD*; do
+        [ -e "$node" ] || continue
+        drv="$(basename "$(readlink -f "$node/device/driver")" 2>/dev/null)"
+        case "$drv" in
+            i915|xe|amdgpu|nouveau|nvidia|vmwgfx) choice=hyprland ;;
+            virtio*) # only with 3D (virgl/venus) enabled on the host: feature bit 0
+                case "$(cat "$node"/device/features "$node"/device/virtio*/features 2>/dev/null)" in 1*) choice=hyprland ;; esac ;;
+            radeon) ;; # pre-GCN AMD: no usable GLES 3
+        esac
+    done
+    # Intel before Haswell has no GLES 3.1; keep those on the lighter session
+    if [ "$choice" = hyprland ] &&
+        lspci -nn 2>/dev/null | grep -Eiq '(VGA|Display).*Intel.*(GMA|Atom|2nd Gen|3rd Gen|Sandy|Ivy|Bay ?Trail|Mobile 4 Series|4 Series)'; then
+        choice=sway
+    fi
+fi
+for node in /sys/class/drm/renderD*; do [ -e "$node" ] && render=yes; done
+# without a usable GPU, GTK 4 apps draw faster with cairo
+[ "$render" = no ] && export GSK_RENDERER=cairo
+
+run_sway() {
+    export XDG_CURRENT_DESKTOP=sway XDG_SESSION_DESKTOP=sway
+    if [ "$render" = no ]; then export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1; fi
+    exec sway --unsupported-gpu
+}
+
+if [ "$choice" = easy ]; then
+    export XDG_CURRENT_DESKTOP=labwc:wlroots XDG_SESSION_DESKTOP=labwc XCURSOR_THEME=Bibata-Modern-Classic XCURSOR_SIZE=24
+    if [ "$render" = no ]; then export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1; fi
+    exec labwc
+fi
+if [ "$choice" = hyprland ]; then
+    start=$(date +%s)
+    if command -v start-hyprland >/dev/null; then start-hyprland; else Hyprland; fi
+    status=$?
+    # Died right away: this GPU can't run it. Use Sway instead of looping back to the login screen.
+    if [ $status -ne 0 ] && [ $(($(date +%s) - start)) -lt 15 ]; then run_sway; fi
+    exit $status
+fi
+run_sway

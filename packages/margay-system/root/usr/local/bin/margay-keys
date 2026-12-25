@@ -1,0 +1,162 @@
+#!/usr/bin/python3 -I
+"""Keyboard shortcuts for every desktop (Hyprland, Sway, easy mode) from one list. Settings > Shortcuts uses this too.
+
+  margay-keys list                          everything, with its name for the commands below
+  margay-keys set NAME [KEYS...]            margay-keys set terminal SUPER+Return SUPER+T    (no keys: switched off)
+  margay-keys add "TITLE" "COMMAND" KEYS    your own:  margay-keys add "Music" "spotify" SUPER+Y
+  margay-keys remove NAME                   delete one of your own
+  margay-keys reset [NAME]                  back to the original keys, for one or for all
+  margay-keys apply                         write the desktops' files again (done at every login)
+
+Your changes are kept in ~/.config/margay/keys.json. You can still add lines by hand to the desktops' own files.
+"""
+import json, os, re, shlex, subprocess, sys
+from pathlib import Path
+from xml.sax.saxutils import quoteattr
+
+HOME = Path(os.environ.get("MARGAY_KEYS_HOME", Path.home())); CFG = HOME / ".config"; MINE = CFG / "margay/keys.json"
+SYSTEM = Path(os.environ.get("MARGAY_KEYS_LIST", "/usr/share/margay/keys.json"))
+MODS = ("SUPER", "CTRL", "ALT", "SHIFT")
+NOTE = "Made by margay-keys: change shortcuts in Settings > Shortcuts. Edits here are overwritten."
+BEGIN, END = "<!-- margay-keys: change these in Settings, Shortcuts -->", "<!-- margay-keys end -->"
+
+
+def clean(combo):
+    """'shift+super+t' -> 'SUPER+SHIFT+T'. Raises ValueError when it is not a usable shortcut."""
+    parts = [p.strip() for p in combo.replace(" ", "").split("+") if p.strip()]
+    names = {"WIN": "SUPER", "META": "SUPER", "CONTROL": "CTRL"}
+    mods = {names.get(p.upper(), p.upper()) for p in parts[:-1]}
+    if not parts or mods - set(MODS) or not re.fullmatch(r"\w+", parts[-1], re.A) or parts[-1].upper() in (*MODS, *names):
+        raise ValueError(f"Not a shortcut: {combo}. Write it like SUPER+SHIFT+T")
+    key = parts[-1].upper() if len(parts[-1]) == 1 else parts[-1]
+    if not mods - {"SHIFT"} and re.fullmatch(r"\w", key, re.A):
+        raise ValueError(f"{combo} would stop you from typing that letter. Add SUPER, CTRL or ALT")
+    return "+".join([m for m in MODS if m in mods] + [key])
+
+
+def load():
+    items = json.loads(SYSTEM.read_text())
+    try: mine = json.loads(MINE.read_text())
+    except (OSError, ValueError): mine = {}
+    changed = mine.get("keys", {}); own = mine.get("own", [])
+    for i in items:
+        i["default"] = i["keys"]
+        if i["id"] in changed: i["keys"] = changed[i["id"]]
+    for n in own: items.append({"id": n["id"], "group": "Your own", "title": n["title"], "run": n["run"], "keys": n["keys"], "default": n["keys"], "own": True})
+    return items, changed, own
+
+
+def save(changed, own):
+    MINE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = MINE.with_suffix(".new"); tmp.write_text(json.dumps({"keys": changed, "own": own}, indent=1, ensure_ascii=False)); tmp.replace(MINE)
+
+
+def command(i):
+    """Your own commands may use shell things like ~ and |. Sway and labwc need to be told."""
+    return "sh -c " + shlex.quote(i["run"].replace("\n", " ")) if i.get("own") else i["run"]
+
+
+def lua(s): return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
+
+
+def hyprland(items):
+    out = [f"-- {NOTE}"]
+    for i in items:
+        do = f"hl.dsp.exec_cmd({lua(i['run'])})" if "run" in i else i.get("hypr")
+        opts = [o for o, k in (("locked = true", "locked"), ("repeating = true", "held")) if i.get(k)]
+        for k in i["keys"] if do else ():
+            out.append(f"hl.bind({lua(k.replace('+', ' + '))}, {do}{', { ' + ', '.join(opts) + ' }' if opts else ''})")
+    return "\n".join(out) + "\n"
+
+
+def sway(items):
+    out = [f"# {NOTE}"]; names = {"SUPER": "Mod4", "ALT": "Mod1", "CTRL": "Ctrl", "SHIFT": "Shift"}
+    for i in items:
+        do = "exec " + command(i) if "run" in i else i.get("sway")
+        for k in i["keys"] if do else ():
+            out.append("bindsym " + ("--locked " if i.get("locked") else "") + "+".join(names.get(p, p.lower() if len(p) == 1 else p) for p in k.split("+")) + " " + do)
+    return "\n".join(out) + "\n"
+
+
+def labwc(items):
+    out = []; names = {"SUPER": "W", "ALT": "A", "CTRL": "C", "SHIFT": "S"}
+    for i in items:
+        do = f"<action name=\"Execute\" command={quoteattr(command(i))}/>" if "run" in i else i.get("labwc")
+        for k in i["keys"] if do else ():
+            out.append(f"    <keybind key=\"{'-'.join(names.get(p, p.lower() if len(p) == 1 else p) for p in k.split('+'))}\"" + (' allowWhenLocked="yes"' if i.get("locked") else "") + f">{do}</keybind>")
+    return "\n".join(out)
+
+
+def pretty(k):
+    names = {"Return": "Enter", "Print": "Print Screen", "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "XF86AudioRaiseVolume": "Volume up", "XF86AudioLowerVolume": "Volume down", "XF86AudioMute": "Mute",
+             "XF86AudioMicMute": "Microphone key", "XF86MonBrightnessUp": "Brightness up", "XF86MonBrightnessDown": "Brightness down", "XF86AudioPlay": "Play key", "XF86AudioPause": "Pause key", "XF86AudioNext": "Next key", "XF86AudioPrev": "Previous key"}
+    return " + ".join(names.get(p, p) for p in k.split("+"))
+
+
+def sheet(items):
+    out = ["# Keyboard shortcuts    (SUPER is the Windows key. q closes this. Change them in Settings > Shortcuts)"]; group = None
+    done = set()
+    for i in items:
+        if not i["keys"]: continue
+        m = re.fullmatch(r"(workspace|send|focus|move)-(\w+)", i["id"])
+        title, keys = i["title"], "  or  ".join(map(pretty, i["keys"]))
+        if m:  # one line for a whole row of keys, while they are untouched
+            row = [x for x in items if x["id"].startswith(m[1] + "-")]
+            if all(x["keys"] == x["default"] for x in row):
+                if m[1] in done: continue
+                done.add(m[1]); shift = "SUPER + SHIFT + " if m[1] in ("send", "move") else "SUPER + "
+                title = {"workspace": "Go to workspace 1 to 10", "send": "Send the window to workspace 1 to 10", "focus": "Go to the next window in that direction (easy mode: half, full size, minimise)", "move": "Move the window"}[m[1]]
+                keys = shift + ("1 … 0" if m[1] in ("workspace", "send") else "arrows")
+        if i["group"] != group: group = i["group"]; out += ["", "## " + group]
+        out.append(f"{keys:32}  {title}")
+    return "\n".join(out + ["", "## Mouse and touchpad (tiling desktops)", f"{'SUPER + left button':32}  Move a floating window", f"{'SUPER + right button':32}  Resize a window", f"{'three fingers sideways':32}  Next workspace (Hyprland)"]) + "\n"
+
+
+def write(path, text):
+    if path.exists() and path.read_text() == text: return False
+    path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text); return True
+
+
+def apply(items):
+    new = write(CFG / "hypr/margay-keys.lua", hyprland(items)) | write(CFG / "sway/margay-keys", sway(items))
+    write(CFG / "margay/KEYBINDS.md", sheet(items)); rc = CFG / "labwc/rc.xml"
+    if rc.exists():
+        t = rc.read_text(); a, b = t.find(BEGIN), t.find(END)
+        if 0 <= a < b: new |= write(rc, t[:a] + BEGIN + "\n" + labwc(items) + "\n    " + t[b:])
+    if new:
+        for var, cmd in (("HYPRLAND_INSTANCE_SIGNATURE", ["hyprctl", "reload"]), ("SWAYSOCK", ["swaymsg", "reload"]), ("LABWC_PID", ["labwc", "--reconfigure"])):
+            if os.environ.get(var): subprocess.run(cmd, capture_output=True, timeout=10)
+
+
+def main(a):
+    what = a[0] if a else ""
+    items, changed, own = load(); ids = {i["id"]: i for i in items}
+    if what in ("list", "json"):
+        if what == "json": print(json.dumps([{**i, "pretty": [pretty(k) for k in i["keys"]]} for i in items], ensure_ascii=False)); return 0
+        for i in items: print(f"{i['id']:14} {', '.join(i['keys']) or '-':28} {i['title']}")
+        return 0
+    if what == "check": print(clean(a[1])); return 0
+    if what == "apply" and len(a) == 1: apply(items); return 0
+    if what == "reset": changed = {k: v for k, v in changed.items() if len(a) > 1 and k != a[1]}
+    elif what == "remove" and len(a) == 2 and any(o["id"] == a[1] for o in own): own = [o for o in own if o["id"] != a[1]]
+    elif what in ("set", "add") and len(a) > (1 if what == "set" else 3):
+        if what == "set" and a[1] not in ids: print(f"No shortcut called {a[1]}. See: margay-keys list"); return 2
+        name = a[1] if what == "set" else next(f"own-{n}" for n in range(1, 999) if f"own-{n}" not in ids)
+        keys = list(dict.fromkeys(clean(k) for k in a[2 if what == "set" else 3:]))
+        for i in items:  # a shortcut can only do one thing: take it from whatever had it
+            left = [k for k in i["keys"] if k.lower() not in {x.lower() for x in keys}]
+            if i["id"] != name and left != i["keys"]:
+                print(f"Taken from: {i['title']}")
+                if i.get("own"): next(o for o in own if o["id"] == i["id"])["keys"] = left
+                else: changed[i["id"]] = left
+        if what == "add": own.append({"id": name, "title": a[1], "run": a[2], "keys": keys})
+        elif ids[name].get("own"): next(o for o in own if o["id"] == name)["keys"] = keys
+        elif keys == ids[name]["default"]: changed.pop(name, None)
+        else: changed[name] = keys
+    else: print(__doc__); return 2
+    save(changed, own); apply(load()[0]); return 0
+
+
+if __name__ == "__main__":
+    try: sys.exit(main(sys.argv[1:]))
+    except ValueError as e: print(e); sys.exit(2)

@@ -1,0 +1,22 @@
+# MargayOS - mako
+font=Inter 11
+background-color=#1E1713
+text-color=#F3E6CF
+border-color=#E5A63F
+progress-color=over #59431E
+border-size=2
+border-radius=10
+padding=12
+margin=10
+width=340
+max-visible=4
+default-timeout=5000
+icons=1
+icon-path=/usr/share/icons/Papirus-Dark
+
+[urgency=low]
+border-color=#33281f
+
+[urgency=critical]
+border-color=#FF6154
+default-timeout=0

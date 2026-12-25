@@ -1,0 +1,12 @@
+[Unit]
+Description=MargayOS live session user (live ISO only)
+Before=greetd.service systemd-user-sessions.service
+ConditionKernelCommandLine=archisobasedir
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/margay-live-user
+
+[Install]
+WantedBy=multi-user.target

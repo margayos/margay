@@ -1,0 +1,67 @@
+#!/bin/bash
+# UEFI PCs: list Windows and other Linux systems. (BIOS PCs: 30_os-prober does it.)
+# The entry asks the firmware to start the other system, as if you had picked it in the PC's
+# own boot menu. Starting it from GRUB instead makes BitLocker ask for its recovery key, and
+# other distributions' kernels fail under Secure Boot.
+set -e
+. "$pkgdatadir/grub-mkconfig_lib"
+[[ -d /sys/firmware/efi ]] || exit 0
+
+nvram=$(efibootmgr -v 2>/dev/null || true)
+own=$(lsblk -dno PARTUUID "$(findmnt -no SOURCE /boot/efi)" 2>/dev/null || true)
+tmp=$(mktemp -d); trap 'umount -q "$tmp" || true; rmdir "$tmp"' EXIT
+shopt -s nullglob nocaseglob
+entry=$'^Boot([0-9A-F]{4})\\*? +([^\t]+)\t'
+
+while read -r dev partuuid fsuuid; do
+    disk=/dev/$(lsblk -dno PKNAME "$dev")
+    [[ $(lsblk -dno TRAN "$disk") != usb && $(lsblk -dno RM "$disk" | tr -d ' ') != 1 ]] || continue
+    esp=$(findmnt -rno TARGET --source "$dev" | head -n1)
+    if [[ -z $esp ]]; then mount -o ro "$dev" "$tmp" &>/dev/null || continue; esp=$tmp; fi
+    for dir in "$esp"/efi/*/; do
+        vendor=$(basename "$dir")
+        case ${vendor,,} in
+            boot) continue ;;
+            margay) [[ $partuuid != "$own" ]] || continue ;;
+        esac
+        loader=
+        for f in "$dir"boot/bootmgfw.efi "$dir"shimx64.efi "$dir"grubx64.efi "$dir"systemd-bootx64.efi "$dir"refind_x64.efi; do
+            # nullglob doesn't apply to names without wildcards
+            [[ ! -f $f ]] || { loader=${f#"$esp"}; break; }
+        done
+        [[ $loader ]] || continue
+        # a Linux that was replaced leaves its loader behind: skip it when the disk it looks for is gone
+        if [[ -f ${dir}grub.cfg ]] && ! grep -q cryptomount "${dir}grub.cfg"; then
+            uuid=$(grep -m1 '^search' "${dir}grub.cfg" | grep -oiE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' || true)
+            [[ -z $uuid || -e /dev/disk/by-uuid/$uuid ]] || { echo "Skipped ${vendor^}: its disk is gone" >&2; continue; }
+        fi
+        num= label=
+        while IFS= read -r line; do
+            shopt -s nocasematch
+            if [[ $line == *"$partuuid"*"\\EFI\\$vendor\\"* && $line != *fwupd* && $line =~ $entry ]]; then
+                num=${BASH_REMATCH[1]} label=${BASH_REMATCH[2]}
+            fi
+            shopt -u nocasematch
+            [[ -z $num ]] || break
+        done <<< "$nvram"
+        [[ $label ]] || label=${vendor^}
+        class=${vendor,,}
+        [[ ${vendor,,} != microsoft ]] || { label=Windows class=windows; }
+        [[ $partuuid == "$own" ]] || label+=" (on $disk)"
+        echo "Found $label${num:+ (firmware entry $num)}" >&2
+        cat <<EOF
+menuentry '$(grub_quote <<< "$label")' --class $class --class os \$menuentry_id_option 'margay-other-$partuuid-${vendor,,}' {
+EOF
+        [[ -z $num ]] || cat <<EOF
+	if bootnext $num; then
+		reboot
+	fi
+EOF
+        cat <<EOF
+	search --no-floppy --fs-uuid --set=root $fsuuid
+	chainloader $loader
+}
+EOF
+    done
+    [[ $esp != "$tmp" ]] || umount "$tmp"
+done < <(lsblk -rno PATH,PARTUUID,UUID,PARTTYPE | awk '$4 == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" {print $1, $2, $3}')

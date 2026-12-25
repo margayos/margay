@@ -1,0 +1,13 @@
+# GRUB and shim on the EFI partition (or the start of the disk) are copies: renew them when the packages are updated,
+# or security fixes never arrive there.
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = grub
+Target = shim-signed
+Target = margay-system
+
+[Action]
+Description = Updating the boot loader...
+When = PostTransaction
+Exec = /usr/local/bin/margay-secureboot refresh

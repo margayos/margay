@@ -1,0 +1,13 @@
+# remove from airootfs!
+# Runs once at the end of the ISO's pacstrap transaction (then deleted by the zzzz99 hook).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Applying MargayOS image customizations...
+When = PostTransaction
+Depends = systemd
+Exec = /usr/local/bin/margay-build-customize

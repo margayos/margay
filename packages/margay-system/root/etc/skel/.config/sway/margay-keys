@@ -1,0 +1,58 @@
+# Made by margay-keys: change shortcuts in Settings > Shortcuts. Edits here are overwritten.
+bindsym Mod4+Return exec foot
+bindsym Mod4+d exec margay-menu start
+bindsym Mod4+Space exec margay-menu start
+bindsym Mod4+e exec thunar
+bindsym Mod4+b exec margay-browser
+bindsym Mod4+i exec margay-menu install-or-settings
+bindsym Mod4+F1 exec margay-menu help
+bindsym Mod1+Tab exec margay-windows last
+bindsym Mod4+Tab exec margay-windows list
+bindsym Mod4+q kill
+bindsym Mod4+f fullscreen toggle
+bindsym Mod4+v floating toggle
+bindsym Mod4+Left focus left
+bindsym Mod4+Right focus right
+bindsym Mod4+Up focus up
+bindsym Mod4+Down focus down
+bindsym Mod4+Shift+Left move left
+bindsym Mod4+Shift+Right move right
+bindsym Mod4+Shift+Up move up
+bindsym Mod4+Shift+Down move down
+bindsym Mod4+1 workspace number 1
+bindsym Mod4+2 workspace number 2
+bindsym Mod4+3 workspace number 3
+bindsym Mod4+4 workspace number 4
+bindsym Mod4+5 workspace number 5
+bindsym Mod4+6 workspace number 6
+bindsym Mod4+7 workspace number 7
+bindsym Mod4+8 workspace number 8
+bindsym Mod4+9 workspace number 9
+bindsym Mod4+0 workspace number 10
+bindsym Mod4+Shift+1 move container to workspace number 1
+bindsym Mod4+Shift+2 move container to workspace number 2
+bindsym Mod4+Shift+3 move container to workspace number 3
+bindsym Mod4+Shift+4 move container to workspace number 4
+bindsym Mod4+Shift+5 move container to workspace number 5
+bindsym Mod4+Shift+6 move container to workspace number 6
+bindsym Mod4+Shift+7 move container to workspace number 7
+bindsym Mod4+Shift+8 move container to workspace number 8
+bindsym Mod4+Shift+9 move container to workspace number 9
+bindsym Mod4+Shift+0 move container to workspace number 10
+bindsym Mod4+s exec margay-screen menu
+bindsym Print exec margay-screen full
+bindsym Shift+Print exec margay-screen region
+bindsym Mod4+Shift+v exec margay-menu clipboard
+bindsym Mod4+l exec margay-lock
+bindsym Mod4+Shift+e exec margay-menu power
+bindsym Mod4+Shift+r reload
+bindsym --locked XF86AudioRaiseVolume exec margay-osd volume up
+bindsym --locked XF86AudioLowerVolume exec margay-osd volume down
+bindsym --locked XF86AudioMute exec margay-osd volume mute
+bindsym --locked XF86AudioMicMute exec margay-osd mic mute
+bindsym --locked XF86MonBrightnessUp exec margay-osd brightness up
+bindsym --locked XF86MonBrightnessDown exec margay-osd brightness down
+bindsym --locked XF86AudioPlay exec playerctl play-pause
+bindsym --locked XF86AudioPause exec playerctl play-pause
+bindsym --locked XF86AudioNext exec playerctl next
+bindsym --locked XF86AudioPrev exec playerctl previous

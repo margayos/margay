@@ -1,0 +1,21 @@
+name: Something doesn't work
+description: Report a problem with MargayOS
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what did you expect?, description: Steps to repeat it help the most. }
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes: { label: Where?, options: [Live USB, Installer, Installed system, First start after an update] }
+    validations: { required: true }
+  - type: input
+    id: pc
+    attributes: { label: Computer, description: "Model, or processor and graphics card. Settings > About shows them." }
+  - type: textarea
+    id: log
+    attributes:
+      label: Messages
+      description: "Installer: ~/.cache/calamares/session.log. Installed: journalctl -b -p warning. Read it before you paste it: it can contain names of your files and networks."
+      render: text

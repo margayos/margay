@@ -1,0 +1,30 @@
+#!/bin/bash
+# Installer step 1: turn the copied live image into a normal system.
+# keep a copy of everything this prints
+[[ ${LOGGED:-} ]] || { LOGGED=1 "$0" "$@" 2>&1 | tee -a /var/log/margay-install.log; exit "${PIPESTATUS[0]}"; }
+set -euo pipefail
+
+# Kernels: the live image has an empty /boot; pristine copies live in /usr/lib/modules
+rm -f /etc/mkinitcpio.conf.d/archiso.conf
+for dir in /usr/lib/modules/*/; do
+    [[ -f $dir/pkgbase && -f $dir/vmlinuz ]] || continue
+    kernel=$(<"$dir/pkgbase")
+    # --sparse=never: GRUB can't read a Btrfs file that ends in a hole ("premature end of file")
+    cp --sparse=never --reflink=never "$dir/vmlinuz" "/boot/vmlinuz-$kernel"
+    chmod 0644 "/boot/vmlinuz-$kernel"
+    cat > "/etc/mkinitcpio.d/$kernel.preset" <<PRESET
+ALL_config="/etc/mkinitcpio.conf"
+ALL_kver="/boot/vmlinuz-$kernel"
+PRESETS=('default')
+default_image="/boot/initramfs-$kernel.img"
+PRESET
+done
+
+systemctl disable margay-live-user.service pacman-init.service || true
+rm -f /etc/systemd/system/{margay-live-user.service,pacman-init.service,etc-pacman.d-gnupg.mount}
+rm -f /usr/local/bin/margay-live-user /etc/sudoers.d/10-margay-live
+
+# The image ships without a keyring; pacman needs one of its own
+rm -rf /etc/pacman.d/gnupg
+pacman-key --init
+pacman-key --populate archlinux margay

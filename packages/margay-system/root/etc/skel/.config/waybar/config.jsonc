@@ -1,0 +1,71 @@
+// MargayOS - shared Waybar modules.
+// Sessions start config-hyprland.jsonc or config-sway.jsonc, which include this file.
+{
+    "layer": "top",
+    "position": "top",
+    "height": 30,
+    "spacing": 4,
+
+    "modules-center": ["clock"],
+    "modules-right": ["custom/install", "custom/record", "tray", "pulseaudio", "network", "bluetooth", "cpu", "memory", "backlight", "battery", "custom/settings", "custom/power"],
+
+    "custom/margay": {
+        "format": "\udb80\udd1b",
+        "tooltip-format": "Applications",
+        "on-click": "margay-menu start"
+    },
+    // Shown only on the live ISO
+    "custom/install": {
+        "exec": "echo Install MargayOS",
+        "exec-if": "test -d /run/archiso",
+        "interval": "once",
+        "on-click": "margay-install"
+    },
+    // Shown while the screen is being recorded
+    "custom/record": { "exec": "echo rec", "exec-if": "pgrep -x wf-recorder", "interval": 3, "on-click": "margay-screen record", "tooltip-format": "Recording. Click to stop" },
+    "custom/settings": { "format": "\uf013", "tooltip-format": "Settings", "on-click": "margay-settings" },
+    "custom/power": { "format": "\uf011", "tooltip-format": "Lock, sleep, restart, shut down", "on-click": "margay-menu power" },
+    "bluetooth": {
+        "format": "\uf293", "format-disabled": "", "format-off": "", "format-no-controller": "",
+        "format-connected": "\uf293 {num_connections}",
+        "tooltip-format-connected": "{device_enumerate}", "on-click": "blueman-manager"
+    },
+    "clock": {
+        "interval": 60,
+        "format": "{:%a %d %b  %H:%M}",
+        "tooltip-format": "<tt>{calendar}</tt>"
+    },
+    "tray": { "icon-size": 16, "spacing": 8 },
+    "pulseaudio": {
+        "format": "\uf028 {volume}%",
+        "format-muted": "\uf026 muted",
+        "on-click": "pavucontrol",
+        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+    },
+    "network": {
+        "interval": 10,
+        "format-wifi": "\uf1eb {signalStrength}%",
+        "format-ethernet": "\uf0e8 wired",
+        "format-disconnected": "offline",
+        "tooltip-format": "{ifname}: {essid} {ipaddr}",
+        "on-click": "foot -a margay-terminal -W 100x30 nmtui"
+    },
+    "cpu": { "interval": 10, "format": "cpu {usage}%" },
+    "memory": { "interval": 10, "format": "mem {percentage}%" },
+    "backlight": {
+        "format": "\uf185 {percent}%",
+        "on-scroll-up": "brightnessctl set 5%+",
+        "on-scroll-down": "brightnessctl -n 1 set 5%-"
+    },
+    "battery": {
+        "interval": 30,
+        "states": { "warning": 20, "critical": 8 },
+        "events": {
+            "on-discharging-warning": "notify-send -i battery-low 'Battery is low' 'About 20% left.'",
+            "on-discharging-critical": "notify-send -u critical -i battery-caution 'Battery is almost empty' 'Plug in now, or save your work.'"
+        },
+        "format": "{icon} {capacity}%",
+        "format-charging": "\uf0e7 {capacity}%",
+        "format-icons": ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"]
+    }
+}

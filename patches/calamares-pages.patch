@@ -1,0 +1,170 @@
+diff -ru a/src/modules/netinstall/NetInstallPage.cpp b/src/modules/netinstall/NetInstallPage.cpp
+--- a/src/modules/netinstall/NetInstallPage.cpp
++++ b/src/modules/netinstall/NetInstallPage.cpp
+@@ -25,6 +25,18 @@
+ 
+ #include <QHeaderView>
+ #include <QNetworkReply>
++#include <QStyledItemDelegate>
++
++// With a style sheet the measured width is a few pixels short, and the longest name would end in "..."
++class RoomyDelegate : public QStyledItemDelegate
++{
++public:
++    using QStyledItemDelegate::QStyledItemDelegate;
++    QSize sizeHint( const QStyleOptionViewItem& option, const QModelIndex& index ) const override
++    {
++        return QStyledItemDelegate::sizeHint( option, index ) + QSize( 8, 0 );
++    }
++};
+ 
+ NetInstallPage::NetInstallPage( Config* c, QWidget* parent )
+     : QWidget( parent )
+@@ -33,6 +45,7 @@
+ {
+     ui->setupUi( this );
+     ui->groupswidget->header()->setSectionResizeMode( QHeaderView::ResizeToContents );
++    ui->groupswidget->setItemDelegate( new RoomyDelegate( this ) );
+     ui->groupswidget->setModel( c->model() );
+     connect( c, &Config::statusChanged, ui->netinst_status, &QLabel::setText );
+     connect( c,
+diff -ru a/src/modules/netinstall/PackageModel.cpp b/src/modules/netinstall/PackageModel.cpp
+--- a/src/modules/netinstall/PackageModel.cpp
++++ b/src/modules/netinstall/PackageModel.cpp
+@@ -152,6 +152,8 @@
+         return index.column() == NameColumn ? ( item->isImmutable() ? QVariant() : item->isSelected() ) : QVariant();
+     case Qt::DisplayRole:
+         return item->isHidden() ? QVariant() : item->data( index.column() );
++    case Qt::ToolTipRole:
++        return item->data( DescriptionColumn );
+     case MetaExpandRole:
+         return item->isHidden() ? false : item->expandOnStart();
+     default:
+diff -ru a/src/modules/packagechooser/PackageChooserViewStep.cpp b/src/modules/packagechooser/PackageChooserViewStep.cpp
+--- a/src/modules/packagechooser/PackageChooserViewStep.cpp
++++ b/src/modules/packagechooser/PackageChooserViewStep.cpp
+@@ -50,6 +50,24 @@
+ }
+ 
+ 
++QString
++PackageChooserViewStep::prettyStatus() const
++{
++    const QStringList ids = m_widget ? m_widget->selectedPackageIds() : QStringList();
++    const auto* model = m_config->model();
++    QStringList names;
++    for ( int i = 0; i < model->packageCount(); ++i )
++    {
++        const auto index = model->index( i );
++        if ( ids.contains( model->data( index, PackageListModel::IdRole ).toString() ) )
++        {
++            names.append( model->data( index, PackageListModel::NameRole ).toString() );
++        }
++    }
++    return names.join( QStringLiteral( ", " ) );
++}
++
++
+ QWidget*
+ PackageChooserViewStep::widget()
+ {
+diff -ru a/src/modules/packagechooser/PackageChooserViewStep.h b/src/modules/packagechooser/PackageChooserViewStep.h
+--- a/src/modules/packagechooser/PackageChooserViewStep.h
++++ b/src/modules/packagechooser/PackageChooserViewStep.h
+@@ -29,6 +29,7 @@
+     ~PackageChooserViewStep() override;
+ 
+     QString prettyName() const override;
++    QString prettyStatus() const override;
+ 
+     QWidget* widget() override;
+ 
+diff -ru a/src/modules/partition/gui/ChoicePage.cpp b/src/modules/partition/gui/ChoicePage.cpp
+--- a/src/modules/partition/gui/ChoicePage.cpp
++++ b/src/modules/partition/gui/ChoicePage.cpp
+@@ -1132,7 +1132,7 @@
+         m_afterPartitionLabelsView = new PartitionLabelsView( m_previewAfterFrame );
+         m_afterPartitionLabelsView->setExtendedPartitionHidden( mode == PartitionBarsView::NoNestedPartitions );
+         m_afterPartitionLabelsView->setCustomNewRootLabel(
+-            Calamares::Branding::instance()->string( Calamares::Branding::BootloaderEntryName ) );
++            Calamares::Branding::instance()->string( Calamares::Branding::ShortProductName ) );
+ 
+         PartitionModel* model = m_core->partitionModelForDevice( selectedDevice() );
+ 
+diff -ru a/src/modules/partition/PartitionViewStep.cpp b/src/modules/partition/PartitionViewStep.cpp
+--- a/src/modules/partition/PartitionViewStep.cpp
++++ b/src/modules/partition/PartitionViewStep.cpp
+@@ -301,6 +301,7 @@
+     {
+         QLabel* diskInfoLabel = new QLabel;
+         diskInfoLabel->setText( diskDescription( list.length(), info, choice ) );
++        diskInfoLabel->setWordWrap( true );
+         formLayout->addRow( diskInfoLabel );
+ 
+         PartitionBarsView* preview;
+@@ -336,7 +337,7 @@
+         preview->setSelectionMode( QAbstractItemView::NoSelection );
+         previewLabels->setSelectionMode( QAbstractItemView::NoSelection );
+         previewLabels->setCustomNewRootLabel(
+-            Calamares::Branding::instance()->string( Calamares::Branding::BootloaderEntryName ) );
++            Calamares::Branding::instance()->string( Calamares::Branding::ShortProductName ) );
+         info.partitionModelAfter->setParent( widget );
+         field = new QVBoxLayout;
+         Calamares::unmarginLayout( field );
+@@ -351,6 +352,7 @@
+         QLabel* jobsLabel = new QLabel( widget );
+         mainLayout->addWidget( jobsLabel );
+         jobsLabel->setText( jobsLines.join( "<br/>" ) );
++        jobsLabel->setWordWrap( true );
+         jobsLabel->setMargin( Calamares::defaultFontHeight() / 2 );
+         QPalette pal;
+         pal.setColor( WindowBackground, pal.window().color().lighter( 108 ) );
+diff -ru a/src/modules/summary/SummaryPage.cpp b/src/modules/summary/SummaryPage.cpp
+--- a/src/modules/summary/SummaryPage.cpp
++++ b/src/modules/summary/SummaryPage.cpp
+@@ -75,6 +75,7 @@
+     label->setAutoFillBackground( true );
+     label->setPalette( bodyPalette );
+     label->setText( text );
++    label->setWordWrap( true );
+     return label;
+ }
+ 
+@@ -134,7 +135,7 @@
+ 
+     QFont titleFont = font();
+     titleFont.setWeight( QFont::Light );
+-    titleFont.setPointSize( Calamares::defaultFontSize() * 2 );
++    titleFont.setPointSize( Calamares::defaultFontSize() * 3 / 2 );
+ 
+     QPalette bodyPalette( palette() );
+     bodyPalette.setColor( WindowBackground, palette().window().color().lighter( 108 ) );
+diff -ru a/src/modules/users/UsersViewStep.cpp b/src/modules/users/UsersViewStep.cpp
+--- a/src/modules/users/UsersViewStep.cpp
++++ b/src/modules/users/UsersViewStep.cpp
+@@ -49,6 +49,14 @@
+ }
+ 
+ 
++QString
++UsersViewStep::prettyStatus() const
++{
++    return tr( "User name: %1. Computer name: %2." ).arg( m_config->loginName(), m_config->hostname() )
++        + ( m_config->doAutoLogin() ? QStringLiteral( " " ) + tr( "Logs in without a password." ) : QString() );
++}
++
++
+ QWidget*
+ UsersViewStep::widget()
+ {
+diff -ru a/src/modules/users/UsersViewStep.h b/src/modules/users/UsersViewStep.h
+--- a/src/modules/users/UsersViewStep.h
++++ b/src/modules/users/UsersViewStep.h
+@@ -30,6 +30,7 @@
+     ~UsersViewStep() override;
+ 
+     QString prettyName() const override;
++    QString prettyStatus() const override;
+ 
+     QWidget* widget() override;
+ 

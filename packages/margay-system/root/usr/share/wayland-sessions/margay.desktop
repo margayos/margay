@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=MargayOS (auto)
+Comment=Hyprland on capable GPUs, Sway on older hardware
+Exec=/usr/local/bin/margay-session
+Type=Application
+DesktopNames=Margay

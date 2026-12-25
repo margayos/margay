@@ -1,0 +1,16 @@
+--- a/src/calamares/progresstree/ProgressTreeDelegate.cpp
++++ b/src/calamares/progresstree/ProgressTreeDelegate.cpp
+@@ -18,11 +18,11 @@
+ 
+ #include <QPainter>
+ 
+-static constexpr int const item_margin = 8;
++static constexpr int const item_margin = 7;
+ static inline int
+ item_fontsize()
+ {
+-    return Calamares::defaultFontSize() + 4;
++    return Calamares::defaultFontSize() + 3;
+ }
+ 
+ static void

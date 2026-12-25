@@ -1,0 +1,19 @@
+#!/bin/bash
+# Some networks (hotels, schools, offices) block outside DNS servers. If the private DNS can't be
+# reached there, use the network's own until the next connection.
+[[ $2 =~ ^(up|connectivity-change)$ && ${1:-lo} != lo ]] || exit 0
+F=/run/systemd/resolved.conf.d/99-margay-network-dns.conf
+exec 9>/run/margay-dns.lock; flock -n 9 || exit 0
+works() { timeout 4 resolvectl query --cache=no archlinux.org >/dev/null 2>&1; }
+if [[ $2 == up && -e $F ]]; then rm -f "$F"; systemctl reload-or-restart systemd-resolved; sleep 1; fi
+works || { sleep 3; works; } && exit 0
+[[ ${IP4_NAMESERVERS:-}${IP6_NAMESERVERS:-} ]] || exit 0
+mkdir -p "${F%/*}"
+printf '[Resolve]\nDNS=\nFallbackDNS=\nDomains=\nDNSOverTLS=no\n' > "$F"
+systemctl reload-or-restart systemd-resolved
+logger -t margay-dns "private DNS unreachable: using the DNS of this network"
+for bus in /run/user/*/bus; do
+    id=${bus#/run/user/}; id=${id%/bus}; ((id >= 1000)) || continue
+    runuser -u "$(id -nu "$id")" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$bus" notify-send "Private DNS is blocked here" \
+        "MargayOS uses this network's own DNS until you connect somewhere else." || true
+done

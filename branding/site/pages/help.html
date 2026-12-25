@@ -1,0 +1,42 @@
+<!--
+title: Help · MargayOS
+description: Answers to common questions about MargayOS, and what to do when something doesn't work.
+-->
+<section class="open c-rust">
+  <div class="words">
+    <h1>What's wrong?</h1>
+    <p class="lead">Or just curious? Here are the questions that come up most, before installing and after.</p>
+  </div>
+  <div class="trick tilt"><!--cat mood=curious cls=f--></div>
+</section>
+<div class="band guide">
+<details class="toc" open><summary>On this page</summary><ul><li><a href="#broken">Something is broken</a></li><li><a href="#before">Before you install</a></li><li><a href="#every-day">Every day</a></li><li><a href="#report">Tell us about a problem</a></li></ul></details>
+<div class="faq">
+<h2 id="broken">Something is broken</h2>
+<details><summary>An update broke something</summary><p>Restart and pick an earlier undo point in the start menu. If that works, keep it: run <code>sudo margay-rollback</code> and restart once more. Your own files stay as they are.</p></details>
+<details><summary>It doesn't start at all</summary><p>Start from the USB stick and choose <b>Repair an installed MargayOS</b>. It can undo an update, repair the start menu or copy your files to another drive.</p></details>
+<details><summary>My computer starts Windows instead</summary><p>Some Windows updates put Windows first again. Open your computer's boot menu, often with F12, F9 or Esc right after switching it on, and choose <em>MargayOS</em>. In the firmware settings you can move it back to the top.</p></details>
+<details><summary>I forgot my password</summary><p>The repair tool on the USB stick can set a new login password. The password of an encrypted disk is different: without it, nobody can open the disk.</p></details>
+<details><summary>A blue screen asks about a key</summary><p>That is Secure Boot. It appears once when you start the USB stick and once after installing. <a href="install.html#6-first-start">What to choose</a></p></details>
+<details><summary>Some of the apps I ticked are missing</summary><p>A download failed while installing. The first login shows which ones. Add them in <em>Settings &gt; Apps and coding</em>.</p></details>
+
+<h2 id="before">Before you install</h2>
+<details><summary>Can I use it on my main computer?</summary><p>Not yet. There is no public version, and the first one will be for testing. The <a href="download.html">download page</a> shows how far it is.</p></details>
+<details><summary>Will it run on my computer?</summary><p>It needs a 64-bit Intel or AMD processor, 2 GB of memory and 15 GB of free disk space. <a href="download.html#needs">The full list</a></p></details>
+<details><summary>Can I keep Windows?</summary><p>Yes. The installer can make Windows smaller and use the space that frees up. Then you choose at each start. Save your BitLocker recovery key and back up your files first. <a href="install.html#4-install">How it works</a></p></details>
+<details><summary>Can I try it without installing?</summary><p>Yes. It runs from the USB stick, and nothing on your computer changes until you start the installer.</p></details>
+<details><summary>What does it cost?</summary><p>Nothing. It's free and open source, and there is no paid version.</p></details>
+<details><summary>How is it different from plain Arch Linux?</summary><p>You get Arch's packages, with a graphical installer, a finished desktop, security settings that are already on, undo points and one place for settings. Most of the <a href="https://wiki.archlinux.org">Arch Wiki</a> applies here too.</p></details>
+
+<h2 id="every-day">Every day</h2>
+<details><summary>I don't want windows side by side</summary><p>Switch to easy mode in <em>Settings &gt; Desktop</em>. It has overlapping windows with title bars, and a taskbar. You get it at your next login.</p></details>
+<details><summary>How do I add an app?</summary><p>Open <em>Settings &gt; Apps and coding</em> for the list from the installer. For everything else, use <code>sudo pacman -S name</code> for Arch packages or <code>flatpak install name</code> for Flathub.</p></details>
+<details><summary>How often should I update?</summary><p>Once a week is a good habit, and the cat reminds you. Click its message or run <code>margay-update</code>. An undo point is made first.</p></details>
+<details><summary>Can I print?</summary><p>Not out of the box, because printing isn't set up. The Arch Wiki explains <a href="https://wiki.archlinux.org/title/CUPS">how to add it</a>.</p></details>
+<details><summary>Where are all the shortcuts?</summary><p>Press <kbd>SUPER</kbd> <kbd>F1</kbd>, or see <a href="using.html#shortcuts">the full list</a>. SUPER is the Windows key.</p></details>
+
+<h2 id="report">Tell us about a problem</h2>
+<p>Say what you did, what happened and what you expected. Add your computer's model, which <em>Settings &gt; About</em> shows. Read log files before you paste them: they can contain the names of your files and networks.</p>
+<p class="go" style="margin-top:24px"><a class="btn" href="{{REPO}}/issues/new?template=bug.yml">Report a problem</a><a class="btn b" href="{{REPO}}/issues">See known problems</a></p>
+</div>
+</div>

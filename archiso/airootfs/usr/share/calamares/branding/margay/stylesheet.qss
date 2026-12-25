@@ -1,0 +1,25 @@
+QWidget { background-color: #0E0D0C; color: #F3E6CF; font-family: Inter; }
+QLineEdit, QTextEdit, QComboBox, QListView, QTreeView { background-color: #1E1713; border: 1px solid #33281f; padding: 5px; selection-background-color: #B4472A; }
+QPushButton { background-color: #33281f; border: 1px solid #B4472A; border-radius: 5px; padding: 7px 14px; }
+QPushButton:hover { background-color: #B4472A; }
+QPushButton:disabled { color: #8A7A63; border-color: #33281f; }
+QProgressBar { border: 1px solid #33281f; background: #1E1713; text-align: right; }
+QProgressBar::chunk { background: #E5A63F; }
+QCheckBox::indicator, QRadioButton::indicator { width: 16px; height: 16px; border: 2px solid #E5A63F; background: #1E1713; }
+QCheckBox::indicator { border-radius: 4px; }
+QRadioButton::indicator { border-radius: 10px; }
+QCheckBox::indicator:checked, QRadioButton::indicator:checked { background: #E5A63F; }
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled { border-color: #8A7A63; }
+/* apps page */
+QTreeView::item { padding: 3px 0; }
+QTreeView::indicator { width: 12px; height: 12px; border: 2px solid #E5A63F; border-radius: 4px; background: #1E1713; }
+QTreeView::indicator:indeterminate { background: #B4472A; }
+QTreeView::indicator:checked { background: #E5A63F; }
+QTreeView::item:selected { background: #33281f; color: #F3E6CF; }
+QHeaderView::section { background: #1E1713; color: #B8A78D; border: none; padding: 4px; }
+/* side list: never scroll bars, even on small screens */
+#sidebarApp QScrollBar { width: 0px; height: 0px; }
+#sidebarApp { min-width: 174px; max-width: 174px; }
+#summaryItemTitle { color: #E5A63F; }
+/* keyboard page: room for "Type here to test your keyboard" */
+#LE_TestKeyboard { min-width: 270px; }

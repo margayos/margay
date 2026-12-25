@@ -1,0 +1,55 @@
+diff -ru a/src/modules/partition/gui/PartitionPage.cpp b/src/modules/partition/gui/PartitionPage.cpp
+--- a/src/modules/partition/gui/PartitionPage.cpp
++++ b/src/modules/partition/gui/PartitionPage.cpp
+@@ -457,19 +457,19 @@
+ void
+ PartitionPage::onRevertClicked()
+ {
++    const int oldIndex = m_ui->deviceComboBox->currentIndex();
+     ScanningDialog::run(
+         QtConcurrent::run(
+             [ this ]
+             {
+                 QMutexLocker locker( &m_revertMutex );
+-
+-                int oldIndex = m_ui->deviceComboBox->currentIndex();
+                 m_core->revertAllDevices();
+-                m_ui->deviceComboBox->setCurrentIndex( ( oldIndex < 0 ) ? 0 : oldIndex );
+-                updateFromCurrentDevice();
+             } ),
+-        [ this ]
++        [ this, oldIndex ]
+         {
++            // Widgets may only be touched from here, not from the other thread
++            m_ui->deviceComboBox->setCurrentIndex( ( oldIndex < 0 ) ? 0 : oldIndex );
++            updateFromCurrentDevice();
+             m_lastSelectedBootLoaderIndex = -1;
+             if ( m_ui->bootLoaderComboBox->currentIndex() < 0 )
+             {
+diff -ru a/src/modules/partition/gui/ScanningDialog.cpp b/src/modules/partition/gui/ScanningDialog.cpp
+--- a/src/modules/partition/gui/ScanningDialog.cpp
++++ b/src/modules/partition/gui/ScanningDialog.cpp
+@@ -15,6 +15,7 @@
+ #include <QBoxLayout>
+ #include <QFutureWatcher>
+ #include <QLabel>
++#include <QThread>
+ #include <QtConcurrent/QtConcurrent>
+ 
+ 
+@@ -43,8 +44,14 @@
+                      const std::function< void() >& callback,
+                      QWidget* parent )
+ {
++    // The previews on the page read the partitions that the other thread is changing. A repaint at the wrong
++    // moment crashed the installer, so nothing on the page happens until the work is done: a second at most.
++    // Not waitForFinished(): that may run the work in this thread, where it handles clicks and repaints again.
++    while ( !future.isFinished() )
++    {
++        QThread::msleep( 5 );
++    }
+     ScanningDialog* theDialog = new ScanningDialog( text, windowTitle, parent );
+-    theDialog->show();
+ 
+     QFutureWatcher< void >* watcher = new QFutureWatcher< void >();
+     connect( watcher,

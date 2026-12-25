@@ -1,0 +1,12 @@
+# mkinitcpio's hook copies new kernels to /boot first (90-mkinitcpio-install); sign them after.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/modules/*/vmlinuz
+Target = usr/lib/initcpio/*
+
+[Action]
+Description = Preparing kernels for the boot loader...
+When = PostTransaction
+Exec = /usr/local/bin/margay-secureboot sign

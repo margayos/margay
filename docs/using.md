@@ -1,0 +1,55 @@
+# Using MargayOS
+
+## First things to know
+
+- `SUPER + F1` lists every shortcut. `SUPER + I` opens Settings. *Settings > Shortcuts* changes them or adds your own.
+- `SUPER + S`: screenshots, recording, reading text from the screen, colour picker.
+- Don't like windows side by side? *Easy mode* has overlapping windows and a taskbar: *Settings > Desktop*, used from
+  the next login.
+- *Settings > Look*: ten accent colours, light or dark, wallpaper. Any other colour: `margay-look accent "#D09040"`.
+
+## Updating, and going back
+
+`margay-update` makes an undo point, updates everything and cleans up. A reminder comes every week; Settings changes
+that.
+
+Something broke? Pick an earlier snapshot in the start menu. To keep it, run `sudo margay-rollback` and restart. Your
+files in `/home` are not touched.
+
+Computers accept only packages with a trusted signature. Settings files you never changed follow the updates; files you
+changed are left alone.
+
+## Coding agents
+
+```sh
+margay-tools add claude        # install a coding tool for you only, without root
+cd ~/my-project
+margay-agent claude            # start it in the box
+margay-agent --allow ~/lib t3  # one more folder it may change
+margay-agent --open codex      # without the box
+```
+
+In the box, an agent can change the project folder you started it in, the coding agents' own settings and logins, and
+download caches. It can read installed programs, system settings and your Git name and e-mail address. It can't see your
+SSH and GPG keys, password stores, browser data or other projects.
+
+The internet stays on, because agents need it. So anything secret inside the project folder can still leave your
+computer.
+
+`margay-tools` also knows t3, pi, qwen, copilot, crush, cline, kilo, aider, vibe and hermes.
+
+## Apps
+
+`margay-app list` shows the installer's list, `margay-app add "KDE Connect"` adds one, with its services and firewall
+opening. *Settings > Apps and coding* does the same. Apps that aren't fully open source say so.
+
+## Privacy and security
+
+- **Private DNS** goes to Quad9, encrypted. If a network blocks that, names are looked up the normal way. It stays on
+  next to a VPN. To let only the VPN answer, remove the `Domains=~.` line in `/etc/systemd/resolved.conf.d/` and restart
+  `systemd-resolved`. This hasn't been tested with a paid VPN account.
+- **Docker's published ports go around the firewall.** That is how Docker works, not a MargayOS setting.
+- **Encrypted disk on an SSD:** freed space is reported to the SSD, which keeps it fast. The price: someone who takes the
+  disk out can see how full it is, not what is on it. *Settings > Privacy and security* switches it off.
+- **Secure Boot:** each install makes its own key, and new kernels are signed automatically. `sudo margay-secureboot
+  status` shows what is signed.

@@ -1,0 +1,40 @@
+#!/bin/sh
+# One-shot image customization, executed inside the ISO root at build time.
+set -u
+
+/usr/local/bin/margay-os-release
+
+for unit in NetworkManager.service systemd-resolved.service ufw.service apparmor.service \
+    bluetooth.service earlyoom.service power-profiles-daemon.service greetd.service \
+    fstrim.timer pacman-init.service margay-live-user.service; do
+    systemctl enable "$unit" >/dev/null 2>&1 || echo "margay: could not enable $unit"
+done
+systemctl set-default graphical.target >/dev/null 2>&1
+
+sed -i 's#^\(root:.*:\)[^:]*$#\1/usr/bin/zsh#' /etc/passwd
+chmod 755 /usr/local/bin/margay-*
+
+# Open the login keyring with the login password, so apps (Chromium...) don't ask for another one
+if ! grep -q pam_gnome_keyring /etc/pam.d/greetd; then
+    sed -i '/^auth.*include/a auth       optional     pam_gnome_keyring.so' /etc/pam.d/greetd
+    echo 'session    optional     pam_gnome_keyring.so auto_start' >> /etc/pam.d/greetd
+fi
+
+# Default cursor for apps that ignore the compositor setting
+mkdir -p /usr/share/icons/default
+printf '[Icon Theme]\nInherits=Bibata-Modern-Classic\n' > /usr/share/icons/default/index.theme
+
+# Mark the image as up to date, or every live boot would re-run ldconfig (7 s on slow PCs).
+# Dated ahead because pacman touches /usr once more at the end of the transaction.
+touch -d '+1 day' /etc/.updated /var/.updated
+
+# AppArmor: keep compiled profiles, so only the first boot after an update is slow
+printf '\n# MargayOS: cache compiled profiles\nwrite-cache\nOptimize=compress-fast\n' >> /etc/apparmor/parser.conf
+# Its curl profile blocks `sudo curl -o /usr/local/bin/...`: log that instead of failing
+mkdir -p /etc/apparmor.d/force-complain
+ln -sf /etc/apparmor.d/curl /etc/apparmor.d/force-complain/curl
+
+# Prebuild caches so first boot is fast on old disks
+fc-cache -s >/dev/null 2>&1
+gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null
+exit 0

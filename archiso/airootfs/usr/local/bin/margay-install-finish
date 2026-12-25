@@ -1,0 +1,59 @@
+#!/bin/bash
+# Installer last step: snapshots, Secure Boot, boot menu.
+# keep a copy of everything this prints
+[[ ${LOGGED:-} ]] || { LOGGED=1 "$0" "$@" 2>&1 | tee -a /var/log/margay-install.log; exit "${PIPESTATUS[0]}"; }
+set -euo pipefail
+ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+
+if [[ $(findmnt -no FSTYPE /) == btrfs ]]; then
+    # `snapper create-config` wants D-Bus and its own subvolume; the installer already made
+    # @snapshots, so write the config directly.
+    sed -e 's/^NUMBER_LIMIT=.*/NUMBER_LIMIT="10"/' \
+        -e 's/^NUMBER_LIMIT_IMPORTANT=.*/NUMBER_LIMIT_IMPORTANT="5"/' \
+        -e 's/^TIMELINE_CREATE=.*/TIMELINE_CREATE="no"/' \
+        -e 's/^ALLOW_GROUPS=.*/ALLOW_GROUPS="wheel"/' \
+        /usr/share/snapper/config-templates/default > /etc/snapper/configs/root
+    chmod 640 /etc/snapper/configs/root
+    sed -i 's/^SNAPPER_CONFIGS=.*/SNAPPER_CONFIGS="root"/' /etc/conf.d/snapper
+    chmod 750 /.snapshots
+    # boot menu: date and what changed, not the subvolume path
+    printf '\n# MargayOS\nGRUB_BTRFS_TITLE_FORMAT=("date" "description")\nGRUB_BTRFS_LIMIT="15"\nGRUB_BTRFS_SUBMENUNAME="MargayOS snapshots"\n' >> /etc/default/grub-btrfs/config
+    systemctl enable snapper-cleanup.timer grub-btrfsd.service
+else
+    # snapshots need Btrfs
+    pacman -Rns --noconfirm grub-btrfs snap-pac snapper || true
+fi
+
+[[ -d /sys/firmware/efi ]] && { /usr/local/bin/margay-secureboot setup || echo "Secure Boot setup failed; booting still works with Secure Boot off"; }
+# after signing, so the snapshot's kernels boot under Secure Boot too
+[[ ! -f /etc/snapper/configs/root ]] || snapper --no-dbus -c root create -d "Fresh install" || true
+# "MargayOS (linux-zen)" instead of "MargayOS Linux, with Linux linux-zen"
+sed -i 's/"%s, with Linux %s"/"%s (%s)"/; s/OS="${GRUB_DISTRIBUTOR} Linux"/OS="${GRUB_DISTRIBUTOR}"/' /etc/grub.d/10_linux
+# With Secure Boot on, GRUB may not load fonts from the disk. They are inside its signed part already, so don't try: it
+# would only show an error.
+sed -i -e 's/^if loadfont \\\$font ; then$/if if [ "\\$lockdown" = y ]; then false; else loadfont \\$font; fi; then/' \
+    -e 's/^loadfont (\\\$root)\(.*\)$/if [ "\\$lockdown" != y ]; then loadfont (\\$root)\1; fi/' /etc/grub.d/00_header
+grub-mkconfig -o /boot/grub/grub.cfg
+
+# Next to another system: more time to choose in the boot menu
+if grep -qE 'margay-other-|osprober-' /boot/grub/grub.cfg; then
+    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=10/' /etc/default/grub
+    grub-mkconfig -o /boot/grub/grub.cfg
+fi
+# Windows keeps the PC's clock in local time; do the same, or each system sets the other's clock wrong
+if grep -q "^menuentry 'Windows" /boot/grub/grub.cfg; then
+    hwclock --systohc --localtime || echo "Could not set the clock to local time"
+fi
+# BIOS: remember which disk GRUB sits on, for updates
+if [[ ! -d /sys/firmware/efi ]]; then
+    mkdir -p /etc/margay
+    src=$(findmnt -no SOURCE /); src=${src%%\[*}
+    disk=$(lsblk -srpno NAME,TYPE "$src" | awk '$2=="disk"{print $1; exit}')
+    for l in /dev/disk/by-id/*; do [[ $(readlink -f "$l") != "$disk" ]] || { echo "$l"; break; }; done > /etc/margay/grub-disk
+    [[ -s /etc/margay/grub-disk ]] || echo "$disk" > /etc/margay/grub-disk
+    /usr/local/bin/margay-secureboot bios "$(</etc/margay/grub-disk)" || echo "Unlock screen not installed; GRUB's own prompt still works"
+fi
+mkdir -p /etc/margay; touch /etc/margay/installed
+for u in paccache.timer earlyoom.service; do systemctl enable "$u" || true; done
+touch -d '+1 day' /etc/.updated /var/.updated # nothing to rebuild at the first start
+rm -f /usr/local/bin/margay-repair /usr/local/bin/margay-install-* /usr/local/bin/margay-browser-install /usr/local/bin/margay-build-customize

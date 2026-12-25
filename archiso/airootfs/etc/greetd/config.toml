@@ -1,0 +1,6 @@
+[terminal]
+vt = 1
+
+[default_session]
+command = "tuigreet --time --remember --remember-user-session --asterisks --cmd /usr/local/bin/margay-session --sessions /usr/share/wayland-sessions --theme 'border=magenta;title=magenta;prompt=white;input=white;action=darkgray;button=magenta;container=black' --greeting 'MargayOS'"
+user = "greeter"

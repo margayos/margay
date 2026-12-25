@@ -1,0 +1,49 @@
+#!/bin/bash
+# Runs INSIDE the Arch chroot as root: build AUR packages for the ISO. build-packages.sh makes the repository.
+set -euo pipefail
+pacman -S --noconfirm --needed grub mtools dosfstools libisoburn squashfs-tools sbsigntools edk2-ovmf qemu-img git
+install -d -o builder /home/builder/aur /home/builder/repo
+cd /home/builder/aur
+for p in ckbcomp bibata-cursor-theme-bin shim-signed calamares; do
+    [ -d $p ] || su builder -c "git clone -q https://aur.archlinux.org/$p.git ~/aur/$p"
+done
+# MargayOS fixes, applied from prepare():
+#  - partition legend text is hard-coded black: unreadable on a dark theme
+#  - KPMcore 26 spells it "Btrfs"; these scripts compare with "btrfs"
+#  - optional apps page: size of each app, running total, chosen apps on the summary page
+#  - dual boot: never shrink a hibernated Windows, explain BitLocker, clearer choices
+#  - summary page: shows the user, desktop, colour, kernel and browser too; long lines wrap. Apps page: full text on hover
+#  - crash on the partitions page: it drew from the partitions while a second thread changed them
+# Raise REL after changing any of this.
+REL=101
+if ! grep -q "^pkgrel=$REL$" calamares/PKGBUILD; then
+    git -c safe.directory='*' -C calamares checkout -q PKGBUILD
+    # we need packagechooser for the browser page and netinstall for the apps page
+    sed -i "/^    packagechooser$/d; s/^pkgrel=.*/pkgrel=$REL/; s/cmake --build build$/& -j3/" calamares/PKGBUILD
+    cat >> calamares/PKGBUILD <<'P'
+prepare() { # margay-fixes
+  cd "$srcdir/$_pkgname-$pkgver"
+  patch -p1 -i /margay/patches/calamares-dual-boot.patch
+  patch -p1 -i /margay/patches/calamares-apps-page.patch
+  patch -p1 -i /margay/patches/calamares-sidebar.patch
+  patch -p1 -i /margay/patches/calamares-pages.patch
+  patch -p1 -i /margay/patches/calamares-threads.patch
+  cd src/modules
+  sed -i 's/setPen( Qt::black )/setPen( QColor( "#F3E6CF" ) )/' partition/gui/PartitionLabelsView.cpp
+  sed -i -E 's/partition\["fs"\] (== "btrfs"|in \("btrfs")/partition["fs"].lower() \1/' {bootloader,fstab,grubcfg,initcpiocfg}/main.py
+  [ "$(grep -l 'partition\["fs"\].lower() \(== "btrfs"\|in ("btrfs"\)' {bootloader,fstab,grubcfg,initcpiocfg}/main.py | wc -l)" = 4 ]
+  grep -q F3E6CF partition/gui/PartitionLabelsView.cpp
+}
+P
+    rm -f /home/builder/repo/calamares-*
+fi
+mkdir -p /home/builder/repo; chown -R builder: /home/builder
+for p in ckbcomp bibata-cursor-theme-bin shim-signed calamares; do
+    ls /home/builder/repo/$p-[0-9]*.pkg.tar.zst >/dev/null 2>&1 && continue
+    # retry: slow links sometimes drop DNS mid-download
+    for try in 1 2 3 4; do
+        su builder -c "cd ~/aur/$p && PKGDEST=/home/builder/repo MAKEFLAGS=-j3 NINJAFLAGS=-j3 nice makepkg -sf --noconfirm --needed" && break
+        [ $try = 4 ] && exit 1; sleep 10
+    done
+done
+echo AUR_OK

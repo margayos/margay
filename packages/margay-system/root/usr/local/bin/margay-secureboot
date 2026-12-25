@@ -1,0 +1,234 @@
+#!/bin/bash
+# Secure Boot for MargayOS: Microsoft-signed shim -> our GRUB -> our kernels.
+# Every install has its own key, enrolled once in the blue MOK screen.
+# On encrypted disks GRUB also gets our unlock screen: it asks again after a wrong password and lets you
+# start Windows without one.
+#   margay-secureboot setup    make key, install shim + signed GRUB, sign kernels
+#   margay-secureboot sign     re-sign kernels (run by a pacman hook)
+#   margay-secureboot enroll   ask the firmware to trust the key at next boot
+#   margay-secureboot refresh  after an update of GRUB or shim (run by a pacman hook; BIOS PCs too)
+#   margay-secureboot bios DISK  PCs without UEFI: put GRUB on this disk
+#   margay-secureboot status
+set -euo pipefail
+KEYS=/etc/margay/secureboot
+ESP=/boot/efi
+SHIM=/usr/share/shim-signed
+MODULES="all_video boot btrfs cat chain configfile cryptodisk argon2 json gcry_blake2 echo efibootnext efifwsetup efinet ext2 fat font gcry_rijndael \
+gcry_sha1 gcry_sha256 gcry_sha512 gettext gfxmenu gfxterm gfxterm_background gzio halt help jpeg keystatus linux \
+loadenv loopback ls lsefi lsefimmap luks luks2 lvm memdisk minicmd normal part_gpt part_msdos password_pbkdf2 \
+pbkdf2 png probe reboot regexp search search_fs_file search_fs_uuid search_label sleep test tpm true video zstd"
+
+[[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
+have_shim() { [[ -d /sys/firmware/efi && $(cat /sys/firmware/efi/fw_platform_size 2>/dev/null) == 64 && -f $SHIM/shimx64.efi ]]; }
+
+sb_enabled() { mokutil --sb-state 2>/dev/null | grep -q 'SecureBoot enabled'; }
+
+# Arch's sbat.csv lags behind the level GRUB was really built at (GRUB's own tools warn about it).
+# PCs with current revocation lists refuse the older number, so use the build-time one.
+sbat_csv() { # out
+    local level img; img=$(mktemp) # grub-mkimage can't write to /dev/null
+    level=$(grub-mkimage -O x86_64-efi -p /boot/grub -o "$img" --sbat=/usr/share/grub/sbat.csv fat 2>&1 |
+        sed -n 's/.*build-time Global SBAT level \([0-9]*\).*/\1/p')
+    rm -f "$img"
+    sed "s/^grub,[0-9]*,/grub,${level:-$(sed -n 's/^grub,\([0-9]*\),.*/\1/p' /usr/share/grub/sbat.csv)},/" /usr/share/grub/sbat.csv > "$1"
+}
+
+# The part of GRUB that runs before the disk is open can't read any file, so its menu travels inside the image.
+# With Secure Boot the menu's fonts have to do that too, encrypted disk or not: GRUB refuses them from anywhere else.
+start_image() { # efi|bios out [sbat]: fails when plain GRUB will do (BIOS, disk not encrypted)
+    local kind=$1 out=$2 theme=/usr/share/grub/themes/margay uuid fs path d pic=
+    uuid=$(grub-probe --target=cryptodisk_uuid /boot 2>/dev/null) && [[ $uuid =~ ^[0-9a-f-]+$ ]] || uuid=
+    [[ $uuid || $kind == efi ]] || return 1
+    fs=$(grub-probe --target=fs_uuid /boot) path=$(grub-mkrelpath /boot/grub)
+    d=$(mktemp -d); mkdir -p "$d/boot/grub"
+    if [[ $kind == efi ]]; then
+        cp "$theme"/{mono-16,mono-20,title-30}.pf2 "$d/boot/grub/"
+        [[ -z $uuid ]] || cp "$theme"/{theme.txt,background.jpg,unlock.jpg} "$d/boot/grub/"
+        pic='loadfont (memdisk)/boot/grub/mono-16.pf2
+loadfont (memdisk)/boot/grub/title-30.pf2
+if loadfont (memdisk)/boot/grub/mono-20.pf2; then
+    set gfxmode=auto
+    set gfxterm_font="JetBrains Mono Regular 20"
+    if terminal_output gfxterm; then background_image -m stretch (memdisk)/boot/grub/unlock.jpg; fi
+fi'
+    fi
+    if [[ -z $uuid ]]; then
+        cat > "$d/boot/grub/grub.cfg" <<EOF
+loadfont (memdisk)/boot/grub/mono-16.pf2
+loadfont (memdisk)/boot/grub/mono-20.pf2
+loadfont (memdisk)/boot/grub/title-30.pf2
+search --no-floppy --fs-uuid --set=root $fs
+set prefix=(\$root)$path
+configfile \$prefix/grub.cfg
+echo "The start menu is missing. Use the repair tool on the USB stick."
+EOF
+    else
+    # GRUB only knows the US keyboard; the installer added a key for what other layouts give (margayluks)
+    cat > "$d/boot/grub/grub.cfg" <<EOF
+set pager=0
+set menuentry_id_option="--id"
+export menuentry_id_option
+$pic
+set color_normal=white/black
+set note=""
+while true; do
+    clear
+    echo; echo; echo; echo
+    echo "      MargayOS"
+    echo
+    echo "      Type your disk password and press Enter."
+    echo "      Nothing shows while you type."
+    echo
+    echo "      Press Enter alone for other choices."
+    echo
+    if [ -n "\$note" ]; then echo "      \$note"; echo; fi
+    echo -n "      Password: "
+    set pw=""
+    read -s pw
+    echo
+    set note=""
+    if [ -z "\$pw" ]; then
+        configfile (memdisk)/boot/grub/menu.cfg
+    else
+        echo
+        echo "      Opening the disk..."
+        if cryptomount -u ${uuid//-/} -p "\$pw"; then
+            unset pw
+            search --no-floppy --fs-uuid --set=root $fs
+            set prefix=(\$root)$path
+            while [ -s \$prefix/grub.cfg ]; do configfile \$prefix/grub.cfg; done
+            set note="The disk is open, but its boot menu is missing. Use the repair tool on the USB stick."
+        else
+            set note="That password did not work. Please try again."
+        fi
+    fi
+done
+EOF
+    {
+        [[ $kind != efi ]] || echo 'set theme=(memdisk)/boot/grub/theme.txt'
+        echo 'set timeout=-1'
+        echo "menuentry 'Type the disk password' --class margay { configfile (memdisk)/boot/grub/grub.cfg; }"
+        pkgdatadir=/usr/share/grub /etc/grub.d/30_margay_other_systems 2>/dev/null || true
+        [[ $kind != efi ]] || echo "menuentry 'Firmware settings (UEFI)' --class efi { fwsetup; }"
+        echo "menuentry 'Restart' --class reboot { reboot; }"
+        echo "menuentry 'Shut down' --class shutdown { halt; }"
+    } > "$d/boot/grub/menu.cfg"
+    grub-script-check "$d/boot/grub/menu.cfg" || { rm -rf "$d"; return 1; }
+    fi
+    grub-script-check "$d/boot/grub/grub.cfg" || { rm -rf "$d"; return 1; }
+    tar -C "$d" --format=ustar --owner=0 --group=0 -cf "$d/memdisk.tar" boot
+    if [[ $kind == efi ]]; then
+        grub-mkimage -O x86_64-efi -p '(memdisk)/boot/grub' -m "$d/memdisk.tar" --sbat="$3" -o "$out" $MODULES tar read bitmap bitmap_scale crypto efi_gop
+    else # must fit in the gap before the first partition
+        grub-mkimage -O i386-pc -p '(memdisk)/boot/grub' -m "$d/memdisk.tar" -o "$out" biosdisk part_gpt part_msdos btrfs ext2 zstd \
+            cryptodisk luks luks2 argon2 pbkdf2 gcry_rijndael gcry_sha1 gcry_sha256 gcry_sha512 gcry_blake2 \
+            normal configfile memdisk tar read test true echo search search_fs_uuid minicmd reboot halt
+    fi || { rm -rf "$d"; return 1; }
+    rm -rf "$d"
+}
+
+bios() { # disk: GRUB in the start of the disk, for PCs without UEFI
+    local dir=/boot/grub/i386-pc
+    grub-install --target=i386-pc "$1"
+    start_image bios "$dir/margay.img" || return 0
+    if grub-bios-setup --directory="$dir" --core-image=margay.img "$(readlink -f "$1")"; then echo "Unlock screen installed"
+    else grub-install --target=i386-pc "$1"; fi # too big for this disk: GRUB's own prompt
+}
+
+sign_file() { # in out
+    while sbverify --list "$1" 2>/dev/null | grep -q '^signature 1'; do sbattach --remove "$1" >/dev/null; done
+    sbsign --key "$KEYS/MOK.key" --cert "$KEYS/MOK.crt" --output "$2" "$1" >/dev/null
+}
+
+sign_kernels() {
+    local k
+    for k in /boot/vmlinuz-*; do
+        [[ -f $k ]] || continue
+        if [[ -f $KEYS/MOK.key ]]; then
+            sbverify --cert "$KEYS/MOK.crt" "$k" &>/dev/null || sign_file "$k" "$k"
+        else
+            # No signing on BIOS PCs, but GRUB can't read a Btrfs file that ends in a hole, and
+            # kernels end in zeros. Write them out in full.
+            cp -p --sparse=never --reflink=never "$k" "$k.new"
+            mv "$k.new" "$k"
+        fi
+    done
+}
+
+enroll() {
+    # mokutil --test-key fails when the key is already enrolled
+    mokutil --test-key "$KEYS/MOK.cer" &>/dev/null || { echo "Key already enrolled"; return 0; }
+    # one-time password, only used on the MOK screen at the next boot
+    local hash; hash=$(mktemp)
+    mokutil --generate-hash=margay > "$hash"
+    mokutil --import "$KEYS/MOK.cer" --hash-file "$hash"
+    rm -f "$hash"
+    echo "At the next boot choose: Enroll MOK > Continue > Yes, password: margay"
+}
+
+setup() {
+    have_shim || { echo "No 64-bit UEFI: skipping Secure Boot"; return 0; }
+    if [[ ! -f $KEYS/MOK.key ]]; then
+        install -d -m 0700 "$KEYS"
+        openssl req -newkey rsa:2048 -nodes -new -x509 -sha256 -days 7300 \
+            -subj "/CN=MargayOS Machine Owner Key $(date +%Y%m%d%H%M%S)/" \
+            -keyout "$KEYS/MOK.key" -out "$KEYS/MOK.crt" 2>/dev/null
+        openssl x509 -outform DER -in "$KEYS/MOK.crt" -out "$KEYS/MOK.cer"
+        chmod 0600 "$KEYS/MOK.key"
+    fi
+    local sbat; sbat=$(mktemp); sbat_csv "$sbat"
+    grub-install --target=x86_64-efi --efi-directory="$ESP" --boot-directory=/boot --bootloader-id=margay \
+        --modules="$MODULES" --sbat="$sbat" --no-nvram
+    local dir="$ESP/EFI/margay" tmp; tmp=$(mktemp)
+    if start_image efi "$tmp" "$sbat"; then cp "$tmp" "$dir/grubx64.efi"; echo "Start menu installed"; fi
+    rm -f "$sbat"
+    sign_file "$dir/grubx64.efi" "$tmp"; cp "$tmp" "$dir/grubx64.efi"; rm -f "$tmp"
+    cp "$SHIM/shimx64.efi" "$SHIM/mmx64.efi" "$KEYS/MOK.cer" "$dir/"
+
+    # Fallback path, used by firmware that forgets its boot entries. Leave another OS's alone.
+    mkdir -p "$ESP/EFI/BOOT"
+    if [[ ! -e $ESP/EFI/BOOT/BOOTX64.EFI || -e $ESP/EFI/BOOT/.margay ]]; then
+        cp "$SHIM/shimx64.efi" "$ESP/EFI/BOOT/BOOTX64.EFI"
+        cp "$SHIM/mmx64.efi" "$dir/grubx64.efi" "$ESP/EFI/BOOT/"
+        touch "$ESP/EFI/BOOT/.margay"
+    fi
+
+    # Replace grub-install's entry with one that starts shim
+    local src disk part id
+    src=$(findmnt -no SOURCE "$ESP"); part=$(cat "/sys/class/block/${src##*/}/partition")
+    disk=/dev/$(lsblk -no PKNAME "$src" | head -n1)
+    for id in $(efibootmgr | sed -nE 's/^Boot([0-9A-F]{4})\*? +([Mm]argay(OS| Linux)?)(\t.*)?$/\1/p'); do
+        efibootmgr -q -b "$id" -B || true
+    done
+    efibootmgr -q -c -d "$disk" -p "$part" -L "MargayOS" -l '\EFI\margay\shimx64.efi' || true
+    sign_kernels
+    if sb_enabled; then enroll; fi
+}
+
+refresh() {
+    [[ -f /etc/margay/installed ]] || return 0 # not while installing
+    # nothing that ends up in the boot loader changed: leave it alone (pass --force to redo it)
+    local s; s=$(find /usr/lib/grub /usr/share/shim-signed /usr/share/grub /etc/grub.d /usr/local/bin/margay-secureboot -type f -print0 | sort -z | xargs -0 cat | sha256sum)
+    [[ ${1:-} == --force || $s != "$(cat /etc/margay/boot-stamp 2>/dev/null)" ]] || { echo "Boot loader is up to date"; return 0; }
+    if have_shim; then setup
+    elif [[ -s /etc/margay/grub-disk ]]; then
+        # the disk by its lasting name: /dev/sda can become /dev/sdb
+        bios "$(</etc/margay/grub-disk)"
+    fi
+    grub-mkconfig -o /boot/grub/grub.cfg
+    echo "$s" > /etc/margay/boot-stamp
+}
+
+case "${1:-}" in
+    refresh) refresh "${2:-}" ;;
+    setup) setup ;;
+    bios) [[ -b ${2:-} ]] || { echo "Which disk?" >&2; exit 2; }; bios "$2" ;;
+    sign) sign_kernels ;;
+    enroll) enroll ;;
+    status)
+        mokutil --sb-state || true
+        for k in /boot/vmlinuz-*; do
+            sbverify --cert "$KEYS/MOK.crt" "$k" &>/dev/null && echo "signed    $k" || echo "UNSIGNED  $k"
+        done ;;
+    *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac

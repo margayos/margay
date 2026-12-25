@@ -1,0 +1,45 @@
+#!/bin/bash
+# Coding tools that live in your own folder (~/.local), from their official sources. No admin rights involved.
+#   margay-tools list | add NAME... | remove NAME... | update | first-login
+set -uo pipefail
+declare -A NPM=([claude]=@anthropic-ai/claude-code [t3]=t3 [pi]=@earendil-works/pi-coding-agent [copilot]=@github/copilot [crush]=@charmland/crush [cline]=cline [kilo]=@kilocode/cli [qwen]=@qwen-code/qwen-code)
+declare -A UV=([aider]="--python 3.12 aider-chat" [vibe]="mistral-vibe")
+declare -A CMD=([claude]=claude [t3]=t3 [pi]=pi [copilot]=copilot [crush]=crush [cline]=cline [kilo]=kilo [qwen]=qwen [aider]=aider [vibe]=vibe [hermes]=hermes)
+b=$'\e[1;35m' n=$'\e[0m'
+need() { command -v "$1" >/dev/null || margay-app get "${@:2}"; }
+# npm only runs a package's own install step when told to: allow it for the tool itself, never for what it pulls in
+npm_get() { npm install -g --prefix "$HOME/.local" --no-fund --no-audit --allow-scripts="$1" "$1@latest"; }
+first_run() { [[ $1 != t3 ]] || { echo "Getting the main part of T3 Code..."; timeout 900 "$HOME/.local/bin/t3" --version </dev/null; }; } # else its first start seems to hang
+add() {
+    local t=$1
+    [[ ${CMD[$t]:-} ]] || { echo "Unknown tool: $t. Known: ${!CMD[*]}"; return 1; }
+    printf '\n%sInstalling %s%s\n' "$b" "$t" "$n"
+    if [[ ${NPM[$t]:-} ]]; then need npm nodejs npm && npm_get "${NPM[$t]}" && first_run "$t"
+    elif [[ ${UV[$t]:-} ]]; then need uv uv && uv tool install ${UV[$t]}
+    elif [[ $t == hermes ]]; then
+        echo "Hermes Agent comes with its own installer, a script from hermesagent.com that runs as you (not as admin)."
+        read -rp "Download and run it? [y/N] " a; [[ $a == [yY]* ]] || return 1
+        local f; f=$(mktemp); curl -fsSL https://hermesagent.com/install.sh -o "$f" && bash "$f"; local r=$?; rm -f "$f"; return $r
+    fi && echo "Start it with:  margay-agent ${CMD[$t]}   (in a project folder; it can only change that folder)"
+}
+case ${1:-} in
+    list) for t in $(printf '%s\n' "${!CMD[@]}" | sort); do command -v "${CMD[$t]}" >/dev/null && echo "$t installed" || echo "$t -"; done ;;
+    add) shift; r=0; for t in "$@"; do add "$t" || r=1; done; [[ ${MARGAY_NO_PAUSE:-} || ! -t 0 ]] || { echo; read -rp "Press Enter to close. " _; }; exit $r ;;
+    remove) shift; for t in "$@"; do [[ ${NPM[$t]:-} ]] && npm uninstall -g --prefix "$HOME/.local" "${NPM[$t]}"; [[ ${UV[$t]:-} ]] && uv tool uninstall "${UV[$t]##* }"; [[ $t != hermes ]] || hermes uninstall; done ;;
+    update)
+        r=0; for t in "${!NPM[@]}"; do
+            f=$HOME/.local/lib/node_modules/${NPM[$t]}/package.json; [[ -r $f ]] || continue
+            have=$(sed -nE '0,/"version"/s/.*"version": *"([^"]+)".*/\1/p' "$f"); new=$(npm view "${NPM[$t]}" version 2>/dev/null)
+            [[ -z $new || $new == "$have" ]] && { echo "$t $have"; continue; }
+            echo "$t $have -> $new"; npm_get "${NPM[$t]}" && first_run "$t" || r=1
+        done; exit $r ;;
+    first-login) # tools ticked in the installer
+        m=${XDG_STATE_HOME:-$HOME/.local/state}/margay/tools-done; [[ -r /etc/margay/user-tools && ! -e $m ]] || exit 0
+        echo "${b}Setting up the coding tools you picked in the installer${n}"
+        for i in 1 2 3 4 5 6; do curl -sfm 8 -o /dev/null https://registry.npmjs.org/npm/latest && break; echo "Waiting for the internet..."; sleep 5; done
+        failed=(); while read -r t <&3; do add "$t" || failed+=("$t"); done 3< /etc/margay/user-tools
+        mkdir -p "${m%/*}"; : > "$m"
+        ((${#failed[@]} == 0)) || echo "Not installed: ${failed[*]}. Try later:  margay-tools add ${failed[*]}"
+        echo; read -rp "Press Enter to close. " _ ;;
+    *) sed -n '2,3s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac

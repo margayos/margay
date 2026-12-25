@@ -1,0 +1,244 @@
+diff -ru b/src/modules/netinstall/Config.cpp c/src/modules/netinstall/Config.cpp
+--- b/src/modules/netinstall/Config.cpp	2026-12-24 07:21:46.395453124 +0700
++++ c/src/modules/netinstall/Config.cpp	2026-12-24 08:04:35.739100600 +0700
+@@ -82,6 +82,73 @@
+     return m_titleLabel ? m_titleLabel->get() : QString();
+ }
+ 
++int
++Config::selectionSize() const
++{
++    int size = 0;
++    QStringList runtimes;
++    for ( const auto* package : m_model->getPackages() )
++    {
++        size += package->size();
++        if ( !package->runtime().isEmpty() && !runtimes.contains( package->runtime() ) )
++        {
++            runtimes.append( package->runtime() );
++            size += m_runtimes.value( package->runtime() ).toInt();
++        }
++    }
++    return size;
++}
++
++QString
++Config::selectionStatus() const
++{
++    if ( m_status != Status::Ok || m_baseSize <= 0 )
++    {
++        return status();
++    }
++    const int count = m_model->getPackages().count();
++    if ( count == 0 )
++    {
++        return tr( "Nothing ticked. You can leave it that way and add apps later." );
++    }
++    const int size = selectionSize();
++    QString s = ( count == 1 ? tr( "1 app ticked, up to %1. The whole system will take up to %2." )
++                             : tr( "%1 apps ticked, up to %2. The whole system will take up to %3." ).arg( count ) )
++                    .arg( PackageTreeItem::prettySize( size ), PackageTreeItem::prettySize( m_baseSize + size ) );
++    if ( m_sizeLimit > 0 && m_baseSize + size > m_sizeLimit )
++    {
++        s += QStringLiteral( "<br/><b>" )
++            + tr( "That is more than %1. Make sure the disk has room for it and your files." )
++                  .arg( PackageTreeItem::prettySize( m_sizeLimit ) )
++            + QStringLiteral( "</b>" );
++    }
++    const auto* gs = Calamares::JobQueue::instance()->globalStorage();
++    if ( gs->contains( "hasInternet" ) && !gs->value( "hasInternet" ).toBool() )
++    {
++        s += QStringLiteral( "<br/><b>" )
++            + tr( "There was no internet connection when the installer started. Without one, apps are skipped." )
++            + QStringLiteral( "</b>" );
++    }
++    return s;
++}
++
++QString
++Config::selectionSummary() const
++{
++    if ( m_baseSize <= 0 )
++    {
++        return QString();
++    }
++    QStringList names;
++    for ( const auto* package : m_model->getPackages() )
++    {
++        names.append( package->packageName() );
++    }
++    return names.isEmpty() ? tr( "No extra apps." )
++                           : tr( "Install %1 (up to %2)." )
++                                 .arg( names.join( QStringLiteral( ", " ) ), PackageTreeItem::prettySize( selectionSize() ) );
++}
++
+ void
+ Config::loadGroupList( const QVariantList& groupData )
+ {
+@@ -112,6 +179,9 @@
+ Config::setConfigurationMap( const QVariantMap& configurationMap )
+ {
+     setRequired( Calamares::getBool( configurationMap, "required", false ) );
++    m_baseSize = int( Calamares::getInteger( configurationMap, "base-size", 0 ) );
++    m_sizeLimit = int( Calamares::getInteger( configurationMap, "size-limit", 0 ) );
++    m_runtimes = configurationMap.value( "runtimes" ).toMap();
+ 
+     // Get the translations, if any
+     bool bogus = false;
+diff -ru b/src/modules/netinstall/Config.h c/src/modules/netinstall/Config.h
+--- b/src/modules/netinstall/Config.h	2026-12-24 07:21:46.395466804 +0700
++++ c/src/modules/netinstall/Config.h	2026-12-24 08:03:56.836754631 +0700
+@@ -62,6 +62,11 @@
+ 
+     PackageModel* model() const { return m_model; }
+ 
++    /// What is ticked right now: number of apps and size with shared runtimes counted once
++    QString selectionStatus() const;
++    /// The names of what is ticked, for the summary page
++    QString selectionSummary() const;
++
+     QString sidebarLabel() const;
+     QString titleLabel() const;
+ 
+@@ -96,6 +101,10 @@
+     LoaderQueue* m_queue = nullptr;
+     Status m_status = Status::Ok;
+     bool m_required = false;
++    int selectionSize() const;
++    int m_baseSize = 0;
++    int m_sizeLimit = 0;
++    QVariantMap m_runtimes;
+ };
+ 
+ #endif
+diff -ru b/src/modules/netinstall/NetInstallPage.cpp c/src/modules/netinstall/NetInstallPage.cpp
+--- b/src/modules/netinstall/NetInstallPage.cpp	2026-12-24 07:21:46.395505002 +0700
++++ c/src/modules/netinstall/NetInstallPage.cpp	2026-12-24 08:03:56.836945476 +0700
+@@ -43,6 +43,12 @@
+                  ui->label->setText( title );
+              } );
+     connect( c, &Config::statusReady, this, &NetInstallPage::expandGroups );
++    ui->label->setWordWrap( true );
++    ui->netinst_status->setWordWrap( true );
++    connect( c->model(),
++             &QAbstractItemModel::dataChanged,
++             this,
++             [ this ] { ui->netinst_status->setText( m_config->selectionStatus() ); } );
+ }
+ 
+ NetInstallPage::~NetInstallPage() {}
+@@ -66,6 +72,7 @@
+ NetInstallPage::onActivate()
+ {
+     ui->groupswidget->setFocus();
++    ui->netinst_status->setText( m_config->selectionStatus() );
+ 
+     // The netinstallSelect global storage value can be used to make additional items selected by default
+     Calamares::GlobalStorage* gs = Calamares::JobQueue::instance()->globalStorage();
+diff -ru b/src/modules/netinstall/NetInstallViewStep.cpp c/src/modules/netinstall/NetInstallViewStep.cpp
+--- b/src/modules/netinstall/NetInstallViewStep.cpp	2026-12-24 07:21:46.395529154 +0700
++++ c/src/modules/netinstall/NetInstallViewStep.cpp	2026-12-24 08:03:56.837107017 +0700
+@@ -70,6 +70,12 @@
+ }
+ 
+ 
++QString
++NetInstallViewStep::prettyStatus() const
++{
++    return m_config.selectionSummary();
++}
++
+ QWidget*
+ NetInstallViewStep::widget()
+ {
+diff -ru b/src/modules/netinstall/NetInstallViewStep.h c/src/modules/netinstall/NetInstallViewStep.h
+--- b/src/modules/netinstall/NetInstallViewStep.h	2026-12-24 07:21:46.395541693 +0700
++++ c/src/modules/netinstall/NetInstallViewStep.h	2026-12-24 08:03:56.837023653 +0700
+@@ -30,6 +30,7 @@
+     ~NetInstallViewStep() override;
+ 
+     QString prettyName() const override;
++    QString prettyStatus() const override;
+ 
+     QWidget* widget() override;
+ 
+diff -ru b/src/modules/netinstall/PackageTreeItem.cpp c/src/modules/netinstall/PackageTreeItem.cpp
+--- b/src/modules/netinstall/PackageTreeItem.cpp	2026-12-24 07:21:46.395581830 +0700
++++ c/src/modules/netinstall/PackageTreeItem.cpp	2026-12-24 08:03:56.836495482 +0700
+@@ -42,6 +42,13 @@
+     return parent ? parent->isCritical() : false;
+ }
+ 
++QString
++PackageTreeItem::prettySize( int mb )
++{
++    return mb < 1000 ? QStringLiteral( "%1 MB" ).arg( mb )
++                     : QStringLiteral( "%1 GB" ).arg( QString::number( mb / 1000.0, 'f', 1 ) );
++}
++
+ PackageTreeItem::PackageTreeItem( const QString& packageName, PackageTreeItem* parent )
+     : m_parentItem( parent )
+     , m_packageName( packageName )
+@@ -63,6 +70,8 @@
+     , m_showReadOnly( parent.parent ? parent.parent->isImmutable() : false )
+     , m_showNoncheckable( false )
+ {
++    m_size = int( Calamares::getInteger( groupData, "size", 0 ) );
++    m_runtime = Calamares::getString( groupData, "runtime" );
+ }
+ 
+ PackageTreeItem::PackageTreeItem( const QVariantMap& groupData, GroupTag&& parent )
+@@ -133,7 +142,8 @@
+         return QVariant( isPackage() ? packageName() : name() );
+     case 1:
+         // packages often have a blank description
+-        return QVariant( description() );
++        return m_size > 0 ? QVariant( QStringLiteral( "%1  (%2)" ).arg( description(), prettySize( m_size ) ) )
++                          : QVariant( description() );
+     default:
+         return QVariant();
+     }
+diff -ru b/src/modules/netinstall/PackageTreeItem.h c/src/modules/netinstall/PackageTreeItem.h
+--- b/src/modules/netinstall/PackageTreeItem.h	2026-12-24 07:21:46.395595796 +0700
++++ c/src/modules/netinstall/PackageTreeItem.h	2026-12-24 08:03:56.836648354 +0700
+@@ -54,6 +54,10 @@
+     QString packageName() const { return m_packageName; }
+ 
+     QString description() const { return m_description; }
++    /// Size on disk in MB (0 if unknown), and the shared runtime this needs, if any
++    int size() const { return m_size; }
++    static QString prettySize( int mb );
++    QString runtime() const { return m_runtime; }
+     QString preScript() const { return m_preScript; }
+     QString postScript() const { return m_postScript; }
+     QString source() const { return m_source; }
+@@ -165,6 +169,8 @@
+ 
+     // These are only useful for groups
+     QString m_description;
++    int m_size = 0;
++    QString m_runtime;
+     QString m_preScript;
+     QString m_postScript;
+     QString m_source;
+diff -ru b/src/modules/partition/PartitionViewStep.cpp c/src/modules/partition/PartitionViewStep.cpp
+--- b/src/modules/partition/PartitionViewStep.cpp	2026-12-24 07:21:46.397274362 +0700
++++ c/src/modules/partition/PartitionViewStep.cpp	2026-12-24 08:51:28.912700730 +0700
+@@ -164,7 +164,7 @@
+             .arg( branding->shortVersionedName() );
+     case Config::InstallChoice::Replace:
+         return QCoreApplication::translate(
+-                   "PartitionViewStep", "<strong>Replace</strong> a partition with %1", "@label" )
++                   "PartitionViewStep", "Install %1 in the <strong>space you picked</strong>", "@label" )
+             .arg( branding->shortVersionedName() );
+     case Config::InstallChoice::NoChoice:
+     case Config::InstallChoice::Manual:
+@@ -208,7 +208,7 @@
+         case Config::Replace:
+             return QCoreApplication::translate(
+                        "PartitionViewStep",
+-                       "<strong>Replace</strong> a partition on disk <strong>%2</strong> (%3) with %1",
++                       "Install %1 in the <strong>space you picked</strong> on disk <strong>%2</strong> (%3)",
+                        "@info" )
+                 .arg( branding->shortVersionedName() )
+                 .arg( info.deviceNode )

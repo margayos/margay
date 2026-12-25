@@ -1,0 +1,35 @@
+#!/bin/bash
+# Make a snapshot the main system again. /home is not touched.
+#   margay-rollback        use the snapshot you booted from the start menu, or choose one from the list
+#   margay-rollback 12     use snapshot 12
+# The current system is kept as @before-rollback-<date>.
+set -euo pipefail
+n=${1:-$(sed -nE 's#.*subvol=/?@snapshots/([0-9]+)/snapshot.*#\1#p' /proc/cmdline)}
+if [[ -z $n ]]; then
+    bus=(); ((EUID)) || bus=(--no-dbus) # the repair tool runs this without the installed system's services
+    snapper "${bus[@]}" -c root --iso --machine-readable csv --separator $'\t' list --columns number,type,date,description |
+        awk -F'\t' -v w="$({ stty size </dev/tty || echo 24 80; } 2>/dev/null | cut -d' ' -f2)" 'NR > 1 && $1 > 0 {
+            t = $2 == "pre" ? "before  " : $2 == "post" ? "after   " : ""; printf "%5s   %s   %s\n", $1, substr($3, 1, 16), substr(t $4, 1, w - 30) }'
+    read -rp $'\nNumber to go back to (empty: cancel): ' n; [[ $n ]] || exit 1
+fi
+[[ $n =~ ^[0-9]+$ ]] || { sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 2; }
+((EUID == 0)) || exec sudo "$0" "$n"
+[[ $(findmnt -no FSTYPE /home) == btrfs ]] || { echo "Snapshots need Btrfs"; exit 1; }
+dev=$(findmnt -no SOURCE /home); dev=${dev%%\[*}
+top=$(mktemp -d); mount -o subvolid=5 "$dev" "$top"
+trap 'umount "$top"; rmdir "$top"' EXIT
+[[ -d $top/@snapshots/$n/snapshot && -d $top/@ ]] || { echo "No snapshot $n"; exit 1; }
+
+read -rp "Replace the main system with snapshot $n? /home stays as it is. [y/N] " a
+[[ $a == [yY]* ]] || exit 1
+old=@before-rollback-$(date +%Y%m%d-%H%M%S)
+btrfs subvolume snapshot "$top/@snapshots/$n/snapshot" "$top/@rollback-new" >/dev/null
+mv "$top/@" "$top/$old"
+mv "$top/@rollback-new" "$top/@"
+# the snapshot's boot menu is from its own time: keep today's, which lists every snapshot
+cp -a "$top/$old/boot/grub/." "$top/@/boot/grub/"
+# undo points are made while pacman works, so its lock is in them
+rm -f "$top/@/var/lib/pacman/db.lck"
+sync
+echo "Done. Restart to use it. The previous system is kept as $old."
+echo "To delete that later:  sudo mount -o subvolid=5 $dev /mnt && sudo btrfs subvolume delete /mnt/$old"

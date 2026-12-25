@@ -1,0 +1,18 @@
+#!/bin/sh
+# Small menus:  margay-menu start|power|clipboard|help|install-or-settings
+case $1 in
+    start) if [ -n "$LABWC_PID" ]; then exec fuzzel --anchor=bottom-left --lines=14 --x-margin=8 --y-margin=8; else exec fuzzel; fi ;;
+    install-or-settings) if [ -d /run/archiso ]; then exec margay-install; else exec margay-settings; fi ;;
+    help) exec foot -a margay-terminal -W 100x30 -T "Keyboard shortcuts" less "$HOME/.config/margay/KEYBINDS.md" ;;
+    clipboard)
+        export CLIPHIST_DB_PATH="$XDG_RUNTIME_DIR/cliphist.db"
+        entry=$(printf '%s\n' "$(cliphist list)" "Clear the history" | fuzzel --dmenu --width=60 --prompt='clip > ') || exit 0
+        if [ "$entry" = "Clear the history" ]; then cliphist wipe; elif [ -n "$entry" ]; then printf '%s' "$entry" | cliphist decode | wl-copy; fi ;;
+    power)
+        case $(printf '%s\n' Lock Sleep "Log out" Restart "Shut down" "Restart into the firmware settings" | fuzzel --dmenu --lines=6 --width=34 --prompt='power > ') in
+            Lock) margay-lock ;; Sleep) systemctl suspend ;;
+            "Log out") if [ -n "$SWAYSOCK" ]; then swaymsg exit; elif [ -n "$LABWC_PID" ]; then labwc --exit; else hyprctl dispatch 'hl.dsp.exit()'; fi ;;
+            Restart) systemctl reboot ;; "Shut down") systemctl poweroff ;; *firmware*) systemctl reboot --firmware-setup ;;
+        esac ;;
+    *) exit 2 ;;
+esac

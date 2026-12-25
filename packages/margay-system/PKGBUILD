@@ -1,0 +1,21 @@
+# Everything that makes Arch into MargayOS: settings, tools, themes. `root/` is laid over the system.
+# Settings files under /etc are marked as backup: your own changes to them survive an update.
+pkgname=margay-system
+pkgver=2026.12.25
+pkgrel=2
+pkgdesc="MargayOS: settings, tools and look"
+arch=(any)
+url=https://github.com/margayos/margay
+license=(MIT)
+depends=(bash python python-gobject gtk4 libadwaita polkit libnotify pacman-contrib bubblewrap margay-keyring)
+optdepends=('grub: boot menu and unlock screen' 'shim-signed: Secure Boot' 'snapper: undo points')
+install=margay-system.install
+options=(!strip !debug)
+mapfile -t backup < <(cd "${startdir:-.}/root" && find etc -type f ! -path 'etc/skel/*' ! -path 'etc/grub.d/*' ! -path 'etc/NetworkManager/dispatcher.d/*' | sort)
+package() {
+    cp -r --no-preserve=ownership "$startdir/root/." "$pkgdir/"
+    [[ -z ${MARGAY_CHANNEL:-} ]] || echo "$MARGAY_CHANNEL" > "$pkgdir/usr/share/margay/channel"
+    find "$pkgdir" -type d -exec chmod 755 {} +
+    find "$pkgdir" -type f -exec chmod 644 {} +
+    chmod 755 "$pkgdir"/usr/local/bin/* "$pkgdir"/etc/grub.d/* "$pkgdir"/etc/NetworkManager/dispatcher.d/* "$pkgdir"/etc/skel/.local/bin/*
+}

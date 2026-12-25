@@ -1,0 +1,6 @@
+# not an app you start from a menu; delete this file to see it again
+[Desktop Entry]
+Type=Application
+Name=Qt V4L2 video capture utility
+Exec=true
+NoDisplay=true

@@ -1,0 +1,310 @@
+diff -ru a/src/modules/partition/core/PartitionCoreModule.cpp b/src/modules/partition/core/PartitionCoreModule.cpp
+--- a/src/modules/partition/core/PartitionCoreModule.cpp	2026-03-10 21:53:55.000000000 +0700
++++ b/src/modules/partition/core/PartitionCoreModule.cpp	2026-12-24 07:49:21.736460163 +0700
+@@ -1011,6 +1011,17 @@
+ 
+     const bool separate_boot_partition
+         = std::find_if( partList.constBegin(), partList.constEnd(), is_boot ) != partList.constEnd();
++    // Only one partition can be active on MBR. If Windows' one is, leave it: Windows needs it, GRUB doesn't.
++    bool setBootFlag = !isEfi;
++    for ( auto it = Calamares::Partition::PartitionIterator::begin( dev );
++          it != Calamares::Partition::PartitionIterator::end( dev );
++          ++it )
++    {
++        if ( ( *it )->activeFlags().testFlag( KPM_PARTITION_FLAG( Boot ) ) )
++        {
++            setBootFlag = false;
++        }
++    }
+     for ( Partition* part : partList )
+     {
+         applyDefaultLabel( part, is_root, QStringLiteral( "root" ) );
+@@ -1018,7 +1029,7 @@
+         if ( ( separate_boot_partition && is_boot( part ) ) || ( !separate_boot_partition && is_root( part ) ) )
+         {
+             createPartition(
+-                dev, part, part->activeFlags() | ( isEfi ? KPM_PARTITION_FLAG( None ) : KPM_PARTITION_FLAG( Boot ) ) );
++                dev, part, part->activeFlags() | ( setBootFlag ? KPM_PARTITION_FLAG( Boot ) : KPM_PARTITION_FLAG( None ) ) );
+         }
+         else
+         {
+diff -ru a/src/modules/partition/core/PartUtils.cpp b/src/modules/partition/core/PartUtils.cpp
+--- a/src/modules/partition/core/PartUtils.cpp	2026-03-10 21:53:55.000000000 +0700
++++ b/src/modules/partition/core/PartUtils.cpp	2026-12-24 07:21:46.406358523 +0700
+@@ -121,6 +121,25 @@
+ }
+ 
+ bool
++isSuspendedWindows( const Partition* candidate )
++{
++    if ( candidate->fileSystem().type() != FileSystem::Type::Ntfs )
++    {
++        return false;
++    }
++    QProcess probe;
++    probe.start( "ntfs-3g.probe", { "--readwrite", candidate->partitionPath() } );
++    if ( !probe.waitForFinished( 20000 ) || probe.exitStatus() != QProcess::NormalExit )
++    {
++        cWarning() << "Could not probe" << candidate->partitionPath() << ", assuming it is not safe to resize.";
++        return true;
++    }
++    // 13 inconsistent, 14 hibernated, 15 unclean journal
++    cDebug() << "ntfs-3g.probe" << candidate->partitionPath() << "returned" << probe.exitCode();
++    return probe.exitCode() >= 13 && probe.exitCode() <= 15;
++}
++
++bool
+ canBeResized( Partition* candidate, const Logger::Once& o )
+ {
+     if ( !candidate )
+@@ -148,6 +167,12 @@
+         return false;
+     }
+ 
++    if ( isSuspendedWindows( candidate ) )
++    {
++        cDebug() << o << "Can not resize" << convenienceName( candidate ) << ", Windows is not shut down";
++        return false;
++    }
++
+     if ( candidate->roles().has( PartitionRole::Primary ) )
+     {
+         PartitionTable* table = dynamic_cast< PartitionTable* >( candidate->parent() );
+diff -ru a/src/modules/partition/core/PartUtils.h b/src/modules/partition/core/PartUtils.h
+--- a/src/modules/partition/core/PartUtils.h	2026-03-10 21:53:55.000000000 +0700
++++ b/src/modules/partition/core/PartUtils.h	2026-12-24 07:21:46.406478344 +0700
+@@ -51,6 +51,14 @@
+ bool canBeReplaced( Partition* candidate, const Logger::Once& o );
+ 
+ /**
++ * @brief Is this a Windows partition that was not completely shut down?
++ *
++ * Fast Startup (the Windows default) and hibernation leave the filesystem in
++ * use. ntfsresize does not check for that, and shrinking it then corrupts it.
++ */
++bool isSuspendedWindows( const Partition* candidate );
++
++/**
+  * @brief canBeReplaced checks whether the given Partition satisfies the criteria
+  * for resizing (shrinking) it to make room for a new OS.
+  * @param candidate the candidate partition to resize.
+diff -ru a/src/modules/partition/gui/ChoicePage.cpp b/src/modules/partition/gui/ChoicePage.cpp
+--- a/src/modules/partition/gui/ChoicePage.cpp	2026-03-10 21:53:55.000000000 +0700
++++ b/src/modules/partition/gui/ChoicePage.cpp	2026-12-24 07:42:00.947630456 +0700
+@@ -782,10 +782,14 @@
+             qint64 oldLastSector = candidate->lastSector();
+             qint64 newLastSector
+                 = firstSector + m_afterPartitionSplitterWidget->splitPartitionSize() / dev->logicalSize();
++            // Start the new partition on a whole MiB, otherwise 4K drives and SSDs are slow.
++            // Logical partitions need room for their EBR in front.
++            const qint64 align = Calamares::MiBtoBytes( 1ULL ) / dev->logicalSize();
++            newLastSector = ( newLastSector + 1 ) / align * align - 1;
+ 
+             m_core->resizePartition( dev, candidate, firstSector, newLastSector );
+             m_core->layoutApply( dev,
+-                                 newLastSector + 2,
++                                 newLastSector + 1 + ( candidate->roles().has( PartitionRole::Logical ) ? align : 0 ),
+                                  oldLastSector,
+                                  m_config->luksFileSystemType(),
+                                  m_encryptWidget->passphrase(),
+@@ -857,8 +861,10 @@
+                         }
+                     }
+ 
++                    // Start on a whole MiB: free space can start anywhere
++                    const qint64 align = Calamares::MiBtoBytes( 1ULL ) / selectedDevice()->logicalSize();
+                     m_core->layoutApply( selectedDevice(),
+-                                         selectedPartition->firstSector(),
++                                         ( selectedPartition->firstSector() + align - 1 ) / align * align,
+                                          selectedPartition->lastSector(),
+                                          m_config->luksFileSystemType(),
+                                          m_encryptWidget->passphrase(),
+@@ -1334,6 +1340,11 @@
+     bool atLeastOneIsMounted = false;  // Suppress 'erase' if so
+     bool isInactiveRAID = false;
+     bool matchTableType = false;
++    bool hasBitLocker = false;
++    bool hasSuspendedWindows = false;
++    bool hasWindows = false;
++    bool hasRoomyFreeSpace = false;
++    m_messageLabel->hide();
+ 
+     if ( currentDevice->type() == Device::Type::SoftwareRAID_Device
+          && static_cast< SoftwareRAID* >( currentDevice )->status() == SoftwareRAID::Status::Inactive )
+@@ -1360,6 +1371,16 @@
+         {
+             cDebug() << Logger::SubEntry << "contains replaceable" << it;
+             atLeastOneCanBeReplaced = true;
++            hasRoomyFreeSpace |= isPartitionFreeSpace( *it );
++        }
++        if ( !isPartitionFreeSpace( *it ) )
++        {
++            // Recovery partitions are small, and stay as they are
++            const auto fsType = ( *it )->fileSystem().type();
++            const bool big = ( *it )->capacity() > Calamares::GiBtoBytes( 10.0 );
++            hasBitLocker |= big && fsType == FileSystem::Type::BitLocker;
++            hasWindows |= big && fsType == FileSystem::Type::Ntfs;
++            hasSuspendedWindows |= big && PartUtils::isSuspendedWindows( *it );
+         }
+         if ( ( *it )->isMounted() )
+         {
+@@ -1461,6 +1482,39 @@
+         force_uncheck( m_grp, m_replaceButton );
+     }
+ 
++    // Say why Windows can't be shrunk and what to do about it, instead of just leaving out the choice
++    if ( !atLeastOneCanBeResized && m_messageLabel->isHidden()
++         && ( hasBitLocker || hasSuspendedWindows || hasWindows ) )
++    {
++        const QString freeUp = tr( "In Windows, open Disk Management, right-click C:, choose Shrink Volume and free "
++                                   "at least 20 GB (40 GB is better). Leave that space empty and start this "
++                                   "installer again." );
++        if ( hasRoomyFreeSpace )
++        {
++            m_messageLabel->setText( tr( "<strong>To keep Windows:</strong> choose the first option, then click the "
++                                         "grey Free Space in the bar below." ) );
++        }
++        else if ( hasSuspendedWindows )
++        {
++            m_messageLabel->setText( tr( "<strong>To keep Windows:</strong> it is not completely shut down, so it is "
++                                         "not safe to shrink. Start Windows, hold Shift while you click Shut down, "
++                                         "then start this installer again." ) );
++        }
++        else if ( hasBitLocker )
++        {
++            m_messageLabel->setText( tr( "<strong>To keep Windows:</strong> it is locked with BitLocker (device "
++                                         "encryption), so only Windows can shrink it. " )
++                                     + freeUp );
++        }
++        else
++        {
++            m_messageLabel->setText( tr( "<strong>To keep Windows:</strong> it needs more free space before it can be "
++                                         "shrunk. Delete files you don't need, then: " )
++                                     + freeUp );
++        }
++        m_messageLabel->show();
++    }
++
+     if ( m_somethingElseButton->isHidden() && m_alongsideButton->isHidden() && m_replaceButton->isHidden()
+          && m_eraseButton->isHidden() )
+     {
+@@ -1742,11 +1796,12 @@
+                                     "currently present on the selected storage device." ) );
+ 
+         m_alongsideButton->setText( tr( "<strong>Install alongside</strong><br/>"
+-                                        "The installer will shrink a partition to make room for %1." )
++                                        "Shrinks a partition to make room for %1 and keeps what is on it." )
+                                         .arg( Calamares::Branding::instance()->shortVersionedName() ) );
+ 
+-        m_replaceButton->setText( tr( "<strong>Replace a partition</strong><br/>"
+-                                      "Replaces a partition with %1." )
++        m_replaceButton->setText( tr( "<strong>Use free space or one partition</strong><br/>"
++                                      "Installs %1 in the free space or partition you pick. A partition "
++                                      "you pick is <font color=\"red\">erased</font>, the others are kept." )
+                                       .arg( Calamares::Branding::instance()->shortVersionedName() ) );
+     }
+     if ( m_osproberEntriesCount == 1 )
+@@ -1761,15 +1816,16 @@
+                                          .arg( m_osproberOneEntryName ) );
+ 
+             m_alongsideButton->setText( tr( "<strong>Install alongside</strong><br/>"
+-                                            "The installer will shrink a partition to make room for %1." )
++                                            "Shrinks a partition to make room for %1 and keeps what is on it." )
+                                             .arg( Calamares::Branding::instance()->shortVersionedName() ) );
+ 
+             m_eraseButton->setText( tr( "<strong>Erase disk</strong><br/>"
+                                         "This will <font color=\"red\">delete</font> all data "
+                                         "currently present on the selected storage device." ) );
+ 
+-            m_replaceButton->setText( tr( "<strong>Replace a partition</strong><br/>"
+-                                          "Replaces a partition with %1." )
++            m_replaceButton->setText( tr( "<strong>Use free space or one partition</strong><br/>"
++                                      "Installs %1 in the free space or partition you pick. A partition "
++                                      "you pick is <font color=\"red\">erased</font>, the others are kept." )
+                                           .arg( Calamares::Branding::instance()->shortVersionedName() ) );
+         }
+         else
+@@ -1781,15 +1837,16 @@
+                                          "before any change is made to the storage device." ) );
+ 
+             m_alongsideButton->setText( tr( "<strong>Install alongside</strong><br/>"
+-                                            "The installer will shrink a partition to make room for %1." )
++                                            "Shrinks a partition to make room for %1 and keeps what is on it." )
+                                             .arg( Calamares::Branding::instance()->shortVersionedName() ) );
+ 
+             m_eraseButton->setText( tr( "<strong>Erase disk</strong><br/>"
+                                         "This will <font color=\"red\">delete</font> all data "
+                                         "currently present on the selected storage device." ) );
+ 
+-            m_replaceButton->setText( tr( "<strong>Replace a partition</strong><br/>"
+-                                          "Replaces a partition with %1." )
++            m_replaceButton->setText( tr( "<strong>Use free space or one partition</strong><br/>"
++                                      "Installs %1 in the free space or partition you pick. A partition "
++                                      "you pick is <font color=\"red\">erased</font>, the others are kept." )
+                                           .arg( Calamares::Branding::instance()->shortVersionedName() ) );
+         }
+     }
+@@ -1803,15 +1860,16 @@
+                                      "before any change is made to the storage device." ) );
+ 
+         m_alongsideButton->setText( tr( "<strong>Install alongside</strong><br/>"
+-                                        "The installer will shrink a partition to make room for %1." )
++                                        "Shrinks a partition to make room for %1 and keeps what is on it." )
+                                         .arg( Calamares::Branding::instance()->shortVersionedName() ) );
+ 
+         m_eraseButton->setText( tr( "<strong>Erase disk</strong><br/>"
+                                     "This will <font color=\"red\">delete</font> all data "
+                                     "currently present on the selected storage device." ) );
+ 
+-        m_replaceButton->setText( tr( "<strong>Replace a partition</strong><br/>"
+-                                      "Replaces a partition with %1." )
++        m_replaceButton->setText( tr( "<strong>Use free space or one partition</strong><br/>"
++                                      "Installs %1 in the free space or partition you pick. A partition "
++                                      "you pick is <font color=\"red\">erased</font>, the others are kept." )
+                                       .arg( Calamares::Branding::instance()->shortVersionedName() ) );
+     }
+     if ( m_osproberEntriesCount < 0 )
+diff -ru a/src/modules/partition/gui/EditExistingPartitionDialog.cpp b/src/modules/partition/gui/EditExistingPartitionDialog.cpp
+--- a/src/modules/partition/gui/EditExistingPartitionDialog.cpp	2026-03-10 21:53:55.000000000 +0700
++++ b/src/modules/partition/gui/EditExistingPartitionDialog.cpp	2026-12-24 07:22:01.744803254 +0700
+@@ -317,6 +317,13 @@
+     m_ui->partResizerWidget = widget;
+ 
+     m_partitionSizeController->setPartResizerWidget( widget, m_ui->formatRadioButton->isChecked() );
++
++    const bool locked = !m_ui->formatRadioButton->isChecked() && PartUtils::isSuspendedWindows( m_partition );
++    widget->setEnabled( !locked );
++    m_ui->sizeSpinBox->setEnabled( !locked );
++    m_ui->sizeSpinBox->setToolTip( locked ? tr( "Windows is not completely shut down, so it can't be resized. Start "
++                                                "Windows and hold Shift while you click Shut down." )
++                                          : QString() );
+ }
+ 
+ void
+diff -ru a/src/modules/partition/jobs/ResizePartitionJob.cpp b/src/modules/partition/jobs/ResizePartitionJob.cpp
+--- a/src/modules/partition/jobs/ResizePartitionJob.cpp	2026-03-10 21:53:55.000000000 +0700
++++ b/src/modules/partition/jobs/ResizePartitionJob.cpp	2026-12-24 07:22:01.744704555 +0700
+@@ -12,6 +12,7 @@
+ #include "ResizePartitionJob.h"
+ 
+ #include "core/KPMHelpers.h"
++#include "core/PartUtils.h"
+ 
+ #include "utils/Units.h"
+ 
+@@ -64,6 +65,15 @@
+     m_partition->setFirstSector( m_oldFirstSector );
+     m_partition->setLastSector( m_oldLastSector );
+ 
++    if ( PartUtils::isSuspendedWindows( m_partition ) )
++    {
++        return Calamares::JobResult::error(
++            tr( "Windows on %1 is not completely shut down, so it is not safe to resize." )
++                .arg( m_partition->partitionPath() ),
++            tr( "This partition was not changed. Start Windows, hold Shift while you click Shut down, then try "
++                "again." ) );
++    }
++
+     ResizeOperation op( *m_device, *m_partition, m_newFirstSector, m_newLastSector );
+     connect( &op, &Operation::progress, this, &ResizePartitionJob::iprogress );
+     return KPMHelpers::execute( op,

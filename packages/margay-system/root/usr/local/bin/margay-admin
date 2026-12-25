@@ -1,0 +1,68 @@
+#!/bin/bash
+# System-wide settings for the Settings app (started through pkexec). Every action and value is fixed here:
+# nothing the caller passes is ever run or written unchecked.
+#   dns quad9|mullvad|cloudflare|network      mac stable|random|real     kernel safer|faster
+#   autologin on|off                          firewall on|off            battery-limit on|off
+#   channel https://...|off                   snapshot                 trim on|off
+set -euo pipefail
+PATH=/usr/local/bin:/usr/bin; export LC_ALL=C.UTF-8
+[[ $EUID == 0 ]] || exec pkexec "$0" "$@"
+bad() { echo "margay-admin: unknown request" >&2; exit 2; }
+R=/etc/systemd/resolved.conf.d/10-margay.conf
+limit() { compgen -G '/sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode' || compgen -G '/sys/class/power_supply/BAT*/charge_control_end_threshold' || true; }
+channel() { # URL|off: the updates of MargayOS itself, as a block in pacman.conf
+    # pacman refuses to run when an included file is missing, so no separate file
+    local new; new=$(mktemp /etc/pacman.conf.XXXXXX); chmod 644 "$new"
+    sed '/^# margay-channel begin/,/^# margay-channel end/d' /etc/pacman.conf > "$new"
+    [[ $1 == off ]] || sed -i "0,/^\\[core\\]/s||# margay-channel begin (Settings > Updates and undo changes this)\n[margay]\nSigLevel = Required\nServer = $1\n# margay-channel end\n&|" "$new"
+    if pacman-conf --config "$new" >/dev/null && [[ $(pacman-conf --config "$new" --repo-list) == *core* ]]; then mv "$new" /etc/pacman.conf
+    else rm -f "$new"; echo "pacman.conf was left as it is" >&2; return 1; fi
+    mkdir -p /etc/margay; echo "$1" > /etc/margay/channel
+}
+case "${1:-} ${2:-}" in
+    dns\ quad9|dns\ mullvad|dns\ cloudflare|dns\ network)
+        case $2 in
+            quad9) d='9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net 2620:fe::9#dns.quad9.net' ;;
+            mullvad) d='194.242.2.2#dns.mullvad.net 2a07:e340::2#dns.mullvad.net' ;;
+            cloudflare) d='1.1.1.1#cloudflare-dns.com 1.0.0.1#cloudflare-dns.com 2606:4700:4700::1111#cloudflare-dns.com' ;;
+            network) d= ;;
+        esac
+        if [[ $d ]]; then printf '# Margay: %s, encrypted when the network allows it. Change it in Settings.\n[Resolve]\nDNS=%s\nDNSOverTLS=opportunistic\nDNSSEC=no\nMulticastDNS=no\nLLMNR=no\nDomains=~.\n' "$2" "$d" > "$R"
+        else printf '# Margay: network. DNS of the network you are on. Change it in Settings.\n[Resolve]\nDNSOverTLS=opportunistic\nMulticastDNS=no\nLLMNR=no\n' > "$R"; fi
+        rm -f /run/systemd/resolved.conf.d/99-margay-network-dns.conf; systemctl restart systemd-resolved 2>/dev/null || true ;;
+    mac\ stable|mac\ random|mac\ real)
+        m=stable; [[ $2 != real ]] || m=permanent; [[ $2 != random ]] || m=random
+        sed -i -E "s/^(wifi|ethernet)\.cloned-mac-address=.*/\1.cloned-mac-address=$m/" /etc/NetworkManager/conf.d/10-margay-privacy.conf
+        nmcli general reload conf 2>/dev/null || true ;;
+    kernel\ safer|kernel\ faster)
+        k=linux-hardened; [[ $2 != faster ]] || k=linux-zen
+        [[ -f /boot/vmlinuz-$k ]] || { echo "$k is not installed" >&2; exit 1; }
+        sed -i "s#^GRUB_TOP_LEVEL=.*#GRUB_TOP_LEVEL=\"/boot/vmlinuz-$k\"#" /etc/default/grub
+        [[ ${MARGAY_INSTALLING:-} ]] || grub-mkconfig -o /boot/grub/grub.cfg ;;
+    autologin\ on|autologin\ off)
+        user=${MARGAY_USER:-$(id -nu "${PKEXEC_UID:-${SUDO_UID:-0}}")}
+        [[ $user =~ ^[a-z_][a-z0-9_-]*$ && $user != root ]] || bad
+        sed -i '/^\[initial_session\]/,$d' /etc/greetd/config.toml
+        [[ $2 == off ]] || printf '[initial_session]\ncommand = "/usr/local/bin/margay-session"\nuser = "%s"\n' "$user" >> /etc/greetd/config.toml ;;
+    firewall\ on) ufw --force enable; systemctl enable --now ufw ;;
+    firewall\ off) ufw disable ;;
+    battery-limit\ on|battery-limit\ off)
+        f=$(limit | head -n1); [[ $f ]] || { echo "This computer has no charge limit" >&2; exit 1; }
+        if [[ $f == *conservation_mode ]]; then on=1 off=0; else on=80 off=100; fi
+        v=$on; [[ $2 == on ]] || v=$off
+        echo "$v" > "$f"
+        if [[ $2 == on ]]; then printf 'w! %s - - - - %s\n' "$f" "$v" > /etc/tmpfiles.d/margay-battery.conf; else rm -f /etc/tmpfiles.d/margay-battery.conf; fi ;;
+    trim\ on|trim\ off) # whether freed space is reported to the SSD through the encryption. Kept in the disk's own header
+        d=$(findmnt -no SOURCE /); d=${d%%\[*}
+        [[ $d == /dev/mapper/* && -f /crypto_keyfile.bin ]] || { echo "Only for an encrypted disk" >&2; exit 1; }
+        o=(--allow-discards); [[ $2 == on ]] || o=()
+        cryptsetup refresh "${o[@]}" --persistent --key-file /crypto_keyfile.bin "${d#/dev/mapper/}" ;;
+    channel\ off) channel off ;;
+    channel\ default) channel "$(cat /usr/share/margay/channel)" ;; # the address that came with the package
+    channel\ https://*) # a wrong or hostile address can't do harm: only packages with the MargayOS signature are accepted
+        [[ $2 =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*$ ]] || bad
+        curl -sfL -m 20 -o /dev/null "$2/margay.db" || { echo "No MargayOS packages at that address" >&2; exit 1; }
+        channel "$2" ;;
+    snapshot\ *) snapper -c root create -c number -d "Made by hand" ;;
+    *) bad ;;
+esac

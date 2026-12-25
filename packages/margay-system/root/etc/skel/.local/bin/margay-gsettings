@@ -1,0 +1,15 @@
+#!/bin/sh
+# GTK on Wayland reads GSettings ahead of settings.ini, so seed it on first login.
+# Runs once, so later changes by the user are kept. Colours and icons: margay-look.
+marker="${XDG_STATE_HOME:-$HOME/.local/state}/margay/gsettings-done"
+[ -e "$marker" ] && exit 0
+
+schema=org.gnome.desktop.interface
+cursor=Adwaita
+[ -d /usr/share/icons/Bibata-Modern-Classic ] && cursor=Bibata-Modern-Classic
+
+gsettings set $schema font-name 'Inter 11'
+gsettings set $schema monospace-font-name 'JetBrains Mono 11'
+gsettings set $schema cursor-theme "$cursor"
+
+mkdir -p "${marker%/*}" && : > "$marker"

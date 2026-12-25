@@ -1,0 +1,31 @@
+#!/bin/sh
+# Screen tools:  margay-screen menu|full|region|edit|record|record-region|text|colour
+dir="$HOME/Pictures/Screenshots"; vid="$HOME/Videos/Recordings"; stamp=$(date +%Y-%m-%d_%H-%M-%S)
+pid="$XDG_RUNTIME_DIR/margay-record.pid"
+recording() { [ -e "$pid" ] && kill -0 "$(cat "$pid")" 2>/dev/null; }
+case ${1:-menu} in
+    menu)
+        if recording; then set -- "Stop recording"; else set -- "Record the screen" "Record a part of the screen"; fi
+        c=$(printf '%s\n' "Screenshot of a part" "Screenshot of everything" "Screenshot and draw on it" "$@" "Copy text from the screen" "Pick a colour" |
+            fuzzel --dmenu --lines=8 --width=32 --prompt='screen > ') || exit 0
+        sleep .3
+        case $c in
+            *"a part of"*) exec "$0" record-region ;; *part) exec "$0" region ;; *everything) exec "$0" full ;; *draw*) exec "$0" edit ;;
+            Record*|Stop*) exec "$0" record ;; *text*) exec "$0" text ;; *colour) exec "$0" colour ;;
+        esac ;;
+    full|region)
+        mkdir -p "$dir"; f="$dir/$stamp.png"
+        if [ "$1" = region ]; then g=$(slurp) || exit 0; grim -g "$g" "$f" || exit 1; else grim "$f" || exit 1; fi
+        wl-copy --type image/png < "$f"; notify-send -i "$f" "Screenshot saved and copied" "$f" ;;
+    edit) mkdir -p "$dir"; g=$(slurp) || exit 0; grim -g "$g" - | satty --filename - --output-filename "$dir/$stamp.png" --copy-command wl-copy --early-exit ;;
+    record|record-region)
+        if recording; then kill -INT "$(cat "$pid")"; rm -f "$pid"; notify-send "Recording saved" "In your Videos folder, under Recordings."; exit 0; fi
+        mkdir -p "$vid"; set -- "$1" -f "$vid/$stamp.mp4" -c libx264 -p preset=veryfast -p crf=23 -x yuv420p --audio
+        if [ "$1" = record-region ]; then g=$(slurp) || exit 0; shift; set -- -g "$g" "$@"; else shift; fi
+        notify-send -t 2500 "Recording starts" "Open the screen tools again (SUPER + S) to stop."; sleep 2.8
+        wf-recorder "$@" >/dev/null 2>&1 & echo $! > "$pid" ;;
+    text) g=$(slurp) || exit 0; t=$(grim -g "$g" -s 2 - | tesseract - - 2>/dev/null | sed '/^[[:space:]]*$/d')
+        if [ -n "$t" ]; then printf '%s' "$t" | wl-copy; notify-send "Text copied" "$t"; else notify-send "No text found there"; fi ;;
+    colour) c=$(hyprpicker 2>/dev/null) || exit 0; [ -n "$c" ] && { printf '%s' "$c" | wl-copy; notify-send "$c copied"; } ;;
+    *) exit 2 ;;
+esac

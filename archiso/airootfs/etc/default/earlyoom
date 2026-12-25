@@ -1,0 +1,2 @@
+# Closes the biggest app when memory AND swap are nearly gone, before the whole PC freezes.
+EARLYOOM_ARGS="-r 0 -m 6,3 -s 12,6 --avoid '(^|/)(init|systemd.*|Hyprland|sway|labwc|waybar|foot|greetd|pipewire.*|wireplumber|dbus-broker.*)$' --prefer '(^|/)(Web Content|Isolated Web.*|chrom.*|electron|java|node|cc1plus|rustc|ld)$'"

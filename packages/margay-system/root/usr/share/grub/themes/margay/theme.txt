@@ -1,0 +1,60 @@
+# MargayOS GRUB theme (installed system; make-iso.sh copies it to the live USB menu)
+title-text: ""
+desktop-image: "background.jpg"
+desktop-image-scale-method: "stretch"
+desktop-color: "#0E0D0C"
+terminal-font: "JetBrains Mono Regular 20"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+
++ label {
+    top = 18%
+    left = 0
+    width = 100%
+    align = "center"
+    text = "MargayOS"
+    color = "#F3E6CF"
+    font = "JetBrains Mono Bold 30"
+}
+
++ boot_menu {
+    left = 20%
+    top = 30%
+    width = 60%
+    height = 45%
+    item_color = "#B8A78D"
+    selected_item_color = "#E5A63F"
+    item_height = 36
+    item_spacing = 8
+    item_padding = 8
+    icon_width = 0
+    item_icon_space = 0
+    item_font = "JetBrains Mono Regular 20"
+    selected_item_font = "JetBrains Mono Regular 20"
+    scrollbar = false
+}
+
++ progress_bar {
+    id = "__timeout__"
+    left = 20%
+    top = 76%
+    width = 60%
+    height = 4
+    fg_color = "#E5A63F"
+    bg_color = "#33281f"
+    border_color = "#0E0D0C"
+    show_text = false
+}
+
++ label {
+    top = 82%
+    left = 0
+    width = 100%
+    align = "center"
+    color = "#B8A78D"
+    font = "JetBrains Mono Regular 16"
+    text = "Enter: boot    e: edit    c: command line"
+}

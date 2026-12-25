@@ -1,0 +1,58 @@
+#!/bin/bash
+# Update everything: system, Flathub apps, coding tools. Safe order, with an undo point and a clean-up.
+#   margay-update           update now          margay-update --check    only say if there is something (used by the reminder)
+set -uo pipefail
+S=${XDG_STATE_HOME:-$HOME/.local/state}/margay; mkdir -p "$S"
+b=$'\e[1;35m' n=$'\e[0m'; say() { printf '\n%s%s%s\n' "$b" "$*" "$n"; }
+cat_() { [[ ! -t 1 ]] || (($(tput cols 2>/dev/null || echo 0) < 40)) || printf '\n\e[35m%s%s\n' "$(< "/usr/share/margay/cats/$1.txt")" "$n"; } # magenta is your accent colour
+bad=(); part() { local what=$1; shift; "$@" || bad+=("$what"); }
+pause() { [[ ${MARGAY_NO_PAUSE:-} || ! -t 0 ]] || { echo; read -rp "Press Enter to close. " _; }; }
+if [[ ${1:-} == --check ]]; then
+    r=$(cat "$HOME/.config/margay/update-days" 2>/dev/null || echo 7); [[ $r =~ ^[0-9]+$ ]] || r=7; ((r > 0)) || exit 0
+    last=$(stat -c %Y "$S/updated" 2>/dev/null || stat -c %Y /etc/machine-id); (( $(date +%s) - last >= r * 86400 )) || exit 0
+    c=$(checkupdates 2>/dev/null); e=$?; c=$(grep -c . <<< "$c")
+    # an error, not "nothing new": still remind, if the internet works
+    ((e != 1)) || ! curl -sfI -m 10 -o /dev/null https://archlinux.org || c=1; f=$(flatpak remote-ls --updates 2>/dev/null | wc -l); ((c + f > 0)) || exit 0
+    [[ $(notify-send -t 0 -A default="Update now" -i /usr/share/margay/cats/curious.png "$( ((e == 1)) && echo Updates || echo "$((c + f)) updates") are ready" "Click to update. An undo point is made first.") == default ]] &&
+        exec foot -a margay-terminal -W 100x30 -T "Margay update" "$0"
+    exit 0
+fi
+((EUID)) || { echo "Run it as your normal user, without sudo."; exit 1; }
+cat_ looking; say "Margay update"
+getent ahosts archlinux.org >/dev/null || getent ahosts wikipedia.org >/dev/null || { say "No internet connection. Nothing was changed."; pause; exit 1; }
+# Arch announces updates that need a hand. Show what is new since the last update.
+since=$(stat -c %Y "$S/updated" 2>/dev/null || stat -c %Y /etc/machine-id)
+news=$(curl -sfL -m 10 https://archlinux.org/feeds/news/ | python3 -Ic '
+import sys,re,html,email.utils as u
+for i in re.findall(r"<item>(.*?)</item>",sys.stdin.read(),re.S)[:8]:
+    t,l,d=(html.unescape(re.search(f"<{k}>(.*?)</{k}>",i,re.S)[1]) for k in ("title","link","pubDate"))
+    if u.parsedate_to_datetime(d).timestamp()>int(sys.argv[1]): print("  - "+re.sub(r"[\x00-\x1f]"," ",t)+"\n    "+re.sub(r"[^!-~]","",l))' "$since" 2>/dev/null)
+if [[ $news ]]; then
+    say "News from Arch since your last update. Read it if it mentions something you use:"; echo "$news"
+    read -rp "Carry on with the update? [Y/n] " a; [[ $a != [nN]* ]] || exit 0
+fi
+free=$(df -m --output=avail / | tail -1); ((free > 3000)) || say "Only $((free)) MB free: old downloads are cleared first." && ((free > 3000)) || sudo paccache -rqk0
+say "System"
+C=() own=$(grep '^http' /etc/margay/channel 2>/dev/null)
+# our own server must never hold back Arch's security fixes: leave it out when it is down or its signature is wrong
+without_own() {
+    bad+=("MargayOS updates") own=; t=$(mktemp); trap 'rm -f "$t"' EXIT
+    sed '/^# margay-channel begin/,/^# margay-channel end/d' /etc/pacman.conf > "$t"; C=(--config "$t")
+    sudo rm -f /var/lib/pacman/sync/margay.db{,.sig} # with a wrong list in place pacman refuses all work
+}
+keyrings() { sudo pacman "${C[@]}" -Sy --needed --noconfirm archlinux-keyring ${own:+margay-keyring}; }
+if [[ $own ]] && ! curl -sfL -m 20 -o /dev/null "$own/margay.db"; then echo "The MargayOS server does not answer. It is left out this time."; without_own; fi
+{ keyrings || { [[ $own ]] && { say "The MargayOS server is left out this time. The reason is above."; without_own; keyrings; }; }; } && sudo pacman "${C[@]}" -Su ||
+    { say "The system update did not finish. Nothing else was changed."; pause; exit 1; }
+if [[ $(flatpak list --app 2>/dev/null) ]]; then say "Apps from Flathub"; part "apps from Flathub" flatpak update -y; flatpak uninstall --unused -y >/dev/null; fi
+if [[ -d $HOME/.local/lib/node_modules ]] && command -v npm >/dev/null; then say "Coding tools (npm)"; part "coding tools" margay-tools update; part "npm packages" npm update -g --prefix "$HOME/.local" --no-fund --no-audit; fi
+if command -v uv >/dev/null && [[ -d $HOME/.local/share/uv/tools ]]; then part "Python tools (uv)" uv tool upgrade --all; fi
+say "Clean-up"
+sudo paccache -rqk1; sudo paccache -rquk0 2>/dev/null
+left=$(pacman -Qdtq 2>/dev/null || true); [[ -z $left ]] || { echo "No longer needed by anything:"; echo "$left" | paste -sd' ' | fold -sw 90; read -rp "Remove them? [Y/n] " a; [[ $a == [nN]* ]] || sudo pacman -Rns --noconfirm $left; }
+new=$(find /etc -name '*.pacnew' 2>/dev/null); [[ -z $new ]] || { echo "New default settings to compare with yours (command: sudo DIFFPROG='nano' pacdiff):"; echo "$new"; }
+touch "$S/updated"
+if ((${#bad[@]})); then say "The system is up to date, but this did not work: $(IFS=,; echo "${bad[*]}" | sed 's/,/, /g')"; echo "The messages are above. Try again later."
+else cat_ happy; say "Done. Everything is up to date."; fi
+[[ -d /usr/lib/modules/$(uname -r) ]] || echo "Restart soon: the kernel was updated."
+echo "Something broke? Settings > Updates and undo, or a snapshot in the start menu."; pause

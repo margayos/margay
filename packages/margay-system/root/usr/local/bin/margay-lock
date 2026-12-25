@@ -1,0 +1,6 @@
+#!/bin/sh
+# Lock the screen with whatever fits the running desktop.
+[ -d /run/archiso ] && exit 0  # the live USB has no password to unlock with
+pidof -q hyprlock swaylock && exit 0
+if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then exec hyprlock; fi
+exec swaylock -f

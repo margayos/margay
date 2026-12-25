@@ -1,0 +1,5 @@
+---
+type:       "job"
+name:       "margayapps"
+interface:  "python"
+script:     "main.py"

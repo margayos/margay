@@ -1,0 +1,2 @@
+post_upgrade() { if [ -s etc/pacman.d/gnupg/pubring.gpg ] || [ -s etc/pacman.d/gnupg/pubring.kbx ]; then usr/bin/pacman-key --populate margay; fi; }
+post_install() { post_upgrade; }

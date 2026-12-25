@@ -1,0 +1,9 @@
+#!/bin/sh
+# Open whichever browser was picked in the installer.
+for b in firefox chromium librewolf brave; do
+    command -v "$b" >/dev/null && exec "$b" "$@"
+done
+for app in io.gitlab.librewolf-community com.brave.Browser org.mozilla.firefox; do
+    flatpak info "$app" >/dev/null 2>&1 && exec flatpak run "$app" "$@"
+done
+notify-send "No browser installed" "Try: sudo pacman -S firefox"

@@ -1,0 +1,12 @@
+# Keep the MargayOS name when the `filesystem` package is upgraded, and renew it with our own package.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/os-release
+Target = usr/local/bin/margay-os-release
+
+[Action]
+Description = Restoring MargayOS os-release...
+When = PostTransaction
+Exec = /usr/local/bin/margay-os-release

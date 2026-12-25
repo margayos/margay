@@ -1,0 +1,18 @@
+[Unit]
+Description=Initializes Pacman keyring (live ISO only)
+ConditionKernelCommandLine=archisobasedir
+Requires=etc-pacman.d-gnupg.mount
+After=etc-pacman.d-gnupg.mount time-sync.target
+BindsTo=etc-pacman.d-gnupg.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# key generation must not slow the desktop down on weak CPUs
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/bin/pacman-key --init
+ExecStart=/usr/bin/pacman-key --populate
+
+[Install]
+WantedBy=multi-user.target

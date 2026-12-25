@@ -1,0 +1,17 @@
+#!/bin/bash
+# Installer step: replace Firefox with the browser picked in the installer.
+# Firefox is only removed once the replacement is in place, so a missing network
+# connection leaves a working browser behind.
+# keep a copy of everything this prints
+[[ ${LOGGED:-} ]] || { LOGGED=1 "$0" "$@" 2>&1 | tee -a /var/log/margay-install.log; exit "${PIPESTATUS[0]}"; }
+set -euo pipefail
+case "${1:-}" in
+    none) ;;
+    # full update: a new Chromium on an older image's libraries may not start
+    chromium) pacman -Sy --noconfirm --needed archlinux-keyring && pacman -Su --noconfirm --needed chromium ;;
+    librewolf) flatpak install --system --noninteractive flathub io.gitlab.librewolf-community ;;
+    brave) flatpak install --system --noninteractive flathub com.brave.Browser ;;
+    *) exit 2 ;;
+esac
+pacman -Rns --noconfirm firefox-ublock-origin firefox
+rm -rf /etc/firefox

@@ -1,0 +1,6 @@
+{
+    "include": ["~/.config/waybar/config.jsonc"],
+    "modules-left": ["custom/margay", "hyprland/workspaces", "hyprland/window"],
+    "hyprland/workspaces": { "format": "{id}", "on-click": "activate" },
+    "hyprland/window": { "max-length": 60, "separate-outputs": true }
+}

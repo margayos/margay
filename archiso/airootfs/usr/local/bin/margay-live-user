@@ -1,0 +1,26 @@
+#!/bin/sh
+# Live ISO only: create the passwordless `margay` user and autologin into the desktop.
+# Everything here is written to the live overlay, so none of it reaches an installed system.
+set -eu
+
+# Live NVIDIA fallback: nvidia-open only drives Turing (GTX 16xx / RTX 20xx) and newer, but
+# nvidia-utils blacklists nouveau. Load it by hand when the NVIDIA driver didn't bind.
+for dev in /sys/bus/pci/devices/*; do
+    [ "$(cat "$dev/vendor")" = 0x10de ] || continue
+    case "$(cat "$dev/class")" in 0x0300*|0x0302*) ;; *) continue ;; esac
+    [ -e "$dev/driver" ] && continue
+    if [ $(($(cat "$dev/device"))) -ge $((0x1e00)) ]; then modprobe nvidia_drm || true
+    else modprobe nouveau || true; fi
+done
+
+if ! id margay >/dev/null 2>&1; then
+    useradd -m -u 1000 -U -G wheel,video -s /usr/bin/zsh -c "MargayOS Live" margay
+    passwd -d margay >/dev/null
+fi
+install -d -m 0750 /etc/sudoers.d
+printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/10-margay-live
+chmod 0440 /etc/sudoers.d/10-margay-live
+
+if ! grep -q '^\[initial_session\]' /etc/greetd/config.toml; then
+    printf '\n[initial_session]\ncommand = "/usr/local/bin/margay-session"\nuser = "margay"\n' >> /etc/greetd/config.toml
+fi
