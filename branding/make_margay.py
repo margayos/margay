@@ -126,7 +126,7 @@ def main():
     wel = Image.new("RGB", (1600, 900), NIGHT); m = mark(360); wel.paste(m, (620, 110), m); d = ImageDraw.Draw(wel)
     d.text((800, 550), "MargayOS", font=name(104), fill=OCHRE, anchor="mm"); d.text((800, 668), "Sharp. Light. Yours.", font=inter(38), fill=BONE, anchor="mm"); wel.save(OUT/"welcome.png")
     # GitHub and website
-    av = Image.new("RGB", (500, 500), RUST); m = mark(400, NIGHT); av.paste(m, (50, 50), m); av.save(OUT/"github-avatar.png")
+    av = Image.new("RGB", (500, 500), RUST); m = mark(480, NIGHT); av.paste(m, (10, 10), m); av.save(OUT/"github-avatar.png")
     Image.open(OUT/"logo-48.png").save(OUT/"favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)], append_images=[Image.open(OUT/"logo-16.png"), Image.open(OUT/"logo-32.png")])
     a2 = art.resize((1280, 720), Image.LANCZOS).crop((0, 40, 1280, 680)); so = Image.new("RGB", (1280, 640)); so.paste(a2.crop((0, 0, 150, 640)).transpose(Image.FLIP_LEFT_RIGHT), (0, 0)); so.paste(a2, (150, 0)); d = ImageDraw.Draw(so); m = mark(120); so.paste(m, (70, 96), m)
     d.text((67, 300), "MargayOS", font=name(88), fill=OCHRE, anchor="ls"); d.text((70, 368), "Sharp. Light. Yours.", font=inter(32), fill=BONE, anchor="ls"); so.save(OUT/"github-preview.png")

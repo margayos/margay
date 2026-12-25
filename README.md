@@ -1,6 +1,6 @@
 <img src="docs/site/img/preview.jpg" alt="MargayOS. Sharp. Light. Yours." width="100%">
 
-# MargayOS
+# <img src="docs/site/img/icon.svg" width="48" align="top" alt=""> MargayOS
 
 A light, private, Arch-based desktop for people who build things.
 
