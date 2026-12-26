@@ -47,7 +47,7 @@ window.SPOTS = s => {
   const prog = gl.createProgram()
   shader(gl.VERTEX_SHADER, `precision highp float;
     attribute vec2 q; attribute vec4 b; attribute vec4 k;            // corner; place and size; atlas place, kind, seed
-    uniform vec2 R, A; uniform vec3 F, P, W; uniform float T, N, S;  // screen, atlas; fit, pointer, wave; time, arrival, scroll
+    uniform vec2 R, A; uniform vec3 F, P, W; uniform float T, N, S, K;  // screen, atlas; fit, pointer, wave; time, arrival, scroll, phone
     varying vec2 v; varying float o, a;
     float h(float x) { return fract(sin(x * 127.1) * 43758.5453); }
     void main() {
@@ -62,7 +62,7 @@ window.SPOTS = s => {
       d += m / l * f * 95. + vec2(-m.y, m.x) / l * f * 34.; turn += f * (s - .5) * 3.;
       m = c - W.xy; l = length(m) + .001; f = (l - W.z * 1100.) / 95.; f = W.z < 0. ? 0. : exp(-f * f) * exp(-W.z * 1.8);  // a ring from each click
       d += m / l * f * 110.; turn += f * (r - .5) * 2.;
-      f = smoothstep(r * .45, r * .45 + .55, S);                                                   // blows away while you scroll
+      f = max(0., (S - r * .45) / .55); f = K > .5 ? f * f : smoothstep(0., 1., f);                // blows away while you scroll; on phones it only gets faster
       d += vec2(-180. - z * 620., (s - .5) * 460. - 130.) * f; turn += f * (z - .5) * 5.;
       float p = clamp((N - r * .9) / 1.5, 0., 1.), w = pow(1. - p, 3.), g = w * (z > .5 ? 1.9 : -1.9);
       d += mat2(cos(g), sin(g), -sin(g), cos(g)) * vec2(-500. - z * 1000., (s - .5) * 1300.) * w;  // flies in
@@ -80,17 +80,21 @@ window.SPOTS = s => {
     for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) { buf.set([cx, cy, x, y, w, h, au, av, kind, seed], j); j += 10 } }
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW)
   for (const [name, size, at] of [['q', 2, 0], ['b', 4, 2], ['k', 4, 6]]) { const l = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 40, at * 4) }
-  const U = n => gl.getUniformLocation(prog, n), un = Object.fromEntries([...'RAFPWTNSL'].map(n => [n, U(n)]))
+  const U = n => gl.getUniformLocation(prog, n), un = Object.fromEntries([...'RAFPWTNSLK'].map(n => [n, U(n)]))
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform2f(un.A, s.w, s.h)
 
-  let W, H, fit, time = 0, arrive = 0, prev = 0, visible = true, asked = 0, odd = 0
+  let W, H, fit, from, to, gone = 0, time = 0, arrive = 0, prev = 0, visible = true, asked = 0, odd = 0
   const p = { x: 1500, y: 575, z: 0, tx: 1500, ty: 575, on: 0 }, wave = { x: 0, y: 0, t: -1 }
   const size = () => {
     W = art.clientWidth; H = art.clientHeight; const r = Math.min(devicePixelRatio || 1, 2)
     cv.width = W * r; cv.height = H * r; gl.viewport(0, 0, cv.width, cv.height)
     // the same crop as the still picture has
-    if (matchMedia('(max-width: 1040px)').matches) { const k = Math.max(W, H) / 990; fit = [k, (W - 990 * k) / 2 - 930 * k, (H - 990 * k) / 2 - 90 * k] }
+    const phone = matchMedia('(max-width: 1040px)').matches, top = art.getBoundingClientRect().top + scrollY
+    if (phone) { const k = Math.max(W, H) / 990; fit = [k, (W - 990 * k) / 2 - 930 * k, (H - 990 * k) / 2 - 90 * k] }
     else { const k = Math.max(W / 1920, H / 1080); fit = [k, W - 1920 * k, (H - 1080 * k) * .6] }
+    // where the page is scrolled to when the spots start to blow away, and when the last one has gone.
+    // Phones have the text above the art, so there it starts later and goes on until the art has left the screen
+    [from, to] = phone ? [top - innerHeight * .3, top + H] : [H * .076, H * 1.026]; gl.uniform1f(un.K, phone ? 1 : 0)
     ask()
   }
   const ask = () => { asked ||= requestAnimationFrame(frame) }
@@ -99,9 +103,10 @@ window.SPOTS = s => {
     const dt = Math.min(.05, prev ? (now - prev) / 1000 : .016); prev = now; time += dt; arrive += dt
     const k = 1 - Math.exp(-dt * 10); p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.z += (p.on - p.z) * (1 - Math.exp(-dt * 5))
     if (wave.t >= 0 && (wave.t += dt) > 3) wave.t = -1
-    ask(); if (arrive > 3 && p.z < .02 && wave.t < 0 && (odd ^= 1)) return   // half the frames while nothing much happens
+    const was = gone; gone = Math.max(0, Math.min(1, (scrollY - from) / (to - from)))
+    ask(); if (arrive > 3 && p.z < .02 && wave.t < 0 && gone === was && (odd ^= 1)) return   // half the frames while nothing much happens
     gl.uniform2f(un.R, W, H); gl.uniform3f(un.F, ...fit); gl.uniform3f(un.P, p.x, p.y, p.z); gl.uniform3f(un.W, wave.x, wave.y, wave.t)
-    gl.uniform1f(un.T, time); gl.uniform1f(un.N, arrive); gl.uniform1f(un.S, Math.max(0, Math.min(1, scrollY / (head.offsetHeight * .95) - .08)))
+    gl.uniform1f(un.T, time); gl.uniform1f(un.N, arrive); gl.uniform1f(un.S, gone)
     gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, s.n * 6)
   }
   const place = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left - fit[1]) / fit[0], (e.clientY - b.top - fit[2]) / fit[0]] }
@@ -115,7 +120,7 @@ window.SPOTS = s => {
     for (const [a, b] of [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + a], gl[b])
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
     $('picture', art).after(cv); root.classList.add('live'); size(); paint()
-    new ResizeObserver(size).observe(art); inView(head, y => { visible = y; y && ask() })
+    const watch = new ResizeObserver(size); watch.observe(art); watch.observe(head); inView(head, y => { visible = y; y && ask() })
   }
   cv.addEventListener('webglcontextlost', () => { root.classList.remove('live'); still() }); img.src = s.i
 }
