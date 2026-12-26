@@ -7,6 +7,9 @@
 - Don't like windows side by side? *Easy mode* has overlapping windows and a taskbar: *Settings > Desktop*, used from
   the next login.
 - *Settings > Look*: ten accent colours, light or dark, wallpaper. Any other colour: `margay-look accent "#D09040"`.
+- *Settings > Screens*: resolution, the size of everything, and where a second screen stands. If you see nothing after a
+  change, wait 15 seconds: it goes back by itself.
+- *Settings > Keyboard*: the layout, also for the login screen, a second one, and how fast a held key repeats.
 
 ## Updating, and going back
 

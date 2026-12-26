@@ -1,0 +1,24 @@
+#!/bin/sh
+# The settings of Settings > Screens. kanshi carries them out in every desktop, also when a screen is plugged in.
+#   margay-screens        at login: what was saved. Also after a reload of Sway, which forgets screens that are off
+#   margay-screens try    what Settings is trying out. Exit status 1: a screen refused it
+#   margay-screens note   (from kanshi) write down the result for Sway, so that a reload changes nothing
+saved="$HOME/.config/margay/screens.conf"; now="${XDG_RUNTIME_DIR:?}/margay-screens"
+if [ "$1" = note ]; then
+    [ -z "$SWAYSOCK" ] || wlr-randr --json | python3 -Ic '
+import json, sys
+turn = {"90": "270", "270": "90", "flipped-90": "flipped-270", "flipped-270": "flipped-90"}  # Sway counts the other way round
+for o in json.load(sys.stdin):
+    m = next((m for m in o["modes"] if m["current"]), None)
+    if o["enabled"] and m:
+        t = o["transform"]; print(f"""output "{o["name"]}" mode {m["width"]}x{m["height"]}@{m["refresh"]:.3f}Hz pos {o["position"]["x"]} {o["position"]["y"]} scale {o["scale"]} transform {turn.get(t, t)}""")
+' > "$now.sway"
+    exit
+fi
+if pgrep -x -U "$(id -u)" kanshi >/dev/null; then kanshictl reload; exit; fi
+[ "$1" = try ] || { [ -s "$saved" ] && cp "$saved" "$now.conf"; } || exit 0
+setsid -f systemd-cat -t kanshi kanshi -c "$now.conf"
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    sleep .2; kanshictl status 2>/dev/null | grep -q '^Current profile: [^(]' && exit 0
+done
+exit 1

@@ -1,0 +1,17 @@
+#!/bin/bash
+# Give the text screen, where people log in, exactly the keyboard the desktop has.   margay-console-keys [FOLDER OF THE SYSTEM]
+# The ready-made console tables differ from it or do not exist: "de" types a backslash with the ß key, so a password chosen
+# on the desktop could not be typed at the login screen. A second layout (us and ru) works there too, with the same keys to switch.
+set -euo pipefail
+root=${1:-}; root=${root%/}; table=$root/usr/share/kbd/keymaps/margay.map; map=us
+opt() { sed -nE "s/^\s*Option\s+\"Xkb$1\"\s+\"([^\"]*)\".*/\1/p" "$root/etc/X11/xorg.conf.d/00-keyboard.conf" | head -n1; }
+layout=$(opt Layout) variant=$(opt Variant) options=$(opt Options)
+if [[ $layout && $layout,$variant != us, ]]; then
+    ckbcomp -model pc105 -layout "$layout" -variant "$variant" -option "$options" > "$table.new" || true
+    # without Latin letters the login name could not be typed: keep what is there
+    if ! grep -q U+0061 "$table.new" || ! loadkeys --parse --unicode "$table.new" >/dev/null 2>&1; then
+        rm "$table.new"; echo "No console keyboard from: $layout $variant" >&2; exit 1
+    fi
+    gzip -nf "$table.new"; mv "$table.new.gz" "$table.gz"; map=margay
+fi
+conf=$root/etc/vconsole.conf; touch "$conf"; sed -i '/^KEYMAP=/d' "$conf"; echo "KEYMAP=$map" >> "$conf"

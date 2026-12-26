@@ -24,7 +24,7 @@ for f in *.pkg.tar.zst; do gpg --batch --verify "$f.sig" "$f" 2>/dev/null || gpg
 repo-add -q --sign margay.db.tar.gz ./*.pkg.tar.zst
 # for installed systems: no installer packages; real files, because web hosts don't keep links
 rm -rf /out/repo
-mkdir /out/repo; cp margay-{system,keyring}-[0-9]*.zst* shim-signed-*.zst* bibata-*.zst* /out/repo/
+mkdir /out/repo; cp margay-{system,keyring}-[0-9]*.zst* shim-signed-*.zst* bibata-*.zst* ckbcomp-*.zst* /out/repo/
 cd /out/repo; repo-add -q --sign margay.db.tar.gz ./*.pkg.tar.zst
 for f in db files; do mv -f margay.$f.tar.gz margay.$f; mv -f margay.$f.tar.gz.sig margay.$f.sig; done
 chmod -R a+rX /out/repo; ls -la; echo PACKAGES_OK

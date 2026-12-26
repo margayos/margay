@@ -2,12 +2,12 @@
 # Settings files under /etc are marked as backup: your own changes to them survive an update.
 pkgname=margay-system
 pkgver=2026.12.25
-pkgrel=5
+pkgrel=6
 pkgdesc="MargayOS: settings, tools and look"
 arch=(any)
 url=https://github.com/margayos/margay
 license=(MIT)
-depends=(bash python python-gobject gtk4 libadwaita polkit libnotify pacman-contrib bubblewrap margay-keyring)
+depends=(bash python python-gobject gtk4 libadwaita polkit libnotify pacman-contrib bubblewrap margay-keyring python-cairo kanshi wlr-randr ckbcomp)
 optdepends=('grub: boot menu and unlock screen' 'shim-signed: Secure Boot' 'snapper: undo points')
 install=margay-system.install
 options=(!strip !debug)
@@ -17,5 +17,5 @@ package() {
     [[ -z ${MARGAY_CHANNEL:-} ]] || echo "$MARGAY_CHANNEL" > "$pkgdir/usr/share/margay/channel"
     find "$pkgdir" -type d -exec chmod 755 {} +
     find "$pkgdir" -type f -exec chmod 644 {} +
-    chmod 755 "$pkgdir"/usr/local/bin/* "$pkgdir"/etc/grub.d/* "$pkgdir"/etc/NetworkManager/dispatcher.d/* "$pkgdir"/etc/skel/.local/bin/*
+    chmod 755 "$pkgdir"/usr/local/{bin,lib}/* "$pkgdir"/etc/grub.d/* "$pkgdir"/etc/NetworkManager/dispatcher.d/* "$pkgdir"/etc/skel/.local/bin/*
 }

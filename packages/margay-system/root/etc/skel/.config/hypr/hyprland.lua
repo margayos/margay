@@ -6,6 +6,7 @@
 local home = os.getenv("HOME")
 
 ---- MONITORS ----
+-- Settings > Screens sets up each screen (through kanshi) and wins over this line.
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 
 ---- ENVIRONMENT ----
@@ -50,7 +51,7 @@ hl.config({
         no_donation_nag = true,
     },
     input = {
-        -- Set by margay-session from the layout picked in the installer
+        -- Settings > Keyboard sets the layout and the key repeat, see below
         kb_layout    = os.getenv("XKB_DEFAULT_LAYOUT") or "us",
         kb_variant   = os.getenv("XKB_DEFAULT_VARIANT") or "",
         kb_options   = os.getenv("XKB_DEFAULT_OPTIONS") or "",
@@ -58,6 +59,9 @@ hl.config({
         touchpad     = { natural_scroll = true },
     },
 })
+-- The keyboard of Settings > Keyboard. To set your own, add hl.config({ input = { ... } }) after this line.
+local keyboard = loadfile((os.getenv("XDG_RUNTIME_DIR") or "") .. "/margay-keyboard.lua")
+if keyboard then keyboard() end
 
 -- Short, simple animations. Set animations.enabled = false on very weak GPUs.
 hl.curve("snappy", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })

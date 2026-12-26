@@ -15,6 +15,10 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - A new look for the start menu, the installer, the login and the lock screen.
 - Wi-Fi in *Settings > Network, Bluetooth, sound*: choose a network, type its password, forget it, or join a hidden one.
   Without a network cable, the USB stick offers this first.
+- *Settings > Screens*: resolution, refresh rate, the size of everything, direction, and where several screens stand on
+  your desk. A change goes back by itself after 15 seconds unless you confirm it.
+- *Settings > Keyboard*: the layout, a second layout and the keys to switch, what Caps Lock does, and how fast a held key
+  repeats. The login screen follows.
 - The installer's last page explains the blue screen that Secure Boot shows after the restart.
 - The Summary page lists every choice you made, and long texts are no longer cut off.
 - `margay-rollback` shows a short, readable list of undo points.

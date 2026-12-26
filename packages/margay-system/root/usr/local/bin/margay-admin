@@ -4,6 +4,7 @@
 #   dns quad9|mullvad|cloudflare|network      mac stable|random|real     kernel safer|faster
 #   autologin on|off                          firewall on|off            battery-limit on|off
 #   channel https://...|off                   snapshot                 trim on|off
+#   keyboard LAYOUT VARIANT OPTIONS           (names as in /usr/share/X11/xkb/rules/evdev.lst)
 set -euo pipefail
 PATH=/usr/local/bin:/usr/bin; export LC_ALL=C.UTF-8
 [[ $EUID == 0 ]] || exec pkexec "$0" "$@"
@@ -63,6 +64,11 @@ case "${1:-} ${2:-}" in
         [[ $2 =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*$ ]] || bad
         curl -sfL -m 20 -o /dev/null "$2/margay.db" || { echo "No MargayOS packages at that address" >&2; exit 1; }
         channel "$2" ;;
+    keyboard\ ?*) # for the desktops and the login screen. localectl refuses what the keyboard lists do not have
+        [[ $# == 4 && $2 =~ ^[a-z0-9_]+(,[a-z0-9_]+)?$ && $3$4 =~ ^[A-Za-z0-9_,:+-]*$ ]] || bad
+        localectl --no-convert set-x11-keymap "$2" pc105 "$3" "$4"
+        /usr/local/lib/margay-console-keys || true
+        systemctl restart systemd-vconsole-setup 2>/dev/null || true ;;
     snapshot\ *) snapper -c root create -c number -d "Made by hand" ;;
     *) bad ;;
 esac

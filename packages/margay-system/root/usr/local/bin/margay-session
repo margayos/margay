@@ -17,6 +17,8 @@ if [ -r "$kbd" ]; then
     [ -n "$model" ]   && export XKB_DEFAULT_MODEL="$model"
 fi
 
+/usr/local/lib/margay-keyboard # Hyprland and Sway read the layout and your key repeat from the files it makes
+
 export QT_QPA_PLATFORMTHEME=gtk3 EDITOR="${EDITOR:-nano}"
 choice=""
 for arg in $(cat /proc/cmdline); do

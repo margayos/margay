@@ -10,6 +10,7 @@
   <windowSwitcher show="yes" preview="yes" outlines="yes"/>
   <libinput><device category="touchpad"><naturalScroll>yes</naturalScroll><tap>yes</tap></device></libinput>
   <keyboard>
+    <repeatRate>25</repeatRate><repeatDelay>600</repeatDelay>
     <!-- margay-keys: change these in Settings, Shortcuts -->
     <keybind key="W-Return"><action name="Execute" command="foot"/></keybind>
     <keybind key="W-d"><action name="Execute" command="margay-menu start"/></keybind>

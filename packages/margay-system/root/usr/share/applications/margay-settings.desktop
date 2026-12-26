@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Settings
-Comment=Look, network, sound, privacy, updates, undo points
+Comment=Look, screens, keyboard, network, sound, privacy, updates, undo points
 Exec=margay-settings
 Icon=preferences-system
 Categories=Settings;System;
-Keywords=margay;wifi;bluetooth;theme;update;snapshot;
+Keywords=margay;screen;monitor;resolution;scale;keyboard;layout;wifi;bluetooth;theme;update;snapshot;

@@ -12,6 +12,7 @@ margay-keys apply
 if [ -x "$HOME/.local/bin/margay-gsettings" ]; then sh "$HOME/.local/bin/margay-gsettings"; fi
 
 [ "$session" = sway ] || margay-look wallpaper-start
+[ "$session" = sway ] || /usr/local/lib/margay-screens & # Settings > Screens. Sway starts it itself, after every reload
 waybar -c "$cfg/waybar/config-$session.jsonc" &
 mako &
 /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 &

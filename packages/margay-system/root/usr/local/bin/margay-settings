@@ -130,7 +130,7 @@ def look_page():
 
 
 def desktop_page():
-    p = Page("Desktop", "video-display-symbolic")
+    p = Page("Desktop", "view-grid-symbolic")
     p.group("Windows", "Used from the next login")
     now = read(CFG / "session") or read("/etc/margay/session") or "auto"
     p.choice("Style", "Tiling arranges windows for you. Easy mode has title bars and a taskbar", {"auto": "Tiling (picks the best for this PC)", "easy": "Easy mode", "hyprland": "Tiling: Hyprland", "sway": "Tiling: Sway, lighter"}, now, lambda v: look("desktop", v))
@@ -163,9 +163,260 @@ def desktop_page():
     p.button("Add an app", "", "Add", add)
     return p
 
+SCREENS = CFG / "screens.json"; TRYING = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "margay-screens.conf"
+
+
+def screens():
+    """The connected screens, the built-in one first. wlr-randr can ask every desktop."""
+    try: found = json.loads(out("wlr-randr", "--json") or "[]")
+    except ValueError: found = []
+    every = []
+    for o in found:
+        modes = [(m["width"], m["height"], m["refresh"]) for m in o["modes"]] or [(0, 0, 0)]; best = next((i for i, m in enumerate(o["modes"]) if m["preferred"]), 0)
+        now = modes[next((i for i, m in enumerate(o["modes"]) if m["current"]), best)]; place = o.get("position") or {}; mm = o.get("physical_size") or {}
+        name = o["name"]; inner = name.startswith(("eDP", "LVDS", "DSI")); who = " ".join(o.get(k) or "Unknown" for k in ("make", "model", "serial"))
+        # sockets can change their names, so other screens are known by maker, model and number
+        if inner or not (o.get("make") or o.get("model")) or re.search(r'[*?\[\]\\"$]', who): who = name
+        label = "Built-in screen" if inner else o.get("model") or name; inch = round((mm.get("width", 0) ** 2 + mm.get("height", 0) ** 2) ** .5 / 25.4)
+        every.append(dict(id=who, name=name, inner=inner, label=label, note=", ".join([name] * (name != label) + [f"{inch} inch"] * (inch > 0)), modes=modes, best=modes[best],
+                          on=o["enabled"], w=now[0], h=now[1], hz=now[2], scale=round((o.get("scale") or 1) * 120) / 120, turn=o.get("transform") or "normal", x=place.get("x", 0), y=place.get("y", 0)))
+    for s in every:  # two of the same kind
+        if sum(s["id"] == o["id"] for o in every) > 1: s["same"] = True
+        if sum(s["label"] == o["label"] for o in every) > 1: s["label"] += f" ({s['name']})"
+    for s in every: s["id"] = s["name"] if s.pop("same", False) else s["id"]
+    return sorted(every, key=lambda s: (not s["inner"], s["name"]))
+
+
+def extent(s):
+    """Width and height the way windows see them."""
+    w, h = (s["h"], s["w"]) if s["turn"].endswith(("90", "270")) else (s["w"], s["h"]); return round(w / s["scale"]), round(h / s["scale"])
+
+
+def zooms(s):
+    """Sizes that come out in whole pixels (Hyprland refuses the others) and leave room for a normal window."""
+    fit = [k / 120 for k in range(120, 361) if s["w"] * 120 % k == 0 and s["h"] * 120 % k == 0]
+    out = [1.0]
+    for want in (1.25, 1.5, 1.75, 2, 2.5, 3):
+        z = min(fit, key=lambda f: abs(f - want))
+        if abs(z - want) < .14 and z > out[-1] * 1.06 and min(s["w"], s["h"]) / z >= 600: out.append(z)
+    return out
+
+
+def side(s, a):
+    """Where s stands, seen from a: which side, and how far away (0.5: they touch)."""
+    (w, h), (aw, ah) = extent(s), extent(a); dx = (s["x"] + w / 2 - a["x"] - aw / 2) / (w + aw); dy = (s["y"] + h / 2 - a["y"] - ah / 2) / (h + ah)
+    return (("right" if dx > 0 else "left") if abs(dx) >= abs(dy) else ("below" if dy > 0 else "above")), max(abs(dx), abs(dy))
+
+
+def beside(s, a, where):
+    """Put s next to a. Along the shared edge it stays where it is, or lines up with a corner or the middle if it is close."""
+    (w, h), (aw, ah) = extent(s), extent(a)
+    def along(at, start, own, other):
+        line = min((start, start + (other - own) // 2, start + other - own), key=lambda v: abs(v - at))
+        return line if abs(line - at) < other * .12 else round(min(max(at, start - own * .7), start + other - own * .3))
+    if where in ("left", "right"): s.update(x=a["x"] - w if where == "left" else a["x"] + aw, y=along(s["y"], a["y"], h, ah))
+    else: s.update(y=a["y"] - h if where == "above" else a["y"] + ah, x=along(s["x"], a["x"], w, aw))
+
+
+def arrange(was, now):
+    """After a change or a move: every screen touches another one, none lie on top of each other, the first corner is 0, 0."""
+    placed = []
+    for old, s in zip(was, now):
+        if not s["on"]: continue
+        if placed:
+            was_near, near = min(placed, key=lambda p: side(old, p[0])[1]); where = side(old, was_near)[0]; beside(s, near, where)
+            for _ in placed:
+                for _, o in placed:
+                    (w, h), (ow, oh) = extent(s), extent(o)
+                    if s["x"] < o["x"] + ow and o["x"] < s["x"] + w and s["y"] < o["y"] + oh and o["y"] < s["y"] + h: beside(s, o, where)
+        placed.append((old, s))
+    left, top = min(n["x"] for _, n in placed), min(n["y"] for _, n in placed)
+    for _, n in placed: n["x"] -= left; n["y"] -= top
+    return now
+
+
+def profiles(sets):
+    """What kanshi reads: one profile for every combination of screens you have set up."""
+    def line(s, place=True):
+        how = "enable" + f' mode {s["w"]}x{s["h"]}@{s["hz"]:.3f}Hz' * (s["w"] > 0) + f' scale {s["scale"]:.6g} transform {s["turn"]}' + (f' position {s["x"]},{s["y"]}' if place else "") if s["on"] else "disable"
+        return f'\toutput "{s["id"]}" {how}\n'
+    note = "\texec /usr/local/lib/margay-screens note\n}\n"; text = "# Made by Settings > Screens, changes here are lost. Read by kanshi (man 5 kanshi)\n"
+    for some in sets.values(): text += "profile {\n" + "".join(map(line, some)) + note
+    # together with a screen it does not know, a known one keeps its settings; and none stays dark when the others are gone
+    known = {s["id"]: s for some in sorted(sets.values(), key=len, reverse=True) for s in some if s["on"]}
+    known.update({s["id"]: dict(s, on=True) for some in sets.values() for s in some if s["id"] not in known})
+    for s in sorted(known.values(), key=lambda s: not s["inner"]): text += "profile {\n" + line(s, False) + "\t...output *\n" + note
+    return text
+
+
+def screens_page():
+    p = Page("Screens", "video-display-symbolic"); groups = []; now = []
+    name = lambda some: " + ".join(sorted(s["id"] for s in some))
+    def saved():
+        try: return json.loads(read(SCREENS, "{}"))
+        except ValueError: return {}
+    def plain(some): return [{k: v for k, v in s.items() if k not in ("modes", "best", "label", "note")} for s in some]
+    def carry_out(some):
+        TRYING.write_text(profiles({**saved(), name(some): plain(some)}))
+        return subprocess.run(["/usr/local/lib/margay-screens", "try"], capture_output=True).returncode == 0
+    def keep(some):
+        every = {**saved(), name(some): plain(some)}; CFG.mkdir(parents=True, exist_ok=True)
+        SCREENS.write_text(json.dumps(every, indent=1)); (CFG / "screens.conf").write_text(profiles(every))
+    def ask(some, before):
+        d = Adw.AlertDialog(heading="Keep this?"); left = [15]
+        def tick():
+            d.set_body(f"Without an answer, everything goes back in {left[0]} seconds."); left[0] -= 1
+            if left[0] < 0: d.timer = 0; d.close(); return False
+            return True
+        def answer(_, r):
+            if d.timer: GLib.source_remove(d.timer)
+            background(lambda: keep(some) if r == "keep" else carry_out(before), lambda _: GLib.timeout_add(500, lambda: fill() and False))
+        d.add_response("back", "Go back"); d.add_response("keep", "Keep"); d.set_response_appearance("keep", Adw.ResponseAppearance.SUGGESTED); d.set_close_response("back"); d.set_default_response("back")
+        d.connect("response", answer); tick(); d.timer = GLib.timeout_add_seconds(1, tick); d.present(APP.win)
+    def change(s, move=None, **new):
+        """Runs in the background. A new place is kept at once, everything else only after "Keep"."""
+        i = next((k for k, o in enumerate(now) if o is s), None)
+        if i is None: return False  # a screen was plugged in or out just now
+        before = [dict(o) for o in now]; after = [dict(o, **new) if k == i else dict(o) for k, o in enumerate(before)]; was = [dict(o) for o in before]
+        if not any(o["on"] for o in after): return False
+        if new.get("on"): was[i].update(x=max(o["x"] + extent(o)[0] for o in before if o["on"]), y=0); after[i].update(x=was[i]["x"], y=0)  # on the right
+        if "w" in new and s["scale"] not in zooms(after[i]): after[i]["scale"] = min(zooms(after[i]), key=lambda z: abs(z - s["scale"]))
+        if move: was[i].update(move); after[i].update(move)
+        order = [k for k in range(len(was)) if k != i] + [i] if move or new.get("on") else range(len(was))  # the others stay, this one makes room
+        arrange([was[k] for k in order], [after[k] for k in order])
+        if not carry_out(after): carry_out(before); return False
+        if move: keep(after); GLib.timeout_add(300, lambda: fill() and False)
+        else: GLib.idle_add(lambda: ask(after, before) and False)
+        return True
+    def picture():
+        area = Gtk.DrawingArea(content_height=170, margin_bottom=6, cursor=Gdk.Cursor.new_from_name("grab")); drag = {}; on = [s for s in now if s["on"]]; g = Gtk.GestureDrag()
+        def frame(w, h):
+            x0, y0 = min(s["x"] for s in on), min(s["y"] for s in on); x1, y1 = max(s["x"] + extent(s)[0] for s in on), max(s["y"] + extent(s)[1] for s in on)
+            k = min((w - 40) / (x1 - x0), (h - 40) / (y1 - y0)); return k, (w - (x1 - x0) * k) / 2 - x0 * k, (h - (y1 - y0) * k) / 2 - y0 * k
+        def draw(_, c, w, h):
+            k, ox, oy = frame(w, h); ink = area.get_color(); tint = Gdk.RGBA(); tint.parse(APP.accent)
+            for s in sorted(on, key=lambda s: s is drag.get("s")):
+                sw, sh = extent(s); held = s is drag.get("s"); x, y = ox + s["x"] * k + (drag["x"] if held else 0), oy + s["y"] * k + (drag["y"] if held else 0); sw, sh, r = sw * k - 4, sh * k - 4, 7
+                c.new_sub_path()
+                for cx, cy, a in ((x + sw - r, y + r, -90), (x + sw - r, y + sh - r, 0), (x + r, y + sh - r, 90), (x + r, y + r, 180)): c.arc(cx, cy, r, a * 3.14159 / 180, (a + 90) * 3.14159 / 180)
+                c.close_path(); c.set_source_rgba(tint.red, tint.green, tint.blue, .45 if held else .22); c.fill_preserve(); c.set_source_rgba(tint.red, tint.green, tint.blue, 1); c.set_line_width(2); c.stroke()
+                c.set_source_rgba(ink.red, ink.green, ink.blue, 1); c.select_font_face("Inter")
+                for text, size, down in ((s["label"], 12, -3), (f"{s['w']} × {s['h']}", 10, 13)):
+                    c.set_font_size(size); e = c.text_extents(text)
+                    if e.width < sw - 8: c.move_to(x + (sw - e.width) / 2, y + sh / 2 + down); c.show_text(text)
+        area.set_draw_func(draw)
+        def begin(_, x, y):
+            k, ox, oy = frame(area.get_width(), area.get_height())
+            for s in on:
+                if 0 <= x - ox - s["x"] * k <= extent(s)[0] * k and 0 <= y - oy - s["y"] * k <= extent(s)[1] * k: drag.update(s=s, x=0, y=0, k=k)
+        def move(_, x, y):
+            if drag: drag.update(x=x, y=y); area.queue_draw()
+        def end(_, x, y):
+            if not drag: return
+            s, k = drag["s"], drag["k"]; far = abs(x) + abs(y) > 8
+            if far: background(lambda: change(s, dict(x=round(s["x"] + x / k), y=round(s["y"] + y / k))), lambda ok: ok or (drag.clear(), area.queue_draw()))
+            else: drag.clear(); area.queue_draw()
+        g.connect("drag-begin", begin); g.connect("drag-update", move); g.connect("drag-end", end); area.add_controller(g)
+        return area
+    def fill():
+        for g in groups: p.remove(g)
+        groups.clear(); now[:] = screens(); on = [s for s in now if s["on"]]
+        if not now: groups.append(p.group()); p.row("This desktop does not tell which screens are connected"); return
+        if len(on) > 1:
+            groups.append(p.group("Where they stand", "Drag a screen to its place on your desk")); p.box.add(picture()); groups.append(p.group())
+            for s in on[1:]:
+                places = {"left": f"Left of {on[0]['label']}", "right": f"Right of {on[0]['label']}", "above": f"Above {on[0]['label']}", "below": f"Below {on[0]['label']}"}
+                def stand(v, s=s, a=on[0]): t = dict(s, x=a["x"], y=a["y"]); beside(t, a, v); return change(s, dict(x=t["x"], y=t["y"]))
+                p.choice(s["label"], "", places, side(s, on[0])[0], stand)
+        for s in now:
+            groups.append(p.group(s["label"], s["note"]))
+            if len(now) > 1: p.switch("Use this screen", "", s["on"], lambda on, s=s: change(s, on=on))
+            if not s["on"]: continue
+            sizes = sorted({m[:2] for m in s["modes"] if min(m[:2]) >= 600} | {(s["w"], s["h"])}, reverse=True); rate = lambda hz: f"{hz:.2f}".rstrip("0").rstrip(".") + " Hz"
+            def size(v, s=s):
+                w, h = map(int, v.split("x")); fits = [m[2] for m in s["modes"] if m[:2] == (w, h)]; return change(s, w=w, h=h, hz=s["best"][2] if s["best"][:2] == (w, h) else max(fits))
+            p.choice("Resolution", "", {f"{w}x{h}": f"{w} × {h}" + (" (best)" if (w, h) == s["best"][:2] else "") for w, h in sizes}, f"{s['w']}x{s['h']}", size)
+            rates = {str(m[2]): rate(m[2]) for m in sorted(s["modes"], reverse=True) if m[:2] == (s["w"], s["h"])}
+            if len(rates) > 1: p.choice("Refresh rate", "Pictures per second. More is smoother and needs more power", rates, str(s["hz"]), lambda v, s=s: change(s, hz=float(v)))
+            z = {str(f): f"{f:.0%}" for f in zooms(s) + [s["scale"]] * (s["scale"] not in zooms(s))}
+            if len(z) > 1: p.choice("Size of everything", "Text, windows and buttons", z, str(s["scale"]), lambda v, s=s: change(s, scale=float(v)))
+            p.choice("Direction", "", {"normal": "Normal", "90": "On its side", "270": "On its other side", "180": "Upside down"}, s["turn"], lambda v, s=s: change(s, turn=v))
+        groups.append(p.group("In the evening")); p.switch("Night light", "Warmer colours from 20:00 to 6:30", (CFG / "night-light").exists(), lambda on: look("night", "on" if on else "off"))
+    fill(); Gdk.Display.get_default().get_monitors().connect("items-changed", lambda *_: GLib.timeout_add(900, lambda: fill() and False))
+    return p
+
+
+SWITCH = {"grp:alt_shift_toggle": "Alt + Shift", "grp:ctrl_shift_toggle": "Ctrl + Shift", "grp:caps_toggle": "Caps Lock", "grp:toggle": "Right Alt", "grp:rctrl_toggle": "Right Ctrl", "grp:menu_toggle": "Menu key"}
+CAPS = {"": "Caps Lock", "caps:escape": "Escape", "caps:ctrl_modifier": "Ctrl", "caps:none": "Nothing"}
+
+
+def layouts():
+    """{(layout, variant): name} of every keyboard the desktops know."""
+    names = {}; part = ""
+    for l in read("/usr/share/X11/xkb/rules/evdev.lst").splitlines():
+        key, _, name = l.strip().partition(" "); name = name.strip()
+        if l.startswith("!"): part = name
+        elif part == "layout" and key != "custom": names[key, ""] = name
+        elif part == "variant": base, _, name = name.partition(": "); names[base, key] = name
+    return names
+
+
+def pick_layout(title, first, done):
+    """A list with a search field. `first`: an extra line at the top (or None), which gives None."""
+    names = layouts(); keys = sorted(names, key=lambda k: names[k].lower()); lines = {names[k]: k for k in reversed(keys)}
+    for k in keys:
+        if lines[names[k]] != k: lines[f"{names[k]} [{' '.join(k).strip()}]"] = k
+    def fitting(t): return ([first] if first and not t else []) + sorted((n for n in lines if t in n.lower()), key=lambda n: (not n.lower().startswith(t), n.lower()))
+    make = Gtk.SignalListItemFactory(); make.connect("setup", lambda _, i: i.set_child(Gtk.Label(xalign=0, margin_top=9, margin_bottom=9, margin_start=6, ellipsize=3))); make.connect("bind", lambda _, i: i.get_child().set_label(i.get_item().get_string()))
+    model = Gtk.StringList.new(fitting("")); view = Gtk.ListView(model=Gtk.NoSelection(model=model), factory=make, single_click_activate=True)
+    find = Gtk.SearchEntry(placeholder_text="German, Dvorak, …", margin_start=12, margin_end=12, margin_bottom=8); find.connect("search-changed", lambda e: model.splice(0, model.get_n_items(), fitting(e.get_text().strip().lower())))
+    d = Adw.Dialog(title=title, content_width=420, content_height=520); tv = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=view)); tv.add_top_bar(Adw.HeaderBar()); tv.add_top_bar(find); d.set_child(tv); d.set_focus(find)
+    def chosen(i):
+        if i < model.get_n_items(): name = model.get_item(i).get_string(); d.close(); done(lines.get(name))
+    view.connect("activate", lambda _, i: chosen(i)); find.connect("activate", lambda _: chosen(0)); d.present(APP.win)
+
+
+def keyboard_page():
+    p = Page("Keyboard", "input-keyboard-symbolic"); groups = []; names = layouts()
+    def live(): return subprocess.run(["/usr/local/lib/margay-keyboard", "live"], capture_output=True).returncode == 0
+    def use(keys, options):
+        """The system's setting, so the login screen follows. Then the desktop that is running."""
+        options = [o for o in options if len(keys) > 1 or not o.startswith("grp:")]
+        if len(keys) > 1 and not any(o.startswith("grp:") for o in options): options.append("grp:alt_shift_toggle")
+        if "grp:caps_toggle" in options: options = [o for o in options if not o.startswith("caps:")]
+        ok = admin("keyboard", ",".join(k for k, _ in keys), ",".join(v for _, v in keys) if any(v for _, v in keys) else "", ",".join(options)) and live(); GLib.idle_add(lambda: fill() and False); return ok
+    def fill():
+        for g in groups: p.remove(g)
+        groups.clear(); got = dict(re.findall(r'Option\s+"Xkb(\w+)"\s+"([^"]*)"', read("/etc/X11/xorg.conf.d/00-keyboard.conf"))); lay = (got.get("Layout") or "us").split(",")
+        keys = list(zip(lay, got.get("Variant", "").split(",") + [""] * len(lay)))[:2]; options = [o for o in got.get("Options", "").split(",") if o]; title = lambda k: names.get(k) or " ".join(k).strip()
+        groups.append(p.group("Layout", "For the desktop and the login screen"))
+        def first(k):
+            def work():
+                # without Latin letters nobody could type the login name: English stays on as the first one
+                if "U+0061" in out("ckbcomp", "-layout", k[0], "-variant", k[1], timeout=30): return use([k] + [o for o in keys[1:] if o != k], options)
+                GLib.idle_add(lambda: APP.toast("English stays on next to it, for names and passwords")); return use([("us", ""), k], options)
+            background(work, lambda ok: ok or APP.toast("That was not changed"))
+        p.button("Keyboard", title(keys[0]), "Change", lambda: pick_layout("Keyboard", None, first))
+        def second(k): background(lambda: use(keys[:1] + ([k] if k and k != keys[0] else []), options), lambda ok: ok or APP.toast("That was not changed"))
+        p.button("Second keyboard", title(keys[1]) if len(keys) > 1 else "None", "Change", lambda: pick_layout("Second keyboard", "None", second))
+        def swap(prefix, v): return use(keys, [o for o in options if not o.startswith(prefix)] + [v] * bool(v))
+        if len(keys) > 1:
+            now = next((o for o in options if o.startswith("grp:")), "grp:alt_shift_toggle")
+            p.choice("Change between the two with", "", SWITCH if now in SWITCH else {**SWITCH, now: now[4:]}, now, lambda v: swap("grp:", v))
+        if "grp:caps_toggle" not in options: p.choice("The Caps Lock key is", "", CAPS, next((o for o in options if o in CAPS), ""), lambda v: swap("caps:", v))
+        p.box.add(Adw.EntryRow(title="Try it here"))
+        if Path("/crypto_keyfile.bin").exists(): p.row("Disk password at startup", "Not affected: press the same keys as before", icon="changes-prevent-symbolic")
+        mine = CFG / "key-repeat"; delay, rate = (read(mine).split() + ["600", "25"])[:2] if len(read(mine).split()) == 2 else ("600", "25")
+        def repeat(d, r): CFG.mkdir(parents=True, exist_ok=True); mine.write_text(f"{d} {r}\n"); ok = live(); GLib.idle_add(lambda: fill() and False); return ok
+        groups.append(p.group("Holding a key down"))
+        p.choice("It repeats after", "", {"200": "0.2 seconds", "300": "0.3 seconds", "400": "0.4 seconds", "600": "0.6 seconds", "1000": "1 second"}, delay, lambda v: repeat(v, rate))
+        p.choice("Speed", "", {"15": "Slow", "25": "Normal", "40": "Fast", "60": "Very fast"}, rate, lambda v: repeat(delay, v))
+    fill(); return p
+
+
 
 def shortcuts_page():
-    p = Page("Shortcuts", "input-keyboard-symbolic"); groups = []
+    p = Page("Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic"); groups = []
 
     def run(*args):
         r = subprocess.run(["margay-keys", *args], capture_output=True, text=True); text = r.stdout.strip()
@@ -363,9 +614,8 @@ def network_page():
 
 
 def power_page():
-    p = Page("Screen and power", "battery-good-symbolic")
-    p.group("Screen")
-    p.switch("Night light", "Warmer colours from 20:00 to 6:30", (CFG / "night-light").exists(), lambda on: look("night", "on" if on else "off"))
+    p = Page("Power", "battery-good-symbolic")
+    p.group("When you are away")
     idle = HOME / ".config/hypr/hypridle.conf"; m = re.search(r"timeout = (\d+)", read(idle)); mins = str(int(m[1]) // 60) if m else "10"
     def lock(v):
         t = idle.read_text(); n = [int(v) * 60, int(v) * 60 + 60] if v != "0" else [10**7, 10**7]; it = iter(n)
@@ -472,8 +722,9 @@ def about_page():
     return p
 
 
-PAGES = [("look", look_page), ("desktop", desktop_page), ("shortcuts", shortcuts_page), ("network", network_page), ("power", power_page), ("privacy", privacy_page), ("apps", apps_page), ("updates", updates_page), ("about", about_page)]
-TITLES = {"look": ("Look", "preferences-desktop-appearance-symbolic"), "desktop": ("Desktop", "video-display-symbolic"), "shortcuts": ("Shortcuts", "input-keyboard-symbolic"), "network": ("Network, Bluetooth, sound", "network-wireless-symbolic"), "power": ("Screen and power", "battery-good-symbolic"),
+PAGES = [("look", look_page), ("desktop", desktop_page), ("screens", screens_page), ("keyboard", keyboard_page), ("shortcuts", shortcuts_page), ("network", network_page), ("power", power_page), ("privacy", privacy_page), ("apps", apps_page), ("updates", updates_page), ("about", about_page)]
+TITLES = {"look": ("Look", "preferences-desktop-appearance-symbolic"), "desktop": ("Desktop", "view-grid-symbolic"), "screens": ("Screens", "video-display-symbolic"), "keyboard": ("Keyboard", "input-keyboard-symbolic"),
+          "shortcuts": ("Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic"), "network": ("Network, Bluetooth, sound", "network-wireless-symbolic"), "power": ("Power", "battery-good-symbolic"),
           "privacy": ("Privacy and security", "security-high-symbolic"), "apps": ("Apps and coding", "applications-engineering-symbolic"), "updates": ("Updates and undo", "software-update-available-symbolic"), "about": ("About", "help-about-symbolic")}
 
 
@@ -503,7 +754,7 @@ class App(Adw.Application):
         self.stack.set_visible_child_name(key); self.content.set_title(TITLES[key][0])
 
     def recolour(self):
-        c = (json.loads(out("margay-look", "show") or "{}")).get("accent_now", "E5A63F"); self.css.load_from_string(f":root {{ --accent-bg-color: #{c}; --accent-color: #{c}; --accent-fg-color: #100E0B; }}")
+        c = (json.loads(out("margay-look", "show") or "{}")).get("accent_now", "E5A63F"); self.accent = "#" + c; self.css.load_from_string(f":root {{ --accent-bg-color: #{c}; --accent-color: #{c}; --accent-fg-color: #100E0B; }}")
 
     def toast(self, text): self.toasts.add_toast(Adw.Toast(title=text, timeout=4))
 

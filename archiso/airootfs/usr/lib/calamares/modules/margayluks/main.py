@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Calamares job: passwords that can be typed the same way everywhere, before and after the desktop starts.
 
-Login screen: it gets the keyboard layout chosen in the installer (see console_keys).
+Login screen: it gets the keyboard layout chosen in the installer (see /usr/local/lib/margay-console-keys).
 
 Disk password: GRUB asks for it. cryptsetup's own settings (1 GB of memory, 4 threads) take GRUB 5-8 s and may
 not fit on small computers, so the key is made again with 256 MB (128 MB on slow ones): 1-3 s.
@@ -9,8 +9,6 @@ GRUB also only knows the US keyboard. For other layouts a second key is added: t
 give on a US keyboard, so the password can be typed the way it was chosen.
 """
 import ctypes as C
-import gzip
-import os
 import re
 import subprocess
 import time
@@ -28,37 +26,6 @@ def cryptsetup(*args, secret=None):
     if r.returncode:
         warning(f"margayluks: cryptsetup {args[0]}: {r.stderr.decode(errors='replace').strip()}")
     return r.returncode == 0
-
-
-def console_keys(root):
-    """Give the text screen, where people log in, exactly the keyboard the desktop has.
-
-    The ready-made console tables differ from it or do not exist: "de" types a backslash with the ß key, so a password
-    chosen in the installer could not be typed at the login screen. A second layout (us and ru) also works the same way
-    there: Alt+Shift switches.
-    """
-    with open(root + "/etc/X11/xorg.conf.d/00-keyboard.conf") as f:
-        chosen = dict(re.findall(r'Option\s+"Xkb(\w+)"\s+"([^"]*)"', f.read()))
-    layout, variant, options = (chosen.get(k, "") for k in ("Layout", "Variant", "Options"))
-    if layout in ("", "us") and not variant:
-        return
-    made = subprocess.run(["ckbcomp", "-model", "pc105", "-layout", layout, "-variant", variant, "-option", options],
-                          capture_output=True, timeout=60)
-    if made.returncode or b"U+0061" not in made.stdout:  # no Latin letters: the login name could not be typed
-        warning(f"margayluks: no console table from {layout} {variant}: {made.stderr.decode(errors='replace').strip()[:200]}")
-        return
-    table = root + "/usr/share/kbd/keymaps/margay.map.gz"
-    with gzip.open(table, "wb") as f:
-        f.write(made.stdout)
-    if subprocess.run(["loadkeys", "--parse", "--unicode", table], capture_output=True, timeout=60).returncode:
-        warning("margayluks: loadkeys does not understand the console table")
-        os.remove(table)
-        return
-    conf = root + "/etc/vconsole.conf"
-    with open(conf) as f:
-        lines = [line.rstrip("\n") for line in f if not line.startswith("KEYMAP=")]
-    with open(conf, "w") as f:
-        f.write("\n".join(lines + ["KEYMAP=margay"]) + "\n")
 
 
 def us_typing(text, layout, variant):
@@ -96,10 +63,9 @@ def us_typing(text, layout, variant):
 def run():
     gs = libcalamares.globalstorage
     root = gs.value("rootMountPoint")
-    try:
-        console_keys(root)
-    except Exception as e:
-        warning(f"margayluks: {e!r}")
+    keys = subprocess.run(["/usr/local/lib/margay-console-keys", root], capture_output=True, text=True)
+    if keys.returncode:
+        warning(f"margayluks: {keys.stderr.strip()[:300]}")
     done = set()
     for part in gs.value("partitions") or []:
         password, device = part.get("luksPassphrase"), part.get("device")

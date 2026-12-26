@@ -9,6 +9,8 @@ include /etc/sway/config.d/*
 ### Look
 font pango:Inter 10
 output * bg /usr/share/backgrounds/margay/default.jpg fill #0E0D0C
+# Settings > Screens (kanshi sets them up, this keeps them after a reload)
+include $XDG_RUNTIME_DIR/margay-screens.sway
 seat * xcursor_theme Bibata-Modern-Classic 24
 
 default_border pixel 2
@@ -22,8 +24,8 @@ client.unfocused        #33281f #0E0D0C #B8A78D #33281f   #33281f
 client.urgent           #FF6154 #1E1713 #F3E6CF #FF6154   #FF6154
 
 ### Input
-# Keyboard layout: margay-session passes on the one picked in the installer.
-# Override here with: input type:keyboard xkb_layout us
+# Layout and key repeat: Settings > Keyboard. Your own go below this line: input type:keyboard xkb_layout us
+include $XDG_RUNTIME_DIR/margay-keyboard.sway
 input type:touchpad {
     tap enabled
     natural_scroll enabled
@@ -33,6 +35,7 @@ focus_follows_mouse yes
 
 ### Autostart
 exec margay-autostart sway
+exec_always /usr/local/lib/margay-screens
 
 # never lock while something is in full screen (video, games)
 for_window [app_id=".*"] inhibit_idle fullscreen

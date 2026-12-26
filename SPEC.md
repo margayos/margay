@@ -25,6 +25,7 @@ Arch-based, rolling, built with **archiso**. Tagline: *"Sharp. Light. Yours."*
 | Bar/UI | waybar, fuzzel (launcher), mako (notifications), swaylock/hyprlock, hypridle, swaybg, polkit-gnome, grim+slurp, wl-clipboard, cliphist |
 | Apps | foot (terminal), Thunar, mpv, imv, zathura, Firefox (hardened prefs + uBlock Origin), pavucontrol, blueman; Wi-Fi is a page in our Settings (libnm), nm-connection-editor does VPN and details |
 | Settings | `margay-settings` (GTK 4), which calls small commands: `margay-look`, `margay-admin` (root, through polkit), `margay-update`, `margay-app`, `margay-tools`, `margay-screen` |
+| Screens and keyboard | One way for all three desktops. Screens: kanshi carries out what *Settings > Screens* saved, `wlr-randr` only reads (Hyprland listens to one program at a time). Keyboard: the system's own setting (`localectl`), read again at every reload; `ckbcomp` turns it into the login screen's table |
 | Audio | pipewire + wireplumber |
 | Shell | zsh + starship + zsh-autosuggestions + zsh-syntax-highlighting |
 | Dev | git, base-devel, gcc, clang, python, nodejs, npm, rust, podman, distrobox, uv, tmux, flatpak (+Flathub). Coding agents installed per user, without root: `margay-tools`; boxed with bubblewrap: `margay-agent` |
