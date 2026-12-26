@@ -2,7 +2,7 @@
 # Settings files under /etc are marked as backup: your own changes to them survive an update.
 pkgname=margay-system
 pkgver=2026.12.25
-pkgrel=6
+pkgrel=7
 pkgdesc="MargayOS: settings, tools and look"
 arch=(any)
 url=https://github.com/margayos/margay

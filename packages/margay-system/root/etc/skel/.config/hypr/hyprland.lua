@@ -6,8 +6,21 @@
 local home = os.getenv("HOME")
 
 ---- MONITORS ----
--- Settings > Screens sets up each screen (through kanshi) and wins over this line.
-hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+-- Settings > Screens sets up each screen (through kanshi) and wins over these lines.
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+-- until then: a size that fits the screen, also when one is plugged in
+local size = loadfile((os.getenv("XDG_RUNTIME_DIR") or "") .. "/margay-screens.lua")
+if size then size() end
+hl.on("monitor.added", function() hl.exec_cmd("/usr/local/lib/margay-screens plugged") end)
+-- X11 programs (Steam, many games): sharp and in the screen's own resolution, unless that would make them tiny
+local sharp
+local function x11()
+    local most = 1
+    for _, m in ipairs(hl.get_monitors()) do most = math.max(most, m.scale) end
+    if sharp ~= (most < 1.6) then sharp = most < 1.6; hl.config({ xwayland = { force_zero_scaling = sharp } }) end
+end
+x11()
+hl.on("monitor.layout_changed", x11)
 
 ---- ENVIRONMENT ----
 -- Bibata if installed, otherwise Adwaita.

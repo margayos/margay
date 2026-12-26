@@ -1,9 +1,37 @@
 #!/bin/sh
 # The settings of Settings > Screens. kanshi carries them out in every desktop, also when a screen is plugged in.
+#   margay-screens start  before the desktop starts: how large things are on screens you have not set up yet. "plugged": the
+#                         same for a screen that was plugged in just now (Hyprland only, the others start it at 100%)
 #   margay-screens        at login: what was saved. Also after a reload of Sway, which forgets screens that are off
 #   margay-screens try    what Settings is trying out. Exit status 1: a screen refused it
 #   margay-screens note   (from kanshi) write down the result for Sway, so that a reload changes nothing
 saved="$HOME/.config/margay/screens.conf"; now="${XDG_RUNTIME_DIR:?}/margay-screens"
+if [ "$1" = start ] || [ "$1" = plugged ]; then
+    # From the dots per inch, with the same steps as zooms() in Settings. Hyprland's own choice makes most laptops too big
+    # (150% on 13 to 16 inches Full HD) and projectors that tell no size huge; Sway and easy mode have none.
+    if [ "$1" = start ]; then rm -f "$now".*; else rm -f "$now.first" "$now.lua"; fi
+    for c in /sys/class/drm/card*-*; do
+        read -r mode 2>/dev/null < "$c/modes" || continue # nothing plugged in
+        name=${c##*/card}; echo "${name#*-}" "$mode" $(od -An -v -tu1 -j66 -N3 "$c/edid" 2>/dev/null)
+    done | awk -v to="$now" -v start="$([ "$1" = start ] && echo 1)" '
+        function off(z, from) { return z < from ? from - z : z - from }
+        { split($2, px, "x"); w = px[1] + 0; h = px[2] + 0; long = w > h ? w : h; short = w > h ? h : w
+          mw = $3 + 256 * int($5 / 16); mh = $4 + 256 * ($5 % 16)
+          if (!w || !h) next
+          inch = sqrt(mw * mw + mh * mh) / 25.4
+          if (inch < 5 || mw == 160) want = short < 2000 ? 1 : 2 # no size, or a made-up one: projectors, televisions, virtual machines
+          else want = sqrt(w * w + h * h) / inch / (inch < 20 ? 130 : 110) # small screens are closer to the eye
+          best = last = 1; steps = split("1.25 1.5 1.75 2 2.5 3", step, " ")
+          for (i = 1; i <= steps; i++) {
+              z = 0; for (k = 120; k <= 360; k++) if (w * 120 % k == 0 && h * 120 % k == 0 && off(k / 120, step[i]) < off(z, step[i])) z = k / 120
+              if (off(z, step[i]) >= .14 || z <= last * 1.06 || long / z < 1280 || short / z < 800) continue # leaves room for the installer
+              last = z; if (off(z, want) < off(best, want)) best = z
+          }
+          print $1, best > (to ".first"); if (start) printf "output \"%s\" scale %s\n", $1, best > (to ".sway")
+          printf "hl.monitor({ output = \"%s\", mode = \"preferred\", position = \"auto\", scale = %s })\n", $1, best > (to ".lua") }'
+    [ "$1" = start ] || hyprctl eval "$(cat "$now.lua")"
+    exit
+fi
 if [ "$1" = note ]; then
     [ -z "$SWAYSOCK" ] || wlr-randr --json | python3 -Ic '
 import json, sys
@@ -16,7 +44,13 @@ for o in json.load(sys.stdin):
     exit
 fi
 if pgrep -x -U "$(id -u)" kanshi >/dev/null; then kanshictl reload; exit; fi
-[ "$1" = try ] || { [ -s "$saved" ] && cp "$saved" "$now.conf"; } || exit 0
+if [ "$1" != try ]; then
+    if [ -s "$saved" ]; then cp "$saved" "$now.conf"
+    else # easy mode has no file for the size at the start
+        if [ -n "$LABWC_PID" ] && [ -s "$now.first" ]; then while read -r name size; do wlr-randr --output "$name" --scale "$size"; done < "$now.first"; fi
+        exit 0
+    fi
+fi
 setsid -f systemd-cat -t kanshi kanshi -c "$now.conf"
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
     sleep .2; kanshictl status 2>/dev/null | grep -q '^Current profile: [^(]' && exit 0

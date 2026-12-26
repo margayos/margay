@@ -19,6 +19,9 @@ An installed MargayOS gets every update as it comes. A release is a new download
   your desk. A change goes back by itself after 15 seconds unless you confirm it.
 - *Settings > Keyboard*: the layout, a second layout and the keys to switch, what Caps Lock does, and how fast a held key
   repeats. The login screen follows.
+- Everything comes up at a size that fits the screen, for example 125% on a 14 inch laptop. Before, Hyprland made most
+  laptops too big and some projectors huge, and Sway and easy mode left everything tiny on very fine screens.
+- Hyprland: X11 programs such as Steam are sharp at 125% and 150%, and full-screen games get the screen's real resolution.
 - The installer's last page explains the blue screen that Secure Boot shows after the restart.
 - The Summary page lists every choice you made, and long texts are no longer cut off.
 - `margay-rollback` shows a short, readable list of undo points.
