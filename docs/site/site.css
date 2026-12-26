@@ -59,7 +59,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .m3,.m4{background:var(--raised);border-radius:16px;padding:18px 22px;font:15px/1.65 Mono,monospace;white-space:pre-line;width:100%}.say em{font-style:normal;color:var(--accent)}
 .z{position:absolute;right:4%;top:2%;font:clamp(26px,4vw,54px) Dela,sans-serif;color:var(--accent);opacity:0;transition:opacity .3s}
 .z+.z{right:-3%;top:-9%;font-size:clamp(34px,5.4vw,74px)}.stage[data-on=asleep] .z{opacity:1;animation:z 4s ease-in-out infinite}.stage[data-on=asleep] .z+.z{animation-delay:.6s}
-@keyframes drop{from{transform:translateY(-100%)}}@keyframes z{50%{transform:translateY(-9px) rotate(7deg)}}
+@keyframes z{50%{transform:translateY(-9px) rotate(7deg)}}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;background:var(--accent);color:var(--night);margin-inline:calc(-1*var(--gut));padding:22px max(5vw - 20px,4px,calc((100vw - 1240px)/2 - 20px)) 26px;position:relative}
 .tabs button{display:flex;flex-direction:column;justify-content:flex-start;width:100%;height:100%;padding:16px 20px 18px;border-radius:14px;transition:background .25s,color .25s}
 .tabs b{display:block;font-size:21px;line-height:1.3;margin-bottom:4px}.tabs span{font-weight:500;font-size:16px;line-height:1.45;display:block}
@@ -241,10 +241,16 @@ footer p{margin-top:40px;font-weight:500;max-width:none}footer :focus-visible{ou
  .hero h1{font-size:min(13.6vw,96px)}.hero{padding-block:36px 40px}.hero p{max-width:none}
 }
 @media(max-width:900px){
- .links:not(:popover-open){display:none}.menu{display:block;min-height:42px;padding:0 14px;border-radius:10px;background:var(--ctl)}
- .links:popover-open{position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;display:flex;flex-direction:column;gap:0;padding:78px max(5vw,20px) 0;background:var(--accent);color:var(--night);font:34px/1.15 Dela,sans-serif;overflow:clip auto;scrollbar-width:none;animation:drop .35s cubic-bezier(.2,1,.4,1)}
- .links:popover-open .close{display:block;position:absolute;right:max(5vw,20px);top:17px;font:600 16px Inter,sans-serif;min-height:42px;padding:0 14px;border-radius:10px;background:var(--night);color:var(--bone)}
- .links:popover-open .cat{display:block;--hole:var(--accent);color:var(--night);width:min(58vw,300px);margin:auto 0 -1px auto;flex:none}.links:popover-open [aria-current]{text-decoration-color:var(--night)}.links :focus-visible{outline-color:var(--night)}
+ @supports selector(:popover-open){
+ .menu{display:block;min-height:42px;padding:0 14px;border-radius:10px;background:var(--ctl)}
+ /* the menu comes down from the top; page.js adds .leaving, which keeps it on screen while it goes back up */
+ .links{position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;display:none;transform:translateY(-100%);flex-direction:column;gap:0;padding:78px max(5vw,20px) 0;background:var(--accent);color:var(--night);font:34px/1.15 Dela,sans-serif;overflow:clip auto;scrollbar-width:none}
+ .links:popover-open{display:flex;transform:none;transition:transform .35s cubic-bezier(.2,1,.4,1)}
+ @starting-style{.links:popover-open{transform:translateY(-100%)}}
+ .links.leaving{display:flex;transition:transform .3s cubic-bezier(.6,0,.8,.4);pointer-events:none}
+ .links .close{display:block;position:absolute;right:max(5vw,20px);top:17px;font:600 16px Inter,sans-serif;min-height:42px;padding:0 14px;border-radius:10px;background:var(--night);color:var(--bone)}
+ .links .cat{display:block;--hole:var(--accent);color:var(--night);width:min(58vw,300px);margin:auto 0 -1px auto;flex:none}.top .links [aria-current]{text-decoration-color:var(--night)}.links :focus-visible{outline-color:var(--night)}
+ }
  .open{grid-template-columns:minmax(0,1fr);min-height:0}.words{padding-bottom:20px}.open .lead{max-width:none}.trick{width:min(100%,400px);margin-inline:auto}.trick{padding-inline:4%}.tilt{padding-inline:9%}.trick.hang{order:-1}.trick.hang+.words,.hang~.words{padding-top:12px}
  .guide,article,.split{grid-template-columns:minmax(0,1fr)}.toc,.when{position:static}.toc{background:var(--raised);border-radius:14px;padding:16px 20px}.toc summary{cursor:pointer;margin:0}.toc[open] summary{margin-bottom:8px}
  .steps.four{grid-template-columns:repeat(2,minmax(0,1fr))}.three{grid-template-columns:minmax(0,1fr)}

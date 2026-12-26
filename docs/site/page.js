@@ -32,6 +32,10 @@ if (!calm) setInterval(() => {
   if (performance.now() - mouse.at > 4000) followers.forEach(c => seen.has(c) && turn(c, Math.random() * 14 - 7, Math.random() * 5 - 2.5))
 }, 2300)
 
+/* ---------- the menu on phones slides away when it is closed ---------- */
+{ const m = $('#links'); let timer
+  m?.addEventListener('beforetoggle', e => { clearTimeout(timer); const out = e.newState === 'closed'; m.classList.toggle('leaving', out); if (out) timer = after(400, () => m.classList.remove('leaving')) }) }
+
 /* ---------- opening: the painting, spot by spot ---------- */
 const still = () => root.classList.add('still')
 let paint = () => {}
