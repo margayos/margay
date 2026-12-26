@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Builds the website: each page in pages/, inside the shared parts in parts/, becomes a file in docs/site.
    Run it after changing a page, a part, docs/install.md, docs/using.md, CHANGELOG.md, download.json, the shortcuts or
-   the app list. site.css and page.js are edited in place in docs/site. It stops if a link leads nowhere.
+   the app list. site.css and page.js are edited in place in docs/site: run it after that too, because the pages name
+   the version they need, so that nobody gets a new page with an old saved script. It stops if a link leads nowhere.
 
    A page starts with a comment holding its title and description. Inside it can use:
      <!--cat mood=happy cls=f-->    the cat (tag=g inside another drawing)
      <!--guide docs/using.md-->     a guide, with its table of contents
      <!--if release-->..<!--else-->..<!--end-->   depends on "version" in download.json
      <!--if shots-->..<!--end-->    only when there are screenshots (add_shots.py brings them in)"""
-import html, json, re, sys
+import hashlib, html, json, re, sys
 from pathlib import Path
 here = Path(__file__).resolve().parent; top = here.parents[1]; out = Path(sys.argv[1]) if len(sys.argv) > 1 else top/"docs/site"
 sys.path.insert(0, str(here.parent))
@@ -158,5 +159,8 @@ for name, s in pages.items():
         if file not in pages and not (top/"docs/site"/file).exists() or anchor and anchor not in ids(pages.get(file, "")): bad.append(f"{name}: {u}")
     bad += [f"{name}: {x}" for x in re.findall(r"\{\{.*?\}\}|<!--[A-Za-z].*?-->|Margay Linux", s)]
 if bad: sys.exit("Not written:\n  " + "\n  ".join(bad))
+for f in ("site.css", "page.js"):
+    v = hashlib.sha256((top/"docs/site"/f).read_bytes()).hexdigest()[:8]
+    pages = {n: s.replace(f'{f}"', f'{f}?v={v}"') for n, s in pages.items()}
 out.mkdir(exist_ok=True)
 for name, s in pages.items(): (out/name).write_text(s); print(f"{name:15}{len(s)//1024:4} KB")

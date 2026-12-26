@@ -37,10 +37,22 @@ if (!calm) setInterval(() => {
   m?.addEventListener('beforetoggle', e => { clearTimeout(timer); const out = e.newState === 'closed'; m.classList.toggle('leaving', out); if (out) timer = after(400, () => m.classList.remove('leaving')) }) }
 
 /* ---------- opening: the painting, spot by spot ---------- */
-const still = () => root.classList.add('still')
-let paint = () => {}
+// The art comes in four sizes: 1 is 1920 pixels wide, made by make_spots.py. The screen gets the smallest one that looks sharp on it.
+// A bigger window or a sharper screen fetches a bigger one, and the spots change to it while they move
+const ART = [.75, 1, 1.5, 2], art = $('.art')
+const phone = () => matchMedia('(max-width: 1040px)').matches
+const zoom = () => { const w = art.clientWidth, h = art.clientHeight; return phone() ? Math.max(w, h) / 990 : Math.max(w / 1920, h / 1080) }   // page pixels for each pixel of size 1
+const dots = () => Math.min(devicePixelRatio || 1, Math.sqrt(8.3e6 / (art.clientWidth * art.clientHeight || 1)))                                  // screen pixels for each page pixel; no more in all than 4K has
+const still = () => { root.classList.add('still'); const n = $('.art noscript'); if (n) n.outerHTML = n.textContent }                             // the picture is fetched only when it is needed
+let paint = () => {}, put, wanted = 0
+const fetchArt = () => {
+  const need = zoom() * dots() * .84, size = ART.find(a => a >= need) ?? 2   // up to a fifth too small doesn't show
+  if (size <= wanted) return; wanted = size
+  const s = document.createElement('script'); s.src = `art/spots-${size}.js`; s.onerror = () => put || still(); document.head.append(s)
+}
 window.SPOTS = s => {
-  const head = $('.opening'), art = $('.art'), cv = document.createElement('canvas')
+  if (put) return put(s)
+  const head = $('.opening'), cv = document.createElement('canvas')
   const gl = cv.getContext('webgl', { antialias: false, powerPreference: 'low-power' })
   if (!gl) return still()
   const shader = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); gl.attachShader(prog, o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)) }
@@ -86,16 +98,14 @@ window.SPOTS = s => {
   let W, H, fit, from, to, gone = 0, time = 0, arrive = 0, prev = 0, visible = true, asked = 0, odd = 0
   const p = { x: 1500, y: 575, z: 0, tx: 1500, ty: 575, on: 0 }, wave = { x: 0, y: 0, t: -1 }
   const size = () => {
-    W = art.clientWidth; H = art.clientHeight; const r = Math.min(devicePixelRatio || 1, 2)
+    W = art.clientWidth; H = art.clientHeight; const r = dots(), k = zoom(), top = art.getBoundingClientRect().top + scrollY
     cv.width = W * r; cv.height = H * r; gl.viewport(0, 0, cv.width, cv.height)
     // the same crop as the still picture has
-    const phone = matchMedia('(max-width: 1040px)').matches, top = art.getBoundingClientRect().top + scrollY
-    if (phone) { const k = Math.max(W, H) / 990; fit = [k, (W - 990 * k) / 2 - 930 * k, (H - 990 * k) / 2 - 90 * k] }
-    else { const k = Math.max(W / 1920, H / 1080); fit = [k, W - 1920 * k, (H - 1080 * k) * .6] }
+    fit = phone() ? [k, (W - 990 * k) / 2 - 930 * k, (H - 990 * k) / 2 - 90 * k] : [k, W - 1920 * k, (H - 1080 * k) * .6];
     // where the page is scrolled to when the spots start to blow away, and when the last one has gone.
     // Phones have the text above the art, so there it starts later and goes on until the art has left the screen
-    [from, to] = phone ? [top - innerHeight * .3, top + H] : [H * .076, H * 1.026]; gl.uniform1f(un.K, phone ? 1 : 0)
-    ask()
+    [from, to] = phone() ? [top - innerHeight * .3, top + H] : [H * .076, H * 1.026]; gl.uniform1f(un.K, phone() ? 1 : 0)
+    fetchArt(); ask()
   }
   const ask = () => { asked ||= requestAnimationFrame(frame) }
   const frame = now => {
@@ -114,18 +124,24 @@ window.SPOTS = s => {
   head.addEventListener('pointerleave', () => p.on = 0)
   head.addEventListener('pointerdown', e => { if (!e.target.closest('a')) { [wave.x, wave.y] = place(e); wave.t = 0 } })
   paint = () => { const n = parseInt(getComputedStyle(root).getPropertyValue('--accent').trim().slice(1), 16); gl.uniform3f(un.L, (n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); ask() }
-  const img = new Image(); img.onerror = still
-  img.onload = () => {
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
-    for (const [a, b] of [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + a], gl[b])
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
-    $('picture', art).after(cv); root.classList.add('live'); size(); paint()
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+  for (const [a, b] of [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + a], gl[b])
+  let shown = 0
+  put = async s => {   // called once for each size that arrives
+    const img = new Image(); img.src = s.i
+    try { await img.decode() } catch { return shown || still() }
+    if (s.s < shown) return   // a bigger one was faster
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); cv.dataset.size = s.s
+    if (shown) { shown = s.s; return ask() }
+    shown = s.s; art.append(cv); root.classList.add('live'); size(); paint()
+    const sharper = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { size(); sharper() }, { once: true }); sharper()   // moved to another screen
     const watch = new ResizeObserver(size); watch.observe(art); watch.observe(head); inView(head, y => { visible = y; y && ask() })
   }
-  cv.addEventListener('webglcontextlost', () => { root.classList.remove('live'); still() }); img.src = s.i
+  cv.addEventListener('webglcontextlost', () => { root.classList.remove('live'); still() }); put(s)
 }
 if (calm || navigator.connection?.saveData) still()
-else if ($('.opening')) { const s = document.createElement('script'); s.src = 'spots.js'; s.onerror = still; document.head.append(s); after(2500, () => root.classList.contains('live') || still()) }
+else if (art) { if (document.createElement('canvas').getContext('webgl')) fetchArt(); else still()
+  after(2500, () => root.classList.contains('live') || still()) }
 
 /* ---------- moods ---------- */
 if ($('.stage')) { const box = $('.stage'), c = $('.cat', box), tabs = $$('.tabs button'); let own, shown

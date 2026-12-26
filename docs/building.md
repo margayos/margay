@@ -49,7 +49,11 @@ that every app still exists. Run it before each release, then rebuild the websit
 leads nowhere. Its parts:
 
 - `branding/site/parts/`: the header, footer and page head that every page shares. `branding/site/pages/`: one file per page.
-- `docs/site/site.css` and `page.js`: the shared look and movement, edited in place.
+- `docs/site/site.css` and `page.js`: the shared look and movement, edited in place. Run the script afterwards: the pages
+  name the version they need.
+- `docs/site/art/`: the painted cat of the home page in several sizes. `page.js` picks the one that fits the visitor's
+  screen. `python3 branding/site/make_spots.py` makes them again when `branding/margay-b.jpg` changes (it needs NumPy,
+  SciPy and Pillow).
 - *Install* and *Using it* are made from `docs/install.md` and `docs/using.md`, *Releases* from `CHANGELOG.md`, the
   shortcuts and the app list from the system's own files. Change those, then run the script.
 - Screenshots: `python3 branding/site/add_shots.py <folder with PNG files>` brings them in (it needs Pillow). Describe each

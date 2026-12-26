@@ -18,8 +18,8 @@
 <link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
 <script>/* the colour picked on the home page stays while you look around */
 document.documentElement.classList.add("js");try{const c=sessionStorage.accent;/^#\w{6}$/.test(c)&&document.documentElement.style.setProperty("--accent",c)}catch{}</script>
-<link rel="stylesheet" href="site.css">
-<script src="page.js" defer></script>
+<link rel="stylesheet" href="site.css?v=3c20bb63">
+<script src="page.js?v=9e9b65d7" defer></script>
 </head>
 <body class="p-index">
 <a class="skip" href="#main">Skip to the content</a>
@@ -37,10 +37,10 @@ document.documentElement.classList.add("js");try{const c=sessionStorage.accent;/
 </header>
 <main id="main">
 <section class="opening">
-  <div class="art"><picture>
-    <source media="(max-width:1040px)" srcset="img/margay-small.webp">
-    <img src="img/margay.webp" width="1920" height="1080" alt="A margay, a small spotted wildcat, curled up asleep. Its spots drift away across the page.">
-  </picture></div>
+  <div class="art" role="img" aria-label="A margay, a small spotted wildcat, curled up asleep. Its spots drift away across the page."><noscript><picture>
+    <source media="(max-width:1040px)" srcset="art/phone-700.webp 700w, art/phone-1000.webp 1000w, art/phone-1400.webp 1400w" sizes="100vw">
+    <img src="art/still-1920.webp" srcset="art/still-1280.webp 1280w, art/still-1920.webp 1920w, art/still-2720.webp 2720w" sizes="max(100vw,1321px)" width="1920" height="1080" alt="">
+  </picture></noscript></div>
   <div class="hero">
     <h1>MargayOS</h1>
     <p>A light, private desktop for people who build things.</p>
