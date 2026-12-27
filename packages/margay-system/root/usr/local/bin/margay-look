@@ -83,8 +83,10 @@ def painter(old, new):
     a, b = colours(old), colours(new); pairs = {a[k]: b[k] for k in a if a[k] != b[k]}
     def paint(text, name):
         picture = lock_picture if name.endswith(LOCKS) else lambda s: s["wallpaper"]
-        out = re.sub("|".join(pairs), lambda m: pairs[m[0].upper()], text, flags=re.I) if pairs else text
-        return out.replace(picture(old), picture(new))
+        old_pic = picture(old)
+        out = text.replace(old_pic, "\x00") if old_pic else text
+        if pairs: out = re.sub("|".join(pairs), lambda m: pairs[m[0].upper()], out, flags=re.I)
+        return out.replace("\x00", picture(new)) if old_pic else out
     return paint
 
 
