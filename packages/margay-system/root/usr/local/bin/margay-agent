@@ -3,8 +3,9 @@
 #   margay-agent claude            in the folder you are in
 #   margay-agent --open codex      box off, like starting it directly
 #   margay-agent --allow ~/lib t3  one more folder it may change
-# Hidden from it: SSH and GPG keys, browser data, password stores, your other projects, other programs.
-# It keeps its own login and settings. The internet stays on: agents need it.
+# Hidden from it: SSH and GPG keys, browser data, password stores, your other projects, other agents' logins.
+# It keeps its own login and settings (t3 has everybody's, because it starts the others).
+# The internet stays on: agents need it.
 set -euo pipefail
 extra=()
 while [[ ${1:-} == --* ]]; do
@@ -21,17 +22,18 @@ case $here in
     "$HOME"/.*) echo "This is a settings folder, not a project." >&2; exit 1 ;;
 esac
 command -v "$1" >/dev/null || { echo "$1 is not installed. See Settings > Apps and coding." >&2; exit 1; }
-# first start: make its settings folder now, or the login would only exist inside the box and be gone afterwards
-case ${1##*/} in
-    claude) mkdir -p "$HOME/.claude"; [[ -s $HOME/.claude.json ]] || echo '{}' > "$HOME/.claude.json" ;;
-    opencode) mkdir -p "$HOME"/{.config,.local/share,.local/state,.cache}/opencode ;;
-    crush) mkdir -p "$HOME"/{.config,.local/share}/crush ;;
-    codex|gemini|qwen|pi|t3|hermes|copilot|aider) mkdir -p "$HOME/.${1##*/}" ;;
-esac
+# settings and login of each agent. It sees its own and no other's; any other command sees none
+declare -A OWN=([claude]=".claude .claude.json" [codex]=.codex [gemini]=.gemini [qwen]=.qwen [pi]=.pi [hermes]=.hermes [aider]=.aider [cline]=.cline [vibe]=.vibe [t3]=.t3
+    [copilot]=".copilot .config/github-copilot" [crush]=".config/crush .local/share/crush" [goose]=".config/goose .local/share/goose"
+    [opencode]=".config/opencode .local/share/opencode .local/state/opencode .cache/opencode" [kilo]=".config/kilo .local/share/kilo .local/state/kilo .cache/kilo")
+name=${1##*/}
+# first start: make them now, or the login would only exist inside the box and be gone afterwards
+for d in ${OWN[$name]:-}; do
+    case $d in *.json) [[ -s $HOME/$d ]] || echo '{}' > "$HOME/$d" ;; *) mkdir -p "$HOME/$d" ;; esac
+done
+[[ $name != t3 ]] || OWN[t3]=${OWN[*]} # T3 Code starts the others
 own=()
-# each tool's own settings and login, plus download caches
-for d in .claude .claude.json .codex .config/opencode .local/share/opencode .local/state/opencode .cache/opencode .gemini .qwen .pi .t3 .hermes \
-         .config/crush .local/share/crush .copilot .config/goose .local/share/goose .aider .config/github-copilot .npm .cache/uv .cargo/registry .gradle .m2; do
+for d in ${OWN[$name]:-} .npm .cache/uv .cargo/registry .gradle .m2; do # and the download caches
     [[ ! -e $HOME/$d ]] || own+=(--bind "$HOME/$d" "$HOME/$d")
 done
 # programs you installed yourself, and git's name and e-mail: readable only
