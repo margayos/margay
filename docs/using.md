@@ -52,6 +52,8 @@ opening. *Settings > Apps and coding* does the same. Apps that aren't fully open
   the network's own DNS may look up names, without encryption. A hotel's login page needs that. Your yes counts for this
   network only, and only while the private DNS is blocked. *Settings > Privacy and security* takes it back, and
   *Only encrypted lookups* switches the question off.
+- **AdGuard** is another private DNS to choose in Settings. It blocks ads and trackers in every app. It keeps the names that
+  were looked up in the last 24 hours, without noting who asked.
 - **Next to a VPN,** private DNS stays on. To let only the VPN answer, remove the `Domains=~.` line in
   `/etc/systemd/resolved.conf.d/` and restart `systemd-resolved`. This hasn't been tested with a paid VPN account.
 - **Docker's published ports go around the firewall.** That is how Docker works, not a MargayOS setting.

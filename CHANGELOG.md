@@ -26,6 +26,7 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - The Summary page lists every choice you made, and long texts are no longer cut off.
 - *Only encrypted lookups* in *Settings > Privacy and security*, on from the start: if a network blocks encrypted DNS,
   nothing is looked up unencrypted any more. A message asks you first, and your answer counts for that network only.
+- AdGuard as a private DNS to choose. It blocks ads and trackers in every app, not only in the browser.
 - `margay-rollback` shows a short, readable list of undo points.
 - `tools/write-usb.sh` writes the USB stick on Linux. It offers USB drives only, and checks the stick by reading it back.
 

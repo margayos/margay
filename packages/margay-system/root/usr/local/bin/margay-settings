@@ -641,7 +641,7 @@ def privacy_page():
         ok = admin("dns", v)
         if ok: GLib.idle_add(only.set_sensitive, v != "network")
         return ok
-    p.choice("Private DNS", "Looks up web addresses", {"quad9": "Quad9: blocks harmful sites", "cloudflare": "Cloudflare: fast", "network": "The network's own: not encrypted"}, dns if dns in ("quad9", "cloudflare", "network") else "quad9", who)
+    p.choice("Private DNS", "Looks up web addresses", {"quad9": "Quad9: blocks bad sites", "adguard": "AdGuard: blocks ads", "cloudflare": "Cloudflare: fast", "network": "None: the network's own"}, dns if dns in ("quad9", "adguard", "cloudflare", "network") else "quad9", who)
     only = p.switch("Only encrypted lookups", "If a network blocks them, websites don't load there and a message asks you what to do. Off: they are then looked up without encryption", "DNSOverTLS=yes" in t, lambda on: admin("only-encrypted", "on" if on else "off"))
     only.set_sensitive(dns != "network"); ids = read("/var/lib/margay/dns-allowed").split()
     if ids:
