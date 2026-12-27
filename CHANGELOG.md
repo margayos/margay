@@ -49,6 +49,17 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - The repair tool on the USB stick now uses the keyboard of the installed system, so a new login password fits.
 - *Copy files off* in the repair tool did not open the file manager.
 - The *Public* folder stayed blue in every other accent colour.
+- `margay-rollback` could bring back the wrong state when an earlier try had been cut off.
+- After a visit to light mode, the desktop no longer got the improvements that come with updates.
+- Answering *no* when an app was about to be removed left its service switched off, for example a VPN.
+- *Private DNS is blocked here* was shown even if you had chosen the DNS of the network yourself.
+- SUPER + B did not open the web browser chosen in Settings.
+- A wallpaper of your own disappeared after a colour change if its file name contained a colour code, such as E5A63F.
+- *Start at login* showed some apps as on that were switched off, and the list of keyboard layouts began with an empty line.
+- A screen size you were only trying out could stay if Settings closed in the middle of it.
+- The keys for the start menu, the power menu and the screen tools now close the menu when you press them again.
+- The sign for a running screen recording comes and goes at once, and the bar has less to do.
+- The part of Settings that works with administrator rights refuses made-up keyboard names.
 
 ### Tested
 
