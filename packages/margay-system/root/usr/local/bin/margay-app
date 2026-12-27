@@ -57,9 +57,12 @@ def add(app):
 
 def remove(app):
     if "user-tool" in app: return run("margay-tools", "remove", app["user-tool"])
-    for unit in app.get("enable", []): run("sudo", "systemctl", "disable", "--now", unit)
-    for unit in app.get("enable-user", []): run("systemctl", "--user", "disable", "--now", unit)
-    if not (run("flatpak", "uninstall", app["flatpak"]) if "flatpak" in app else run("sudo", "pacman", "-Rns", *app["pacman"])): return False
+    units = [(["sudo", "systemctl"], [], u) for u in app.get("enable", [])] + [(["systemctl", "--user"], ["--user"], u) for u in app.get("enable-user", [])]
+    on = [(ctl, u) for ctl, scope, u in units if run("systemctl", *scope, "is-enabled", "-q", u)]
+    for ctl, _, u in units: run(*ctl, "disable", "--now", u)
+    if not (run("flatpak", "uninstall", app["flatpak"]) if "flatpak" in app else run("sudo", "pacman", "-Rns", *app["pacman"])):
+        for ctl, u in on: run(*ctl, "enable", "--now", u)  # the answer was no: a VPN must not stay switched off
+        return False
     for port in app.get("ports", []): run("sudo", "ufw", "delete", "allow", port)
     return True
 
