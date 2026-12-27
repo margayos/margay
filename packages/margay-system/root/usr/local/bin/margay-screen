@@ -2,9 +2,10 @@
 # Screen tools:  margay-screen menu|full|region|edit|record|record-region|text|colour
 dir="$HOME/Pictures/Screenshots"; vid="$HOME/Videos/Recordings"; stamp=$(date +%Y-%m-%d_%H-%M-%S)
 pid="$XDG_RUNTIME_DIR/margay-record.pid"
+bar() { pkill -RTMIN+8 -u "$(id -u)" -x waybar; } # look again now
 recording() { [ -e "$pid" ] && kill -0 "$(cat "$pid")" 2>/dev/null; }
 case ${1:-menu} in
-    menu)
+    menu) pkill -x -u "$(id -u)" fuzzel && exit 0
         if recording; then set -- "Stop recording"; else set -- "Record the screen" "Record a part of the screen"; fi
         c=$(printf '%s\n' "Screenshot of a part" "Screenshot of everything" "Screenshot and draw on it" "$@" "Copy text from the screen" "Pick a colour" |
             fuzzel --dmenu --lines=8 --width=32 --prompt='screen > ') || exit 0
@@ -23,7 +24,7 @@ case ${1:-menu} in
         mkdir -p "$vid"; set -- "$1" -f "$vid/$stamp.mp4" -c libx264 -p preset=veryfast -p crf=23 -x yuv420p --audio
         if [ "$1" = record-region ]; then g=$(slurp) || exit 0; shift; set -- -g "$g" "$@"; else shift; fi
         notify-send -t 2500 "Recording starts" "Open the screen tools again (SUPER + S) to stop."; sleep 2.8
-        wf-recorder "$@" >/dev/null 2>&1 & echo $! > "$pid" ;;
+        (wf-recorder "$@" & p=$!; echo $p > "$pid"; sleep .3; bar; wait $p; [ "$(cat "$pid")" != $p ] || rm -f "$pid"; bar) >/dev/null 2>&1 & ;;
     text) g=$(slurp) || exit 0; t=$(grim -g "$g" -s 2 - | tesseract - - 2>/dev/null | sed '/^[[:space:]]*$/d')
         if [ -n "$t" ]; then printf '%s' "$t" | wl-copy; notify-send "Text copied" "$t"; else notify-send "No text found there"; fi ;;
     colour) c=$(hyprpicker 2>/dev/null) || exit 0; [ -n "$c" ] && { printf '%s' "$c" | wl-copy; notify-send "$c copied"; } ;;

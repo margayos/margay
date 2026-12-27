@@ -21,8 +21,8 @@
         "interval": "once",
         "on-click": "margay-install"
     },
-    // Shown while the screen is being recorded
-    "custom/record": { "exec": "echo rec", "exec-if": "pgrep -x wf-recorder", "interval": 3, "on-click": "margay-screen record", "tooltip-format": "Recording. Click to stop" },
+    // Shown while the screen is being recorded: at once by margay-screen (the signal), within 15 seconds when another program does it
+    "custom/record": { "exec": "echo rec", "exec-if": "pgrep -x wf-recorder", "interval": 15, "signal": 8, "on-click": "margay-screen record", "tooltip-format": "Recording. Click to stop" },
     "custom/settings": { "format": "\uf013", "tooltip-format": "Settings", "on-click": "margay-settings" },
     "custom/power": { "format": "\uf011", "tooltip-format": "Lock, sleep, restart, shut down", "on-click": "margay-menu power" },
     "bluetooth": {
