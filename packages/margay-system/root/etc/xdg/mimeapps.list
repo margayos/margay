@@ -1,0 +1,6 @@
+# MargayOS: pictures the image viewer can show, but does not announce or shares with others. Your own choices win over these.
+[Default Applications]
+image/heif=imv.desktop
+image/heic=imv.desktop
+image/avif=imv.desktop
+image/jxl=imv.desktop
