@@ -7,8 +7,10 @@ case $1 in
     help) exec foot -a margay-terminal -W 100x30 -T "Keyboard shortcuts" less "$HOME/.config/margay/KEYBINDS.md" ;;
     clipboard) pkill -x -u "$(id -u)" fuzzel && exit 0
         export CLIPHIST_DB_PATH="$XDG_RUNTIME_DIR/cliphist.db"
-        entry=$(printf '%s\n' "$(cliphist list)" "Clear the history" | fuzzel --dmenu --width=60 --prompt='clip > ') || exit 0
-        if [ "$entry" = "Clear the history" ]; then cliphist wipe; elif [ -n "$entry" ]; then printf '%s' "$entry" | cliphist decode | wl-copy; fi ;;
+        # each line is  number, tab, start of the text: only the text is shown, only the number comes back
+        entry=$({ cliphist list | sed -E 's/\t\[\[ binary data (.+) ([a-z]+) ([0-9]+x[0-9]+) \]\]$/\tPicture, \3 (\2, \1)/'; printf 'clear\tClear the history\n'; } |
+            fuzzel --dmenu --with-nth=2 --accept-nth=1 --width=60 --prompt='clip > ') || exit 0
+        case $entry in clear) cliphist wipe ;; '' | *[!0-9]*) ;; *) printf '%s\t' "$entry" | cliphist decode | wl-copy ;; esac ;;
     power-button) # nothing behind the lock screen. Some computers report one press twice, so not a second time while the menu is open
         exec 9> "$XDG_RUNTIME_DIR/margay-power-button"; flock -n 9 && ! pidof -q hyprlock swaylock && ! pgrep -x -u "$(id -u)" fuzzel >/dev/null && "$0" power ;;
     power) pkill -x -u "$(id -u)" fuzzel && exit 0
