@@ -29,6 +29,22 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - AdGuard as a private DNS to choose. It blocks ads and trackers in every app, not only in the browser.
 - If Windows or another system puts itself first when the computer starts, MargayOS asks at the next login whether it
   should go first again: *Yes*, *Ask me later* or *Never*. You can change your answer in *Settings > Power*.
+- **Undo for coding agents.** `margay-agent` keeps a copy of the project from before each start. `margay-agent changes` shows
+  what an agent did, and `margay-agent undo` brings everything back, deleted files too.
+- A red sign in the bar while a program uses the microphone, a camera or the screen. A click tells you which one, and
+  switches the microphone or camera off. Both have a switch in *Settings > Privacy and security*.
+- **Open safely**, in the file manager's right-click menu, for files from strangers. They open in a box without internet
+  that can't see your other files.
+- USB lock: while the screen is locked, a USB device that this computer has never seen has to wait.
+- *Settings > Desktop > Old computer mode*, for 4 GB of memory or less: the lightest tiling desktop, no animations, and
+  browsers put tabs to sleep sooner. On every computer, Firefox now lets unused tabs sleep when memory runs low.
+- *Settings > Bar*: what the bar shows, in which order, at the top or the bottom, and how high it is.
+- The cat in the bar has moods: asleep when all is well, curious about updates, worried about a low battery, a full disk or
+  an old backup.
+- **Your setup as a file:** look, shortcuts, bar, privacy settings and the list of your apps. *Settings > Updates and undo*
+  saves it and uses it on another computer, and the installer finds it on a USB stick.
+- A new page in the installer, *Privacy and speed*: private DNS, network address, firewall, when the screen locks, USB lock
+  and old computer mode, before the first start.
 - `margay-rollback` shows a short, readable list of undo points.
 - `tools/write-usb.sh` writes the USB stick on Linux. It offers USB drives only, and checks the stick by reading it back.
 

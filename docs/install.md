@@ -49,6 +49,12 @@ happens. Read it, then press *Install*.
 
 ![The Summary page: time zone, keyboard, and the disk before and after.](site/img/shots/install-summary.webp)
 
+*Privacy and speed* is fine as it is. It also has *Old computer mode*, which is on already when there is little memory.
+
+**Moving from another computer with MargayOS?** Save your setup there with *Settings > Updates and undo > Your setup as a
+file*, and put it on any USB stick. The installer finds it, asks, and starts with your choices. The first login adds your
+shortcuts, your bar and the rest.
+
 **Windows can't be shrunk?** The installer says why. Two common reasons:
 
 - **BitLocker or device encryption**, on by default on many Windows 11 PCs. Only Windows can shrink it: open Disk

@@ -28,13 +28,17 @@ Arch-based, rolling, built with **archiso**. Tagline: *"Sharp. Light. Yours."*
 | Screens and keyboard | One way for all three desktops. Screens: kanshi carries out what *Settings > Screens* saved, `wlr-randr` only reads (Hyprland listens to one program at a time). Until something is saved, `margay-screens start` picks the size from the screen's dots per inch. Keyboard: the system's own setting (`localectl`), read again at every reload; `ckbcomp` turns it into the login screen's table |
 | Audio | pipewire + wireplumber |
 | Shell | zsh + starship + zsh-autosuggestions + zsh-syntax-highlighting |
-| Dev | git, base-devel, gcc, clang, python, nodejs, npm, rust, podman, distrobox, uv, tmux, flatpak (+Flathub). Coding agents installed per user, without root: `margay-tools`; boxed with bubblewrap: `margay-agent` |
+| Dev | git, base-devel, gcc, clang, python, nodejs, npm, rust, podman, distrobox, uv, tmux, flatpak (+Flathub). Coding agents installed per user, without root: `margay-tools`; boxed with bubblewrap: `margay-agent`, which copies the project before each start (`changes`, `undo`; reflinks on Btrfs, outside the box) |
 | Gaming | steam, gamemode, mangohud, vulkan drivers + lib32; NVIDIA proprietary driver on ISO, kept only on GTX 16xx / RTX 20xx and newer; older cards use nouveau |
 | Security | LUKS2 full-disk encryption offered in the installer (Argon2id, 256 MB; GRUB unlocks `/boot` itself in about 2 s; TRIM passes through by default, switch in Settings), ufw (deny incoming), AppArmor, NetworkManager MAC randomization, systemd-resolved DNS-over-TLS (Quad9, strict: unencrypted only on a network the user allowed it for, switch in Settings), hardened sysctl, no telemetry |
+| Microphone, camera, screen | `margay-privacy-watch` (PipeWire and `/dev/video*`) shows a sign in the bar; recording the loudspeakers doesn't count. Camera off = the USB camera is not authorized, also after a restart |
+| Files from strangers | `margay-open-safely`: bubblewrap without network, home, D-Bus and graphics chip, seccomp, a Wayland connection without screenshots and clipboard (security-context), half the memory at most; sound leaves through a one-way pipe |
+| USB lock | While the screen is locked, new USB devices are not authorized (`margay-guard`); devices known to this computer are let in |
+| Setup file | `margay-setup`: JSON, `*.margay`. Only known names in the right form are read; lines that look like passwords are not saved; the installer takes its defaults from it, the rest follows at the first login |
 | Optional apps | 78 apps in 13 groups on a skippable installer page (`netinstall`); the developer and gaming parts of the image are ticked and get removed if unticked, the rest is not ticked; Arch repositories first, Flathub where Arch has none; downloaded at install time; a failed download never stops the installation; page warns above 15 GB |
 | Updates | `margay-update`: undo point, Arch news, packages, Flatpaks, coding tools, clean-up. Weekly reminder. Our own packages come from a signed repository; when it is down or its signature is wrong, it is left out and Arch's updates go on |
-| Low-RAM | earlyoom, no tracker/indexers, no plymouth, `vm.swappiness=100` w/ zram |
-| Installer | Calamares, branded; choice pages for desktop, colour (ten), kernel, browser (Firefox default; LibreWolf / Chromium / Brave / none) and apps; login without password as a tick box; the summary page lists every choice; the last page explains the Secure Boot screen that follows. Offline with a Wi-Fi card, the live session offers the network list first |
+| Low-RAM | earlyoom, no tracker/indexers, no plymouth, `vm.swappiness=100` w/ zram. *Old computer mode* (`/etc/margay/lite`, preset by the installer up to about 4 GB): Sway, no animations, zram as big as the memory, browser tabs unload sooner |
+| Installer | Calamares, branded; choice pages for desktop, colour (ten), kernel, privacy and speed (our own module `margayform`), browser (Firefox default; LibreWolf / Chromium / Brave / none) and apps; login without password as a tick box; the summary page lists every choice; the last page explains the Secure Boot screen that follows. Offline with a Wi-Fi card, the live session offers the network list first |
 
 ## Palette ("Margay Night")
 | Token | Dark | Light | Use |
@@ -59,7 +63,8 @@ Gaps: 6/10. Border 2 px accent gradient `#E5A63F → #B4472A` on active.
 ## The cat
 Drawn by `branding/make_margay.py`; `branding/make_assets.py` puts everything in its place. It has moods: awake (logo, `fastfetch`),
 asleep (lock screen, while the wallpaper is one of ours), looking (an update starts), happy (the update worked completely; never after a
-failure), curious ("updates are ready").
+failure), curious ("updates are ready"), worried (battery, full disk, old backup). In the bar it is a glyph of our own font (`MargayMoods.otf`), chosen by
+`margay-mood`.
 
 ## Repo layout
 See [README.md](README.md). `packages/margay-system/root/` is laid over every system and updated as a package;

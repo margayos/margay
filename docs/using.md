@@ -8,6 +8,9 @@
 - Don't like windows side by side? *Easy mode* has overlapping windows and a taskbar: *Settings > Desktop*, used from
   the next login.
 - *Settings > Look*: ten accent colours, light or dark, wallpaper. Any other colour: `margay-look accent "#D09040"`.
+- *Settings > Bar*: what the bar shows, in which order, and at which edge of the screen.
+- The cat in the bar sleeps when all is well. It is curious when updates are waiting, and worried when the battery is low,
+  the disk is full or your last backup is old. Hold the pointer over it to see why. A right click takes you there.
 - *Settings > Screens*: resolution, the size of everything, and where a second screen stands. If you see nothing after a
   change, wait 15 seconds: it goes back by itself.
 - *Settings > Keyboard*: the layout, also for the login screen, a second one, and how fast a held key repeats.
@@ -40,6 +43,10 @@ other agents, so it sees their logins too.
 
 Any other command works as well, and sees no agent's login: `margay-agent npm install`.
 
+**Undo:** each start keeps a copy of the project from before. `margay-agent changes` shows what is different since then,
+`margay-agent changes FILE` line by line, and `margay-agent undo` brings everything back, deleted files too. The last five
+copies stay for 30 days, out of the agents' reach. *Settings > Apps and coding* switches this off.
+
 The internet stays on, because agents need it. So anything secret inside the project folder can still leave your
 computer.
 
@@ -50,8 +57,32 @@ computer.
 `margay-app list` shows the installer's list, `margay-app add "KDE Connect"` adds one, with its services and firewall
 opening. *Settings > Apps and coding* does the same. Apps that aren't fully open source say so.
 
+## Old or slow computers
+
+*Settings > Desktop > Old computer mode* is for 4 GB of memory or less. You get the lightest tiling desktop, no animations
+and more packed memory, and browsers put tabs you don't look at to sleep sooner. On a computer with little
+memory, the installer suggests it on the page *Privacy and speed*.
+
+## Your setup as a file
+
+*Settings > Updates and undo > Your setup as a file* saves your look, shortcuts, bar, privacy settings, the list of your
+apps and the settings files you changed. Use it on another computer in the same place, or put it on a USB stick: the
+installer finds it and starts with your choices.
+
+There are no passwords, logins, Wi-Fi networks or documents in it, and lines that look like passwords are left out. It is
+plain text, so you can read it before you pass it on. Only use files from people you trust: shortcuts can start programs.
+
+In a terminal: `margay-setup save my-setup.margay`, `margay-setup show`, `margay-setup load`.
+
 ## Privacy and security
 
+- **Files from strangers:** right-click, *Open safely*. The file opens in a box without internet, where it can't see your
+  other files, your screen or the clipboard, and can't change itself. Programs aren't started, and archives only show
+  their list. When you close the window, the box is gone.
+- **The red sign in the bar** means that a program is using the microphone, a camera or the screen. Click it to see which one,
+  and to switch the microphone or camera off. *Settings > Privacy and security* does the same, also for after a restart.
+- **USB lock:** while the screen is locked, a USB device this computer has never seen has to wait. After you unlock, a message
+  asks whether to let it in. Keyboards and sticks you have used before keep working.
 - **Private DNS** goes to Quad9, encrypted. If a network blocks that, websites don't load there, and a message asks whether
   the network's own DNS may look up names, without encryption. A hotel's login page needs that. Your yes counts for this
   network only, and only while the private DNS is blocked. *Settings > Privacy and security* takes it back, and

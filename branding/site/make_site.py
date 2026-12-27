@@ -13,7 +13,7 @@ import hashlib, html, json, re, sys
 from pathlib import Path
 here = Path(__file__).resolve().parent; top = here.parents[1]; out = Path(sys.argv[1]) if len(sys.argv) > 1 else top/"docs/site"
 sys.path.insert(0, str(here.parent))
-from make_margay import HEAD, EARS, STRIPES, EYE, SHUT, GLAD, flip
+from make_margay import HEAD, EARS, STRIPES, EYE, SHUT, GLAD, flip, FLAT, BENT, SAD, DROP, oval
 
 SITE = "https://margayos.github.io/margay/"   # link previews and the 404 page need full addresses: change it when the site moves
 REPO = "https://github.com/margayos/margay"
@@ -24,12 +24,14 @@ shots = json.load(open(here/"shots.json"))   # made by add_shots.py
 esc = lambda t: html.escape(t, False)
 
 # ---------- drawings ----------
-def cat(mood="awake", cls="", tag="svg"):
-    """The logo without its ledge, with eyes that can move."""
+def cat(mood="awake", cls="", tag="svg", all=""):
+    """The logo without its ledge, with eyes that can move. all=1: it can also look worried, with its ears laid back."""
     both = lambda c, d: f'<path class="e {c} hole" d="{d}{flip(d)}"/>'
     eye = lambda d, x: f'<g class="e o"><path class="hole" d="{d}"/><ellipse class="p" cx="{x}" cy="120" rx="7.5" ry="17"/></g>'
     inner = (f'<path class="fur" d="{HEAD}"/><path class="hole marks" d="{"".join(EARS+[flip(e) for e in EARS]+STRIPES)}"/>'
              + eye(EYE, 70) + eye(flip(EYE), 130) + both("s", SHUT) + both("g", GLAD))
+    two = lambda d: d + flip(d)
+    if all: inner = f'<g class="n">{inner}</g><g class="w" transform="translate(26 38.5) scale(.74)"><path class="fur" d="{FLAT}"/><path class="fur sweat" d="{DROP}"/><path class="hole" d="{two(BENT)}{"".join(STRIPES)}{two(SAD)}"/><path class="fur" d="{two(oval(72, 121, 11, 13))}"/></g>'
     box = ' viewBox="20 26 160 122" aria-hidden="true"' if tag == "svg" else ""
     return f'<{tag} class="cat {cls}" data-mood="{mood}"{box}>{inner}</{tag}>'
 

@@ -27,7 +27,7 @@ addEventListener('pointermove', e => {
   due ??= requestAnimationFrame(() => { due = null; followers.forEach(c => seen.has(c) && look(c, mouse.x, mouse.y)) })
 }, { passive: true })
 if (!calm) setInterval(() => {
-  const open = [...seen].filter(c => !/asleep|happy/.test(c.dataset.mood)), c = open[Math.random() * open.length | 0]
+  const open = [...seen].filter(c => !/asleep|happy|worried/.test(c.dataset.mood)), c = open[Math.random() * open.length | 0]
   if (c) blink(c)
   if (performance.now() - mouse.at > 4000) followers.forEach(c => seen.has(c) && turn(c, Math.random() * 14 - 7, Math.random() * 5 - 2.5))
 }, 2300)
@@ -148,7 +148,7 @@ if ($('.stage')) { const box = $('.stage'), c = $('.cat', box), tabs = $$('.tabs
   const show = m => { box.dataset.on = m; mood(c, m); tabs.forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)) }
   tabs.forEach(b => b.addEventListener('click', () => { own = 1; show(b.dataset.m) }))
   inView(box, y => shown = y); once(box, () => box.classList.add('up'), '-140px 0px')
-  if (!calm) { setInterval(() => { if (!own && shown) show(tabs[(tabs.findIndex(b => b.dataset.m === box.dataset.on) + 1) % 4].dataset.m) }, 3600)
+  if (!calm) { setInterval(() => { if (!own && shown) show(tabs[(tabs.findIndex(b => b.dataset.m === box.dataset.on) + 1) % tabs.length].dataset.m) }, 3600)
     setInterval(() => { if (shown && c.dataset.mood === 'looking' && performance.now() - mouse.at > 700) turn(c, Math.random() < .5 ? -8 : 8, 0) }, 650) }
 }
 

@@ -19,7 +19,7 @@ description: A light, private Linux desktop for people who build things. Sharp. 
   <div class="stage" data-on="curious">
     <div>
       <h2>The cat tells you what's going on</h2>
-      <p class="lead soft">The margay is a small wildcat with very big eyes. Ours lives in your system.</p>
+      <p class="lead soft">The margay is a small wildcat with very big eyes. Ours lives in your system, and its face in the bar shows how your computer is doing.</p>
       <div class="say" aria-hidden="true">
         <div class="m1">14:30<small>Friday 25 December</small></div>
         <div class="m2"><b>12 updates are ready</b>Click to update. An undo point is made first.</div>
@@ -29,15 +29,17 @@ description: A light, private Linux desktop for people who build things. Sharp. 
           Synchronizing package databases…</div>
         <div class="m4"><em>❯</em> margay-update
           <em>Done. Everything is up to date.</em></div>
+        <div class="m5"><b>The last backup was 34 days ago</b>Hold the pointer over the cat, and it tells you what's wrong.</div>
       </div>
     </div>
-    <div class="rise"><!--cat mood=curious cls=f--><span class="z" aria-hidden="true">z</span><span class="z" aria-hidden="true">z</span></div>
+    <div class="rise"><!--cat mood=curious cls=f all=1--><span class="z" aria-hidden="true">z</span><span class="z" aria-hidden="true">z</span></div>
   </div>
   <ul class="tabs">
-    <li><button type="button" data-m="asleep" aria-pressed="false"><b>Asleep</b><span>Your screen is locked. It sleeps until you come back.</span></button></li>
+    <li><button type="button" data-m="asleep" aria-pressed="false"><b>Asleep</b><span>All is well, or your screen is locked. Shh.</span></button></li>
     <li><button type="button" data-m="curious" aria-pressed="true"><b>Curious</b><span>Updates are ready when you are.</span></button></li>
     <li><button type="button" data-m="looking" aria-pressed="false"><b>Looking around</b><span>An update is running.</span></button></li>
     <li><button type="button" data-m="happy" aria-pressed="false"><b>Happy</b><span>The update worked. You only get this face when it did.</span></button></li>
+    <li><button type="button" data-m="worried" aria-pressed="false"><b>Worried</b><span>The battery is low, the disk is full or your backup is old.</span></button></li>
   </ul>
 </section>
 
@@ -58,6 +60,8 @@ description: A light, private Linux desktop for people who build things. Sharp. 
     <li><h3>Encrypted DNS</h3><p>The names of the sites you visit are looked up in private. If a network blocks that, you decide what happens.</p></li>
     <li><h3>A new address everywhere</h3><p>Each network sees a different device address, so they can't follow you around.</p></li>
     <li><h3>AppArmor</h3><p>Keeps programs that have a rule set inside it.</p></li>
+    <li><h3>A sign for the microphone</h3><p>The bar shows when a program uses the microphone, a camera or the screen.</p></li>
+    <li><h3>A box for strange files</h3><p>Right-click, <em>Open safely</em>: no internet for that file, and no view of your others.</p></li>
     <li><h3>No telemetry</h3><p>MargayOS doesn't collect anything about how you use it.</p></li>
     <li><h3>Signed updates</h3><p>Your computer refuses system updates that don't carry a trusted signature.</p></li>
     <li class="you"><h3>Disk encryption</h3><p>Your choice: one tick in the installer.</p></li>
@@ -71,7 +75,7 @@ description: A light, private Linux desktop for people who build things. Sharp. 
     <div><div class="big">700<small>MB</small></div><p>of memory in use after you log in, or 500 MB on an old PC with the simpler desktop</p></div>
     <div><div class="big">5<small>GB</small></div><p>on your disk with the standard choices</p></div>
   </div>
-  <p>Old graphics card? MargayOS notices and starts a simpler desktop that doesn't need a fast one. The numbers come from our test installs in a virtual machine.</p>
+  <p>Old graphics card? MargayOS notices and starts a simpler desktop that doesn't need a fast one. Little memory? <em>Old computer mode</em> drops the animations and lets browser tabs sleep sooner. The numbers come from our test installs in a virtual machine.</p>
   <!--cat cls=f-->
 </section>
 
@@ -96,7 +100,7 @@ description: A light, private Linux desktop for people who build things. Sharp. 
       <div><dt>Can only read</dt><dd>Installed programs, system settings, your name in Git</dd></div>
       <div><dt>Can't see</dt><dd>Your SSH keys, passwords, browser and other projects</dd></div>
     </dl>
-    <p class="soft" style="margin-top:14px">The internet stays on, because agents need it. So keep secrets out of the project folder.</p>
+    <p class="soft" style="margin-top:14px">The internet stays on, because agents need it. So keep secrets out of the project folder. If an agent makes a mess, <code>margay-agent undo</code> puts your project back.</p>
     <a class="more" href="using.html#coding-agents">All the agents, and how to start them</a>
   </div>
 </section>
@@ -105,7 +109,7 @@ description: A light, private Linux desktop for people who build things. Sharp. 
  <div class="two">
   <div>
     <h2>Change your mind any time</h2>
-    <p class="lead soft">Choose in the installer, change it later in Settings. Try it here.</p>
+    <p class="lead soft">Choose in the installer, change it later in Settings, and take it all to your next computer as one file. Try it here.</p>
     <fieldset><legend>Colour</legend><div class="dots">
       <label style="--d:#E5A63F"><input class="sr" type="radio" name="c" id="c-ochre" checked aria-label="Ochre"><i></i></label>
       <label style="--d:#5B9DFF"><input class="sr" type="radio" name="c" id="c-blue" aria-label="Blue"><i></i></label>

@@ -11,13 +11,14 @@ A light, private, Arch-based desktop for people who build things.
 ## What you get
 
 - **Safe from the first start:** hardened kernel, firewall, AppArmor, encrypted DNS, a different device address on every
-  network, no telemetry. Full-disk encryption is one tick in the installer.
+  network, no telemetry. Files from strangers open in a box, and the bar shows when a program uses the microphone or a
+  camera. Full-disk encryption is one tick in the installer.
 - **Light:** runs with 2 GB of memory. In our test installs it uses about 700 MB after login (500 MB on an old
-  computer with the simpler desktop) and about 5 GB of disk.
+  computer with the simpler desktop) and about 5 GB of disk. Old computers get a mode of their own.
 - **Made for code:** compilers, containers and editors are included, and coding agents are one tick away. `margay-agent`
-  runs an agent in a box where it can only change the project you give it.
+  runs an agent in a box where it can only change the project you give it, and can undo what it did.
 - **Yours:** windows side by side or classic, ten colours, light or dark, two kernels, 78 optional apps. Choose in the
-  installer, change it later in Settings.
+  installer, change it later in Settings, and take all of it to the next computer as one file.
 - **Easy to undo:** an undo point before every update, and a repair tool on the USB stick.
 - **Good at games:** Steam's parts, GameMode, MangoHud and a faster kernel.
 
