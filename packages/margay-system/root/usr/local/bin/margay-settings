@@ -150,8 +150,9 @@ def desktop_page():
     for f in files:
         name = (re.search(r"^Name=(.*)", read(f), re.M) or [None, f.stem])[1]
         def flip(on, f=f):
-            t = re.sub(r"(?m)^Hidden=.*\n?", "", f.read_text()); f.write_text(t if on else t.replace("[Desktop Entry]\n", "[Desktop Entry]\nHidden=true\n", 1)); return True
-        p.switch(name, "", "Hidden=true" not in read(f), flip)
+            t = re.sub(r"(?im)^(Hidden|X-GNOME-Autostart-enabled)=.*\r?\n?", "", f.read_text())
+            f.write_text(t if on else re.sub(r"(\[Desktop Entry\]\r?\n)", r"\1Hidden=true\n", t, count=1)); return True
+        p.switch(name, "", not re.search(r"(?im)^(Hidden=true|X-GNOME-Autostart-enabled=false)\s*$", read(f)), flip)
     def add():
         dlg = Adw.Dialog(title="Start at login", content_width=380, content_height=520); lb = Gtk.ListBox(css_classes=["boxed-list"], margin_start=12, margin_end=12, margin_top=12, margin_bottom=12)
         every = sorted((a for a in Gio.AppInfo.get_all() if a.should_show()), key=lambda a: a.get_name().lower())
