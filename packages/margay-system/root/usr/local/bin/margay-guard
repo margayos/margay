@@ -14,6 +14,7 @@ label() { local n; n=$(cat "$1/product" 2>/dev/null || cat "$1/manufacturer" 2>/
 cameras() { # the USB devices that have a camera in them
     local d i; for d in "$usb"/*; do [[ -e $d/idVendor ]] || continue; for i in "$d"/"${d##*/}":*/bInterfaceClass; do [[ ! -e $i || $(cat "$i") != 0e ]] || { echo "$d"; break; }; done; done
 }
+remember() { local i; i=$(id "$1"); grep -qxsF "$i" "$known" || echo "$i" >> "$known"; }
 camera_off() { id "$1" >> "$off"; sort -u -o "$off" "$off"; echo 0 > "$1/authorized"; }
 mkdir -p "${off%/*}"
 case ${1:-} in
@@ -23,7 +24,9 @@ case ${1:-} in
     camera-on)
         [[ -e $off ]] || exit 0; mapfile -t all < "$off"; rm "$off"
         for d in "$usb"/*; do [[ -e $d/idVendor && $(cat "$d/authorized") == 0 ]] || continue; for i in "${all[@]}"; do [[ $(id "$d") != "$i" ]] || echo 1 > "$d/authorized"; done; done ;;
-    usb-lock) : > "$locked"; for h in "$usb"/usb*/authorized_default; do [[ ! -e $h ]] || echo 0 > "$h"; done ;;
+    usb-lock)
+        : > "$locked"; for h in "$usb"/usb*/authorized_default; do [[ ! -e $h ]] || echo 0 > "$h"; done
+        for d in "$usb"/[0-9]*; do [[ ! -e $d/idVendor || $(cat "$d/authorized") != 1 ]] || remember "$d"; done ;; # what is plugged in now may come back
     usb-unlock)
         for h in "$usb"/usb*/authorized_default; do [[ ! -e $h ]] || echo 1 > "$h"; done; rm -f "$locked"; [[ -e $waiting ]] || exit 0
         while read -r n i; do [[ ! -e $usb/$n/idVendor || $(id "$usb/$n") != "$i" ]] || label "$usb/$n"; done < "$waiting" ;;
@@ -34,7 +37,7 @@ case ${1:-} in
         [[ ${2:-} =~ ^[0-9]+-[0-9.]+$ && -e $usb/$2/idVendor ]] || exit 0; d=$usb/$2; i=$(id "$d")
         if [[ -e $locked && $(cat "$d/authorized") == 0 ]]; then
             if grep -qxsF "$i" "$known"; then echo 1 > "$d/authorized"; else echo "$2 $i" >> "$waiting"; logger -t margay-guard "waits until the screen is open: $(label "$d")" || true; exit 0; fi
-        else grep -qxsF "$i" "$known" || echo "$i" >> "$known"; fi
+        else remember "$d"; fi
         [[ ! -e $off ]] || { sleep .3; for c in $(cameras); do [[ $c != "$d" ]] || camera_off "$d"; done; } ;;
     *) echo "margay-guard: unknown request" >&2; exit 2 ;;
 esac
