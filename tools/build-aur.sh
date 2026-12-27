@@ -1,18 +1,12 @@
 #!/bin/bash
-# Runs INSIDE the Arch chroot as root: build AUR packages for the ISO. build-packages.sh makes the repository.
+# Runs INSIDE the Arch chroot as root: build the installer (from the AUR, with our patches) for the ISO. build-packages.sh does the rest.
 set -euo pipefail
 pacman -S --noconfirm --needed grub mtools dosfstools libisoburn squashfs-tools sbsigntools edk2-ovmf qemu-img git
 install -d -o builder /home/builder/aur /home/builder/repo
 cd /home/builder/aur
-for p in ckbcomp bibata-cursor-theme-bin shim-signed calamares; do
-    from=$p; [ $p != shim-signed ] || from=shim-signed-bin
-    [ -d $p ] || su builder -c "git clone -q https://aur.archlinux.org/$from.git ~/aur/$p"
+for p in calamares; do
+    [ -d $p ] || su builder -c "git clone -q https://aur.archlinux.org/$p.git ~/aur/$p"
 done
-# The AUR calls it shim-signed-bin since October 2026. Here it keeps its name, so that installed systems go on getting its updates
-if [ -e shim-signed/shim-signed-bin.install ]; then
-    mv shim-signed/shim-signed{-bin,}.install; sed -i "s/^pkgname='shim-signed-bin'/pkgname='shim-signed'/; /^conflicts=/d; /^provides=/d" shim-signed/PKGBUILD
-    grep -q "^pkgname='shim-signed'" shim-signed/PKGBUILD
-fi
 # MargayOS fixes, applied from prepare():
 #  - partition legend text is hard-coded black: unreadable on a dark theme
 #  - KPMcore 26 spells it "Btrfs"; these scripts compare with "btrfs"
@@ -55,7 +49,7 @@ P
     rm -f /home/builder/repo/calamares-*
 fi
 mkdir -p /home/builder/repo; chown -R builder: /home/builder
-for p in ckbcomp bibata-cursor-theme-bin shim-signed calamares; do
+for p in calamares; do
     ls /home/builder/repo/$p-[0-9]*.pkg.tar.zst >/dev/null 2>&1 && continue
     # retry: slow links sometimes drop DNS mid-download
     for try in 1 2 3 4; do

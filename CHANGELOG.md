@@ -45,6 +45,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
   saves it and uses it on another computer, and the installer finds it on a USB stick.
 - A new page in the installer, *Privacy and speed*: private DNS, network address, firewall, when the screen locks, USB lock
   and old computer mode, before the first start.
+- MargayOS's own fixes come with `margay-update` too, signed by us. *Settings > Updates and undo* offers test versions, or
+  switches them off.
 - `margay-rollback` shows a short, readable list of undo points.
 - `tools/write-usb.sh` writes the USB stick on Linux. It offers USB drives only, and checks the stick by reading it back.
 
@@ -73,6 +75,7 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - Encrypted DNS went out unencrypted without a word when a network blocked it, and a network could pretend to be Quad9.
 - Mullvad is no longer a choice for private DNS. It closed that service in November 2026, so lookups went out unencrypted.
 - `margay-rollback` could bring back the wrong state when an earlier try had been cut off.
+- After a power cut during an update, `margay-update` refused to work until a leftover file was deleted by hand.
 - Screen recordings always contained your microphone, without saying so, and never the sound of the computer. Now a menu
   asks: *Sound of the computer*, *No sound* or *Microphone*. If a recording fails, you are told.
 - In the box for coding agents, every agent and every other command could read the logins of all agents. Now each agent

@@ -11,13 +11,10 @@ delete it afterwards.
 ./build.sh <password-file>                         # the finished ISO lands in ../out
 tools/chroot-run.sh <password-file> env MARGAY_ZSTD=3 bash /margay/tools/make-iso.sh   # quick test build
 tools/chroot-run.sh <password-file> bash /margay/tools/check-packages.sh               # package names and size
-tools/release.sh <password-file>                   # only our own packages: an update for installed systems
 ```
 
-The first build makes `keys/`. It must never be published. Keep an encrypted copy somewhere else:
-
-- `iso.key` signs the ISO's boot files for Secure Boot. With a new key, everyone has to enroll again.
-- `gnupg/` signs the packages. Without it, installed systems can never get another MargayOS update.
+The first build makes `keys/iso.key`, which signs the ISO's boot files for Secure Boot. With a new key, everyone has to enroll
+again. The folder `keys/` must never be published. Keep an encrypted copy somewhere else.
 
 ## Where things are
 
@@ -30,14 +27,52 @@ The first build makes `keys/`. It must never be published. Keep an encrypted cop
 
 ## Updates for installed systems
 
-Arch's updates work without us. For our own fixes there is a signed package repository:
+Arch's updates come from Arch, with or without us. Everything in `packages/` comes from two public GitHub repositories:
+`margayos/packages-test` for people who chose *Test versions* in *Settings > Updates and undo*, and `margayos/packages` for
+everybody else. Each update is a release there. It appears in one go, and afterwards nobody can change its files, not even we.
 
-1. Raise `pkgver` in `packages/margay-system/PKGBUILD`, run `tools/release.sh <password-file>`, try the result.
-2. The first time: put the download address in `release.conf`.
-3. `tools/release.sh <password-file> --publish ORGANISATION/REPOSITORY` uploads it and checks every file.
+1. Raise `pkgrel` or `pkgver` in the `PKGBUILD` of every package you changed, and commit. Without that, nobody gets it.
+2. `tools/release.sh build` builds what is committed and signs it. It asks for the password of the signing key. The build runs
+   in a box without your files, the keys or the internet, and needs no sudo.
+3. `tools/release.sh test` puts it online for the test channel. Run `margay-update` on a computer that uses it, and try it.
+4. `tools/release.sh stable` gives everybody exactly the same files.
 
-If our server is down, `margay-update` still installs Arch's updates. Users can switch the channel off in
-*Settings > Updates and undo*.
+**An update is bad?** `tools/release.sh back stable` offers the one before it again, within a minute. Computers that already
+have the bad one keep it until something newer comes, so bring out a repaired one soon.
+
+**Once a month:** `tools/release.sh status` says what is online, and whether there is something newer of the three packages we
+take from others: shim (Secure Boot), the cursor theme and ckbcomp. Then change the version and checksum in their `PKGBUILD`.
+
+If GitHub is down, or something there is broken or not signed by us, `margay-update` says so and installs Arch's updates only.
+
+### The keys
+
+`tools/keys.sh new <folder>` makes two keys, and every MargayOS trusts both. The signing key stays in `keys/gnupg` and only
+opens with its password. The spare is written to `<folder>`, a USB stick, and is never kept on the computer. Copy its text into
+a password manager as well. `tools/keys.sh check <file>` tells whether a spare still works; try that once a year.
+
+### If the signing key is lost or stolen
+
+1. `tools/keys.sh use-spare <spare file> <folder>`: the spare becomes the signing key, the old key is blocked, and a new spare
+   goes into the folder.
+2. Commit `packages/margay-keyring` and bring out an update. Computers get the new keys with it, also those that missed some
+   updates, because they knew the spare from the start. Only a computer that misses two changes of keys in a row can't follow.
+3. Keep the new spare where the old one was, and destroy the old one.
+
+Without the signing key and without the spare, installed systems can't get another MargayOS update by themselves. Arch's updates
+go on.
+
+### Moving to another address
+
+The addresses are in `packages/margay-system/root/usr/share/margay/channel`. Any web server will do, but `tools/release.sh` only
+uploads to GitHub releases. A new repository there needs one commit, and *Settings > General > Releases > Enable release
+immutability*.
+
+1. Change the addresses, raise the version, commit, and bring the update out at the new address.
+2. Bring out the same update at the old addresses too. Every computer that gets it uses the new address from then on:
+   `MARGAY_TO=<owner>/<old test repository> tools/release.sh test`, then
+   `MARGAY_TO=<owner>/<old repository> tools/release.sh stable`.
+3. Leave the old address online for as long as you can.
 
 ## The list of optional apps
 

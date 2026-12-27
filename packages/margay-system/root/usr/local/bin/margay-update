@@ -35,16 +35,28 @@ if [[ $news ]]; then
 fi
 free=$(df -m --output=avail / | tail -1); ((free > 3000)) || say "Only $((free)) MB free: old downloads are cleared first." && ((free > 3000)) || sudo paccache -rqk0
 say "System"
-C=() own=$(grep '^http' /etc/margay/channel 2>/dev/null)
-# our own server must never hold back Arch's security fixes: leave it out when it is down or its signature is wrong
+lock=/var/lib/pacman/db.lck # open as long as somebody installs. After a power cut it stays behind, and no update would ever work again
+if [[ -e $lock ]]; then
+    [[ -z $(sudo find /proc -maxdepth 3 -path '/proc/[0-9]*/fd/*' -lname "$lock" 2>/dev/null) ]] || { say "Another program is installing right now. Nothing was changed. Try again when it is done."; pause; exit 1; }
+    sudo rm -f "$lock"
+fi
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+own() { pacman-conf --repo margay Server 2>/dev/null | head -n1; }; own=$(own)
+# switched on in Settings but gone from pacman.conf, because it was left out last time, or a new default file was taken over: put it back
+[[ $own || $(cat /etc/margay/channel 2>/dev/null) != @(stable|test|https://*) ]] || { sudo /usr/local/bin/margay-admin channel same; own=$(own); }
+# our own server must never hold back Arch's security fixes: leave it out when it is down, or when something there is broken or not signed by us
 without_own() {
-    bad+=("MargayOS updates") own=; t=$(mktemp); trap 'rm -f "$t"' EXIT
-    sed '/^# margay-channel begin/,/^# margay-channel end/d' /etc/pacman.conf > "$t"; C=(--config "$t")
-    sudo rm -f /var/lib/pacman/sync/margay.db{,.sig} # with a wrong list in place pacman refuses all work
+    [[ ! -e $lock ]] || return 1 # somebody started to install in between: not the fault of our server
+    say "The updates of MargayOS itself are left out this time. ${1:-The reason is above.}"; bad+=("MargayOS updates") own=
+    sudo /usr/local/bin/margay-admin channel pause # with a wrong or missing list pacman refuses all work, also single apps from Arch
 }
-keyrings() { sudo pacman "${C[@]}" -Sy --needed --noconfirm archlinux-keyring ${own:+margay-keyring}; }
-if [[ $own ]] && ! curl -sfL -m 20 -o /dev/null "$own/margay.db"; then echo "The MargayOS server does not answer. It is left out this time."; without_own; fi
-{ keyrings || { [[ $own ]] && { say "The MargayOS server is left out this time. The reason is above."; without_own; keyrings; }; }; } && sudo pacman "${C[@]}" -Su ||
+keyrings() { sudo pacman -Sy --needed --noconfirm archlinux-keyring ${own:+margay-keyring}; }
+# our own packages by themselves first: a wrong signature or a missing file shows before Arch's updates are touched, and is surely our fault
+fetch_own() { local p; p=$(pacman -Sup --noconfirm --print-format '%r %n' 2>/dev/null | sed -n 's/^margay //p'); [[ ! $p ]] || sudo pacman -Sw --noconfirm $p; }
+upgrade() { sudo bash -o pipefail -c '{ pacman "$@" 2>&1 >&3 | tee "$0" >&2; } 3>&1' "$tmp/said" -Su; } # shows the errors and keeps them. Inside of sudo, or questions come too early
+ours() { [[ $own && -s $tmp/said && -z $(tail -c1 "$tmp/said") ]] && grep -qwFf <(pacman -Slq margay) "$tmp/said"; } # an error (after a "no" the line has no end) that names one of our packages
+[[ ! $own ]] || curl -sfL -m 20 -o /dev/null "$own/margay.db" || without_own "The server does not answer."
+{ keyrings || { [[ $own ]] && without_own && keyrings; }; } && { [[ ! $own ]] || fetch_own || without_own; } && { upgrade || { ours && without_own && upgrade; }; } ||
     { say "The system update did not finish. Nothing else was changed."; pause; exit 1; }
 if [[ $(flatpak list --app 2>/dev/null) ]]; then say "Apps from Flathub"; part "apps from Flathub" flatpak update -y; flatpak uninstall --unused -y >/dev/null; fi
 if [[ -d $HOME/.local/lib/node_modules ]] && command -v npm >/dev/null; then say "Coding tools (npm)"; part "coding tools" margay-tools update; fi

@@ -23,7 +23,6 @@ build() {
 }
 package() {
     cp -r --no-preserve=ownership "$startdir/root/." "$pkgdir/"
-    [[ -z ${MARGAY_CHANNEL:-} ]] || echo "$MARGAY_CHANNEL" > "$pkgdir/usr/share/margay/channel"
     find "$pkgdir" -type d -exec chmod 755 {} +
     find "$pkgdir" -type f -exec chmod 644 {} +
     chmod 755 "$pkgdir"/usr/local/{bin,lib}/* "$pkgdir"/etc/grub.d/* "$pkgdir"/etc/NetworkManager/dispatcher.d/* "$pkgdir"/etc/skel/.local/bin/*

@@ -23,6 +23,11 @@ that.
 Something broke? Pick an earlier snapshot in the start menu. To keep it, run `sudo margay-rollback` and restart. Your
 files in `/home` are not touched.
 
+Programs come from Arch Linux. MargayOS's own fixes come from GitHub, which sees your internet address then, as every Arch
+server does. *Settings > Updates and undo > MargayOS updates* switches them off, or gives you *Test versions*: they come
+earlier and may contain mistakes. If our part can't be reached, or something there isn't signed by us, `margay-update` says so
+and installs everything else.
+
 Computers accept only packages with a trusted signature. Settings files you never changed follow the updates; files you
 changed are left alone.
 

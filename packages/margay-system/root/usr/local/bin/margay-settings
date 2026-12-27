@@ -831,7 +831,8 @@ def updates_page():
     days = read(CFG / "update-days", "7")
     p.choice("Remind me", "", {"1": "Every day", "7": "Every week", "30": "Every month", "0": "Never"}, days, lambda v: (CFG.mkdir(parents=True, exist_ok=True), (CFG / "update-days").write_text(v)) and True)
     if CHANNEL.exists():
-        p.switch("MargayOS updates", "Fixes and new features for the settings, tools and look", read("/etc/margay/channel").startswith("http"), lambda on: admin("channel", "default" if on else "off"))
+        now = read("/etc/margay/channel", "off"); kinds = {"stable": "On", "test": "Test versions", "off": "Off"}; kinds.setdefault(now, "Own address")
+        p.choice("MargayOS updates", "Fixes and new features for the settings, tools and look. Test versions come earlier and may contain mistakes", kinds, now, lambda v: admin("channel", v))
     else:
         p.group("MargayOS updates", "Fixes for the settings, tools and look. Paste the address once it is online; empty: off. Only packages with the MargayOS signature are accepted")
         now = read("/etc/margay/channel"); r = Adw.EntryRow(title="Address, starting with https://", text=now if now.startswith("http") else "", show_apply_button=True); p.box.add(r)

@@ -4,7 +4,8 @@
 #   dns quad9|adguard|cloudflare|network      only-encrypted on|off|forget
 #   mac stable|random|real                    kernel safer|faster
 #   autologin on|off                          firewall on|off            battery-limit on|off
-#   channel https://...|off                   snapshot                 trim on|off
+#   channel stable|test|off|https://...|same|pause   (updates of MargayOS itself)
+#   snapshot                                  trim on|off
 #   start-first                               keep-first on|off         (MargayOS before the other systems in the start order: now, always)
 #   lite on|off                               (old computer mode)
 #   keyboard LAYOUT VARIANT OPTIONS           (names as in /usr/share/X11/xkb/rules/evdev.lst)
@@ -20,14 +21,18 @@ recheck() { # is the private DNS blocked where this computer is now?
     [[ ! $i ]] || systemd-run --quiet --collect /etc/NetworkManager/dispatcher.d/50-margay-dns "$i" check || true
 }
 limit() { compgen -G '/sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode' || compgen -G '/sys/class/power_supply/BAT*/charge_control_end_threshold' || true; }
-channel() { # URL|off: the updates of MargayOS itself, as a block in pacman.conf
+address() { awk -v c="$1" '$1 == c { print $2 }' /usr/share/margay/channel 2>/dev/null; } # stable|test: comes with the package, so an update can move it
+channel() { # stable|test|off|URL: the updates of MargayOS itself, as a block in pacman.conf. pause: takes the block out, "same" puts it back
     # pacman refuses to run when an included file is missing, so no separate file
-    local new; new=$(mktemp /etc/pacman.conf.XXXXXX); chmod 644 "$new"
-    sed '/^# margay-channel begin/,/^# margay-channel end/d' /etc/pacman.conf > "$new"
-    [[ $1 == off ]] || sed -i "0,/^\\[core\\]/s||# margay-channel begin (Settings > Updates and undo changes this)\n[margay]\nSigLevel = Required\nServer = $1\n# margay-channel end\n&|" "$new"
+    local new url=$1; [[ $1 != stable && $1 != test ]] || url=$(address "$1")
+    [[ $url ]] || { echo "MargayOS has no address for updates yet" >&2; return 1; }
+    new=$(mktemp /etc/pacman.conf.XXXXXX); chmod 644 "$new"
+    sed '/^# margay-channel begin/,/^# margay-channel end/d' /etc/pacman.conf | awk '/^\[/ { mine = $0 == "[margay]" } !mine' > "$new"
+    [[ $1 == off || $1 == pause ]] || sed -i "0,/^\\[core\\]/s||# margay-channel begin (Settings > Updates and undo changes this)\n[margay]\nSigLevel = Required\nServer = $url\n# margay-channel end\n&|" "$new"
     if pacman-conf --config "$new" >/dev/null && [[ $(pacman-conf --config "$new" --repo-list) == *core* ]]; then mv "$new" /etc/pacman.conf
     else rm -f "$new"; echo "pacman.conf was left as it is" >&2; return 1; fi
-    mkdir -p /etc/margay; echo "$1" > /etc/margay/channel
+    [[ $1 == pause ]] || { mkdir -p /etc/margay; echo "$1" > /etc/margay/channel; }
+    rm -f /var/lib/pacman/sync/margay.* # pacman only asks for something newer than this list, and the new address may have an older one
 }
 case "${1:-} ${2:-}" in
     dns\ quad9|dns\ adguard|dns\ cloudflare|dns\ network)
@@ -73,8 +78,11 @@ case "${1:-} ${2:-}" in
         [[ $d == /dev/mapper/* && -f /crypto_keyfile.bin ]] || { echo "Only for an encrypted disk" >&2; exit 1; }
         o=(--allow-discards); [[ $2 == on ]] || o=()
         cryptsetup refresh "${o[@]}" --persistent --key-file /crypto_keyfile.bin "${d#/dev/mapper/}" ;;
-    channel\ off) channel off ;;
-    channel\ default) channel "$(cat /usr/share/margay/channel)" ;; # the address that came with the package
+    channel\ stable|channel\ test|channel\ off|channel\ pause) channel "$2" ;;
+    channel\ same) # after an update, or when it was left out for a while: switched on the first time, later your own choice, with the address it has now
+        [[ -f /etc/margay/installed ]] || exit 0 # not on the USB stick or while installing: the apps you choose there come from Arch and must not depend on our server
+        c=$(cat /etc/margay/channel 2>/dev/null || echo stable); u=$c; [[ $c != stable && $c != test ]] || u=$(address "$c"); [[ ! $u || $u == https://* ]] || exit 0
+        [[ $(pacman-conf --repo margay Server 2>/dev/null) == "$u" ]] || channel "$c" ;;
     channel\ https://*) # a wrong or hostile address can't do harm: only packages with the MargayOS signature are accepted
         [[ $2 =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*$ ]] || bad
         curl -sfL -m 20 -o /dev/null "$2/margay.db" || { echo "No MargayOS packages at that address" >&2; exit 1; }

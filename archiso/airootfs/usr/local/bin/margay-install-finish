@@ -55,6 +55,7 @@ if [[ ! -d /sys/firmware/efi ]]; then
 fi
 /usr/local/lib/margay-wifi-country || true
 mkdir -p /etc/margay; touch /etc/margay/installed
+/usr/local/bin/margay-admin channel same || true # from now on with the updates of MargayOS itself
 for u in paccache.timer earlyoom.service; do systemctl enable "$u" || true; done
 touch -d '+1 day' /etc/.updated /var/.updated # nothing to rebuild at the first start
 rm -f /usr/local/bin/margay-repair /usr/local/bin/margay-install-* /usr/local/bin/margay-browser-install /usr/local/bin/margay-build-customize

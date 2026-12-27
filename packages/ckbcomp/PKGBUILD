@@ -1,0 +1,12 @@
+# Makes console keyboards out of the desktop's keyboard layouts (margay-console-keys). A single script from Debian. After the AUR package of the same name.
+pkgname=ckbcomp
+pkgver=1.250
+pkgrel=1
+pkgdesc="Compile an XKB keyboard layout into one for the console"
+arch=(any)
+url=https://salsa.debian.org/installer-team/console-setup
+license=(GPL-2.0-or-later)
+depends=(perl)
+source=("console-setup-$pkgver.tar.gz::$url/-/archive/$pkgver/console-setup-$pkgver.tar.gz")
+sha256sums=(a4d4db3855b1eaf9887d5040570e2dd36448de6b47ef10dd017d8300567e38be)
+package() { install -Dm755 -t "$pkgdir/usr/bin" "console-setup-$pkgver/Keyboard/ckbcomp"; }
