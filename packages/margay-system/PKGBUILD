@@ -1,4 +1,4 @@
-# Everything that makes Arch into MargayOS: settings, tools, themes. `root/` is laid over the system, `busy.c` is an add-on for GTK 3.
+# Everything that makes Arch into MargayOS: settings, tools, themes. `root/` is laid over the system, the C files are small helpers and add-ons, each says at its top what for.
 # Settings files under /etc are marked as backup: your own changes to them survive an update.
 pkgname=margay-system
 pkgver=2026.12.25
@@ -7,7 +7,8 @@ pkgdesc="MargayOS: settings, tools and look"
 arch=(x86_64)
 url=https://github.com/margayos/margay
 license=(MIT)
-depends=(bash python libpipewire python-gobject gtk4 libadwaita polkit libnotify gtk3 pacman-contrib bubblewrap margay-keyring python-cairo kanshi wlr-randr ckbcomp)
+depends=(bash python libpipewire libseccomp wayland python-gobject gtk4 libadwaita polkit libnotify gtk3 pacman-contrib bubblewrap margay-keyring python-cairo kanshi wlr-randr ckbcomp)
+makedepends=(thunar wayland-protocols)
 optdepends=('grub: boot menu and unlock screen' 'shim-signed: Secure Boot' 'snapper: undo points')
 install=margay-system.install
 options=(!strip !debug)
@@ -15,6 +16,10 @@ mapfile -t backup < <(cd "${startdir:-.}/root" && find etc -type f ! -path 'etc/
 build() {
     gcc $CPPFLAGS $CFLAGS $LDFLAGS -Wall -Wextra -Werror -fPIC -shared -s -o libmargay-busy.so "$startdir/busy.c" $(pkg-config --cflags --libs gtk+-3.0)
     gcc $CPPFLAGS $CFLAGS $LDFLAGS -Wall -Wextra -Werror -s -o margay-privacy-watch "$startdir/privacy.c" $(pkg-config --cflags --libs libpipewire-0.3)
+    local x=/usr/share/wayland-protocols/staging/security-context/security-context-v1.xml
+    wayland-scanner client-header $x security-context-v1.h; wayland-scanner private-code $x security-context-v1.c
+    gcc $CPPFLAGS $CFLAGS $LDFLAGS -Wall -Wextra -Werror -s -I. -o margay-box "$startdir/box.c" security-context-v1.c $(pkg-config --cflags --libs wayland-client libseccomp)
+    gcc $CPPFLAGS $CFLAGS $LDFLAGS -Wall -Wextra -Werror -fPIC -shared -s -o margay-open-safely.so "$startdir/thunar.c" $(pkg-config --cflags --libs thunarx-3)
 }
 package() {
     cp -r --no-preserve=ownership "$startdir/root/." "$pkgdir/"
@@ -22,6 +27,7 @@ package() {
     find "$pkgdir" -type d -exec chmod 755 {} +
     find "$pkgdir" -type f -exec chmod 644 {} +
     chmod 755 "$pkgdir"/usr/local/{bin,lib}/* "$pkgdir"/etc/grub.d/* "$pkgdir"/etc/NetworkManager/dispatcher.d/* "$pkgdir"/etc/skel/.local/bin/*
-    install -Dm755 margay-privacy-watch -t "$pkgdir/usr/local/lib"
+    install -Dm755 margay-privacy-watch margay-box -t "$pkgdir/usr/local/lib"
     install -Dm755 libmargay-busy.so -t "$pkgdir/usr/lib/gtk-3.0/modules"
+    install -Dm755 margay-open-safely.so -t "$pkgdir/usr/lib/thunarx-3"
 }

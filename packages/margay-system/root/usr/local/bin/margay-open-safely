@@ -1,0 +1,50 @@
+#!/bin/bash
+# Open a file from a stranger in a throwaway box. The program that shows it has no internet, doesn't see your other files or passwords,
+# can't take screenshots, watch the clipboard or listen, and can't change the file. When the window closes, all of it is gone.
+#   margay-open-safely FILE...                right-click > "Open safely" in the file manager does this
+#   margay-open-safely --with PROGRAM FILE    another program instead of the one that fits, for example bash
+set -uo pipefail
+with=
+[[ ${1:-} != --with || $# -ne 3 ]] || { with=$2; shift 2; }
+(($#)) && [[ $1 != -* ]] || { sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 2; }
+if (($# > 1)); then for f; do "$0" "$f" & done; wait; exit; fi
+say() { notify-send -i "${3:-security-high-symbolic}" "$1" "$2" 2>/dev/null; echo "$1. $2" >&2; }
+[[ -f $1 && -r $1 ]] || { say "This can't be opened safely" "Only single files that are on this computer." dialog-warning; exit 1; }
+file=$(realpath -e -- "$1") name=${1##*/} d=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/margay-box.XXXXXX") || exit 1
+trap 'rm -rf -- "$d"; [[ -z ${sound:-} ]] || kill "$sound" 2>/dev/null' EXIT
+echo "box:x:$(id -u):$(id -g)::/home/box:/bin/sh" > "$d/passwd" # LibreOffice wants to know who it works for
+box() { # SOCKET PROGRAM...: nothing is in there but programs, fonts and the one file
+    local door=$1 see=(); shift; [[ -z $door ]] || see=(--ro-bind "$door" /run/box/screen --setenv WAYLAND_DISPLAY screen)
+    # a file can also be a bomb that wants all the memory
+    systemd-run --user --scope --quiet --collect -p MemoryMax=50% -p MemorySwapMax=1G -p TasksMax=400 -- /usr/local/lib/margay-box "$door" \
+        --unshare-all --unshare-user --disable-userns --die-with-parent --new-session --hostname box --clearenv --cap-drop ALL \
+        --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/bin /sbin --symlink usr/lib /lib --symlink usr/lib /lib64 --proc /proc --dev /dev \
+        --ro-bind "$d/passwd" /etc/passwd --ro-bind-try /etc/fonts /etc/fonts --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache --ro-bind-try /etc/localtime /etc/localtime --ro-bind-try /etc/libreoffice /etc/libreoffice --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig \
+        --size 1073741824 --tmpfs /tmp --dir /home/box --perms 0700 --dir /run/box "${see[@]}" "${pipe[@]}" --ro-bind "$file" "/home/box/$name" --chdir /home/box \
+        --setenv PATH /usr/bin --setenv HOME /home/box --setenv XDG_RUNTIME_DIR /run/box --setenv LANG "${LANG:-C.UTF-8}" --setenv TERM "${TERM:-foot}" --setenv XDG_SESSION_TYPE wayland \
+        --setenv GDK_BACKEND wayland --setenv GSK_RENDERER cairo --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv NO_AT_BRIDGE 1 --setenv GTK_THEME "$theme" --setenv GSETTINGS_BACKEND memory "$@"
+}
+pipe=() theme=$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null | tr -d "'") av= p=/home/box/$name
+if [[ $with ]]; then run=("$with" "$p"); else
+    case $(box "" file --brief --mime-type -- "$p") in # it is looked at in the box too
+        application/pdf|application/epub+zip|application/oxps|application/vnd.ms-xpsdocument|image/vnd.djvu*) run=(zathura "$p") ;;
+        image/*) run=(imv -n "$name" "$p") ;;
+        video/*|audio/*|application/ogg) av=1 run=(mpv --no-config --ytdl=no --load-scripts=no --vo=wlshm --hwdec=no --force-window=yes --keep-open=yes --title="$name" --ao=pcm --ao-pcm-file=/run/box/sound --ao-pcm-waveheader=no --audio-format=s16 --audio-samplerate=48000 --audio-channels=stereo "$p") ;;
+        application/msword|application/vnd.ms-*|application/vnd.openxmlformats-*|application/vnd.oasis.*|application/rtf|text/rtf|application/CDFV2|application/x-ole-storage)
+            command -v soffice > /dev/null || { say "LibreOffice is needed for this file" "You can add it in Settings > Apps and coding." dialog-warning; exit 1; }
+            run=(soffice --view --norestore --nologo --nofirststartwizard "$p") ;;
+        application/zip|application/x-tar|application/gzip|application/x-7z-compressed|application/x-rar|application/x-xz|application/x-bzip2|application/zstd|application/x-iso9660-image)
+            run=(sh -c 'bsdtar -tvf "$1" > "/tmp/What is in it" 2>&1; exec mousepad --disable-server "/tmp/What is in it"' sh "$p") ;;
+        text/*|application/json|application/javascript|application/xml|message/*|inode/x-empty) run=(mousepad --disable-server "$p") ;;
+        application/x-executable|application/x-pie-executable|application/x-sharedlib|application/x-dosexec|application/vnd.microsoft.portable-executable|application/x-msi|application/vnd.debian.binary-package|application/x-rpm)
+            say "This is a program, not a document" "$name was not opened. If you didn't expect a program, delete it." dialog-warning; exit 1 ;;
+        *) say "Nothing here can show this file" "$name was not opened." dialog-warning; exit 1 ;;
+    esac
+fi
+if [[ $av ]]; then # what comes out of the box is only sound, nothing can be recorded
+    mkfifo "$d/sound"; pipe=(--bind "$d/sound" /run/box/sound); pacat --playback --raw --format=s16le --rate=48000 --channels=2 --latency-msec=60 --client-name="Open safely" "$d/sound" 2>/dev/null & sound=$!
+fi
+[[ $with ]] || say "Opened in a box" "No internet, and it can't see your files. Everything is gone when you close it."
+r=0; box "$d/screen" "${run[@]}" || r=$?
+[[ $r != 70 ]] || say "This can't be opened safely" "The desktop doesn't support it, so nothing was opened." dialog-warning
+exit $r
