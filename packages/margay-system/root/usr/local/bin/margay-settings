@@ -630,6 +630,11 @@ def power_page():
     import glob
     f = (glob.glob("/sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode") + glob.glob("/sys/class/power_supply/BAT*/charge_control_end_threshold") + [None])[0]
     if f: p.switch("Protect the battery", "Stops charging early (about 60 to 80%), which makes it last for years longer", read(f) == "1" or (f.endswith("threshold") and read(f, "100") != "100"), lambda on: admin("battery-limit", "on" if on else "off"))
+    first = out("/usr/local/lib/margay-start-order", "who")
+    if first:
+        p.group("Starting up")
+        r = p.button(f"{first} starts first", f"The computer skips the start menu of MargayOS. {first} stays in that menu", "Put MargayOS first",
+                     lambda: background(lambda: admin("start-first"), lambda ok: (r.set_title("MargayOS starts first"), r.set_subtitle(f"{first} is in the start menu"), r.set_sensitive(False)) if ok else APP.toast("That was not changed")))
     return p
 
 

@@ -5,6 +5,7 @@
 #   mac stable|random|real                    kernel safer|faster
 #   autologin on|off                          firewall on|off            battery-limit on|off
 #   channel https://...|off                   snapshot                 trim on|off
+#   start-first                               (MargayOS before the other systems in the computer's start order)
 #   keyboard LAYOUT VARIANT OPTIONS           (names as in /usr/share/X11/xkb/rules/evdev.lst)
 set -euo pipefail
 PATH=/usr/local/bin:/usr/bin; export LC_ALL=C.UTF-8
@@ -81,6 +82,11 @@ case "${1:-} ${2:-}" in
         localectl --no-convert set-x11-keymap -- "$2" pc105 "$3" "$4"
         /usr/local/lib/margay-console-keys || true
         systemctl restart systemd-vconsole-setup 2>/dev/null || true ;;
+    start-first\ *)
+        all=$(efibootmgr); ours=$(sed -nE 's/^Boot([0-9A-F]{4})\* +[Mm]argay(OS| Linux)?(\t.*)?$/\1/p' <<< "$all"); now=$(sed -n 's/^BootCurrent: //p' <<< "$all")
+        first=$(grep -x "${now:-none}" <<< "$ours" || head -n1 <<< "$ours"); [[ $first ]] || { echo "MargayOS is not in the start order" >&2; exit 1; } # the entry that just worked
+        rest=$(sed -n 's/^BootOrder: //p' <<< "$all" | tr , '\n' | grep -vx "$first" | paste -sd, || true)
+        efibootmgr -q -o "$first${rest:+,$rest}" ;;
     snapshot\ *) snapper -c root create -c number -d "Made by hand" ;;
     *) bad ;;
 esac
