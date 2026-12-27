@@ -15,9 +15,10 @@ sed -i 's#^\(root:.*:\)[^:]*$#\1/usr/bin/zsh#' /etc/passwd
 chmod 755 /usr/local/bin/margay-*
 
 # Open the login keyring with the login password, so apps (Chromium...) don't ask for another one
+# Skip system accounts (greeter has HOME=/ and no keyring)
 if ! grep -q pam_gnome_keyring /etc/pam.d/greetd; then
-    sed -i '/^auth.*include/a auth       optional     pam_gnome_keyring.so' /etc/pam.d/greetd
-    echo 'session    optional     pam_gnome_keyring.so auto_start' >> /etc/pam.d/greetd
+    sed -i '/^auth.*include/a auth       [success=1 default=ignore] pam_succeed_if.so uid < 1000 quiet\nauth       optional     pam_gnome_keyring.so' /etc/pam.d/greetd
+    printf 'session    [success=1 default=ignore] pam_succeed_if.so uid < 1000 quiet\nsession    optional     pam_gnome_keyring.so auto_start\n' >> /etc/pam.d/greetd
 fi
 
 # Default cursor for apps that ignore the compositor setting
