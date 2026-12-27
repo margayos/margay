@@ -5,8 +5,14 @@ pacman -S --noconfirm --needed grub mtools dosfstools libisoburn squashfs-tools 
 install -d -o builder /home/builder/aur /home/builder/repo
 cd /home/builder/aur
 for p in ckbcomp bibata-cursor-theme-bin shim-signed calamares; do
-    [ -d $p ] || su builder -c "git clone -q https://aur.archlinux.org/$p.git ~/aur/$p"
+    from=$p; [ $p != shim-signed ] || from=shim-signed-bin
+    [ -d $p ] || su builder -c "git clone -q https://aur.archlinux.org/$from.git ~/aur/$p"
 done
+# The AUR calls it shim-signed-bin since October 2026. Here it keeps its name, so that installed systems go on getting its updates
+if [ -e shim-signed/shim-signed-bin.install ]; then
+    mv shim-signed/shim-signed{-bin,}.install; sed -i "s/^pkgname='shim-signed-bin'/pkgname='shim-signed'/; /^conflicts=/d; /^provides=/d" shim-signed/PKGBUILD
+    grep -q "^pkgname='shim-signed'" shim-signed/PKGBUILD
+fi
 # MargayOS fixes, applied from prepare():
 #  - partition legend text is hard-coded black: unreadable on a dark theme
 #  - KPMcore 26 spells it "Btrfs"; these scripts compare with "btrfs"
