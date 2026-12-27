@@ -82,8 +82,9 @@ If a download fails, the installation carries on. The first login tells you whic
 
 - The start menu lists your other systems and waits 10 seconds. With an encrypted disk, press Enter without a password
   to get to Windows.
-- If a Windows update puts Windows first again, choose *MargayOS* in the computer's own boot menu, or move it to the
-  top in the firmware settings.
+- Does the computer start Windows straight away? Windows sometimes puts itself first. Choose *MargayOS* once in the
+  computer's own boot menu. After you log in, a window asks whether MargayOS should go first again, now and whenever
+  this happens.
 
 ## If something goes wrong
 
