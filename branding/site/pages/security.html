@@ -16,7 +16,7 @@ description: What protects you in MargayOS, what your computer contacts by itsel
     <div><dt>Firewall</dt><dd>Nobody can connect to your computer from outside. You can still connect to everything.</dd></div>
     <div><dt>Hardened kernel</dt><dd>The core of the system, built with extra protection against attacks. If you prefer speed, a faster kernel is one choice away. Both stay installed.</dd></div>
     <div><dt>AppArmor</dt><dd>Locks programs into a set of rules. It only helps with programs that have such rules, and many don't.</dd></div>
-    <div><dt>Encrypted DNS</dt><dd>DNS turns names like example.org into addresses. Yours go through an encrypted connection to Quad9, which also blocks known harmful sites. You can pick Mullvad, Cloudflare or your network's own instead.</dd></div>
+    <div><dt>Encrypted DNS</dt><dd>DNS turns names like example.org into addresses. Yours go through an encrypted connection to Quad9, which also blocks known harmful sites. If a network blocks that, nothing is looked up there until you allow it. You can pick Cloudflare or your network's own instead.</dd></div>
     <div><dt>Changing device address</dt><dd>Each network sees a different address, so they can't recognise you from one to the next. While your computer looks for Wi-Fi, the address is random.</dd></div>
     <div><dt>Signed updates</dt><dd>Your computer refuses system packages without a trusted signature, even if somebody takes over a download server.</dd></div>
     <div><dt>Limit on wrong passwords</dt><dd>After six wrong tries within 15 minutes, the account is locked for two minutes.</dd></div>
@@ -39,7 +39,7 @@ description: What protects you in MargayOS, what your computer contacts by itsel
   <dl class="facts" style="margin-top:36px">
     <div><dt>Quad9</dt><dd>Looks up the names of the sites and servers you use. Change it in <em>Settings &gt; Privacy and security</em>.</dd></div>
     <div><dt>Arch Linux</dt><dd>A tiny file, fetched every five minutes, shows whether the internet works, or whether a hotel or train wants you to log in first. For this one address your computer asks the network's own DNS, without encryption. The keys that updates are checked with are refreshed once a week.</dd></div>
-    <div><dt>Time servers</dt><dd>Your clock is set by the NTP Pool, a group of volunteers' servers.</dd></div>
+    <div><dt>Time servers</dt><dd>Your clock is set by the NTP Pool, a group of volunteers' servers. If encrypted DNS doesn't work, a wrong clock can be the reason, so your computer then asks the network's own DNS for them.</dd></div>
     <div><dt>Arch's download servers and Flathub</dt><dd>Once a week, to see if there are updates. Change how often in <em>Settings &gt; Updates and undo</em>, or switch it off.</dd></div>
   </dl>
   <p style="margin-top:28px">Like every server, they see your internet address. Your browser, Steam, coding agents and other apps connect to their own makers, under their own rules.</p>
@@ -49,7 +49,7 @@ description: What protects you in MargayOS, what your computer contacts by itsel
   <h2>What it can't do</h2>
   <ul class="on" style="margin-top:44px">
     <li class="you"><h3>Make you anonymous</h3><p>Your provider still sees which servers you connect to. For more privacy, add Tor Browser or a VPN in the installer.</p></li>
-    <li class="you"><h3>Force encrypted DNS</h3><p>If a network blocks it, names are looked up the normal way. You get a message when that happens.</p></li>
+    <li class="you"><h3>Encrypt every lookup</h3><p>Names inside your own network, such as a printer's, are asked for there, without encryption. Docker containers usually do their own lookups.</p></li>
     <li class="you"><h3>Keep an agent offline</h3><p>Coding agents need the internet, even in the box. Whatever is in the project folder can leave your computer.</p></li>
     <li class="you"><h3>Cover Docker</h3><p>Ports that you publish with Docker go around the firewall. Docker does that on every Linux.</p></li>
     <li class="you"><h3>Replace a backup</h3><p>Undo points are on the same disk as everything else. A backup app is on the list in the installer.</p></li>

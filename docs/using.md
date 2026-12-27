@@ -48,9 +48,12 @@ opening. *Settings > Apps and coding* does the same. Apps that aren't fully open
 
 ## Privacy and security
 
-- **Private DNS** goes to Quad9, encrypted. If a network blocks that, names are looked up the normal way. It stays on
-  next to a VPN. To let only the VPN answer, remove the `Domains=~.` line in `/etc/systemd/resolved.conf.d/` and restart
-  `systemd-resolved`. This hasn't been tested with a paid VPN account.
+- **Private DNS** goes to Quad9, encrypted. If a network blocks that, websites don't load there, and a message asks whether
+  the network's own DNS may look up names, without encryption. A hotel's login page needs that. Your yes counts for this
+  network only, and only while the private DNS is blocked. *Settings > Privacy and security* takes it back, and
+  *Only encrypted lookups* switches the question off.
+- **Next to a VPN,** private DNS stays on. To let only the VPN answer, remove the `Domains=~.` line in
+  `/etc/systemd/resolved.conf.d/` and restart `systemd-resolved`. This hasn't been tested with a paid VPN account.
 - **Docker's published ports go around the firewall.** That is how Docker works, not a MargayOS setting.
 - **Encrypted disk on an SSD:** freed space is reported to the SSD, which keeps it fast. The price: someone who takes the
   disk out can see how full it is, not what is on it. *Settings > Privacy and security* switches it off.

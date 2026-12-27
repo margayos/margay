@@ -24,6 +24,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - Hyprland: X11 programs such as Steam are sharp at 125% and 150%, and full-screen games get the screen's real resolution.
 - The installer's last page explains the blue screen that Secure Boot shows after the restart.
 - The Summary page lists every choice you made, and long texts are no longer cut off.
+- *Only encrypted lookups* in *Settings > Privacy and security*, on from the start: if a network blocks encrypted DNS,
+  nothing is looked up unencrypted any more. A message asks you first, and your answer counts for that network only.
 - `margay-rollback` shows a short, readable list of undo points.
 - `tools/write-usb.sh` writes the USB stick on Linux. It offers USB drives only, and checks the stick by reading it back.
 
@@ -49,6 +51,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - The repair tool on the USB stick now uses the keyboard of the installed system, so a new login password fits.
 - *Copy files off* in the repair tool did not open the file manager.
 - The *Public* folder stayed blue in every other accent colour.
+- Encrypted DNS went out unencrypted without a word when a network blocked it, and a network could pretend to be Quad9.
+- Mullvad is no longer a choice for private DNS. It closed that service in November 2026, so lookups went out unencrypted.
 - `margay-rollback` could bring back the wrong state when an earlier try had been cut off.
 - After a visit to light mode, the desktop no longer got the improvements that come with updates.
 - Answering *no* when an app was about to be removed left its service switched off, for example a VPN.
