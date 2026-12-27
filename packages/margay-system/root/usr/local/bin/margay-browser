@@ -1,5 +1,12 @@
 #!/bin/sh
-# Open whichever browser was picked in the installer.
+# Open your default browser, or whichever one was picked in the installer.
+d=$(xdg-mime query default x-scheme-handler/https 2>/dev/null)
+if [ -n "$d" ]; then
+    for dir in "$HOME/.local/share/applications" "$HOME/.local/share/flatpak/exports/share/applications" \
+        /usr/local/share/applications /usr/share/applications /var/lib/flatpak/exports/share/applications; do
+        [ -f "$dir/$d" ] && gio launch "$dir/$d" "$@" 2>/dev/null && exit 0
+    done
+fi
 for b in firefox chromium librewolf brave; do
     command -v "$b" >/dev/null && exec "$b" "$@"
 done
