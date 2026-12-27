@@ -9,8 +9,8 @@ set -euo pipefail
 extra=()
 while [[ ${1:-} == --* ]]; do
     case $1 in
-        --open) shift; exec "$@" ;;
-        --allow) d=$(realpath -e -- "$2"); extra+=(--bind "$d" "$d"); shift 2 ;;
+        --open) (($# >= 2)) || { sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2; }; shift; exec "$@" ;;
+        --allow) (($# >= 2)) || { sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2; }; d=$(realpath -e -- "$2"); extra+=(--bind "$d" "$d"); shift 2 ;;
         *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
     esac
 done
