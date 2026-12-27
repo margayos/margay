@@ -54,5 +54,8 @@ new=$(find /etc -name '*.pacnew' 2>/dev/null); [[ -z $new ]] || { echo "New defa
 touch "$S/updated"
 if ((${#bad[@]})); then say "The system is up to date, but this did not work: $(IFS=,; echo "${bad[*]}" | sed 's/,/, /g')"; echo "The messages are above. Try again later."
 else cat_ happy; say "Done. Everything is up to date."; fi
-[[ -d /usr/lib/modules/$(uname -r) ]] || echo "Restart soon: the kernel was updated."
+# new files, but the old version keeps running until then
+core=$(awk -v since="$(uptime -s | tr ' ' T)" 'substr($0, 2, 19) >= since && / \[ALPM\] upgraded (systemd|glibc|dbus-broker|mesa|nvidia[a-z-]*|hyprland|sway|labwc|linux-firmware[a-z-]*|intel-ucode|amd-ucode) / { print $4 }' /var/log/pacman.log 2>/dev/null | sort -u | paste -sd, | sed 's/,/, /g')
+[[ -d /usr/lib/modules/$(uname -r) ]] || core="the kernel${core:+, $core}"
+[[ -z $core ]] || echo "Restart soon, so that the new versions are used: $core"
 echo "Something broke? Settings > Updates and undo, or a snapshot in the start menu."; pause
