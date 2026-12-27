@@ -53,6 +53,7 @@ if [[ ! -d /sys/firmware/efi ]]; then
     [[ -s /etc/margay/grub-disk ]] || echo "$disk" > /etc/margay/grub-disk
     /usr/local/bin/margay-secureboot bios "$(</etc/margay/grub-disk)" || echo "Unlock screen not installed; GRUB's own prompt still works"
 fi
+/usr/local/lib/margay-wifi-country || true
 mkdir -p /etc/margay; touch /etc/margay/installed
 for u in paccache.timer earlyoom.service; do systemctl enable "$u" || true; done
 touch -d '+1 day' /etc/.updated /var/.updated # nothing to rebuild at the first start

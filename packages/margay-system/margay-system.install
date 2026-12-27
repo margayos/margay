@@ -1,5 +1,9 @@
 post_install() { channel; }
-post_upgrade() { channel; [ "$(vercmp "$2" 2026.12.25-11)" -ge 0 ] || lookups; }
+post_upgrade() {
+    channel
+    [ "$(vercmp "$2" 2026.12.25-11)" -ge 0 ] || lookups
+    [ "$(vercmp "$2" 2026.12.25-12)" -ge 0 ] || usr/local/lib/margay-wifi-country
+}
 # "Only encrypted lookups" came with -11: use it right away, without a restart. The networks' own servers first, they rarely know encryption
 lookups() {
     [ -d /run/systemd/system ] || return 0

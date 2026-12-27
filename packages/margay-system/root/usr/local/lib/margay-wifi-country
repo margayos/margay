@@ -1,0 +1,9 @@
+#!/bin/sh
+# Wi-Fi rules differ from country to country. Without one, many cards only listen on 5 GHz, which finds networks later, and avoid some channels.
+# This takes the country of your time zone, once. A country already set in /etc/conf.d/wireless-regdom stays.
+f=/etc/conf.d/wireless-regdom
+[ -f "$f" ] && ! grep -q '^WIRELESS_REGDOM=' "$f" || exit 0
+zone=$(readlink -m /etc/localtime); zone=${zone#*/zoneinfo/}
+country=$(awk -F '\t' -v z="$zone" '$3 == z { print $1; exit }' /usr/share/zoneinfo/zone.tab)
+[ -n "$country" ] && sed -i "s/^#\(WIRELESS_REGDOM=\"$country\"\)/\1/" "$f" && grep -q '^WIRELESS_REGDOM=' "$f" || exit 0
+[ ! -d /sys/class/ieee80211 ] || iw reg set "$country" 2>/dev/null || true
