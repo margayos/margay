@@ -64,6 +64,7 @@ tooltip label { color: #F3E6CF; }
 #backlight,
 #battery,
 #bluetooth,
+#temperature, #disk, #language, #idle_inhibitor, #mpris,
 #custom-settings,
 #custom-power { padding: 0 8px; }
 #custom-settings:hover, #custom-power:hover { color: #E5A63F; }
@@ -76,7 +77,8 @@ tooltip label { color: #F3E6CF; }
 #mode { color: #E5A63F; }
 #network.disconnected, #pulseaudio.muted { color: #B8A78D; }
 #battery.warning { color: #F2D479; }
-#battery.critical:not(.charging) { color: #FF6154; }
+#battery.critical:not(.charging), #temperature.critical { color: #FF6154; }
+#idle_inhibitor.activated { color: #E5A63F; }
 
 #custom-install {
     background: #E5A63F;

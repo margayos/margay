@@ -4,7 +4,7 @@ import glob, json, os, re, shutil, subprocess, sys, threading, traceback
 from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 HOME = Path.home(); CFG = HOME / ".config/margay"
 ACCENTS = {"ochre": "E5A63F", "blue": "5B9DFF", "teal": "2FC6B8", "green": "5FCB7A", "amber": "F6C945",
@@ -164,6 +164,74 @@ def desktop_page():
         lb.connect("row-activated", chosen); tv = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=lb)); tv.add_top_bar(Adw.HeaderBar()); dlg.set_child(tv); dlg.present(APP.win)
     p.button("Add an app", "", "Add", add)
     return p
+
+BAR = {"cat": ("Cat", "Opens your apps. Its face shows how the computer is doing", "face-smile-symbolic"), "workspaces": ("Workspaces", "", "view-grid-symbolic"), "windows": ("Open windows", "", "focus-windows-symbolic"),
+       "clock": ("Date and time", "", "preferences-system-time-symbolic"), "tray": ("Small icons of apps", "Of those that keep running in the background", "view-more-horizontal-symbolic"), "volume": ("Volume", "", "audio-volume-high-symbolic"),
+       "network": ("Internet", "", "network-wireless-symbolic"), "speed": ("Internet speed", "", "network-transmit-receive-symbolic"), "bluetooth": ("Bluetooth", "", "bluetooth-symbolic"), "cpu": ("Processor", "How busy it is", "applications-engineering-symbolic"),
+       "memory": ("Memory", "How full it is", "media-memory-symbolic"), "temperature": ("Temperature", "Of the processor", "temperature-symbolic"), "disk": ("Free space", "On the disk", "drive-harddisk-symbolic"), "brightness": ("Brightness", "The mouse wheel changes it", "display-brightness-symbolic"),
+       "battery": ("Battery", "", "battery-good-symbolic"), "language": ("Keyboard layout", "For more than one", "input-keyboard-symbolic"), "music": ("Music", "What is playing. A click pauses it", "audio-x-generic-symbolic"), "awake": ("Stay awake", "A click keeps the screen on", "weather-clear-night-symbolic"),
+       "settings": ("Settings", "", "emblem-system-symbolic"), "power": ("Switch off", "", "system-shutdown-symbolic")}
+
+
+def bar_page():
+    p = Page("Bar", "focus-top-bar-symbolic"); desk = os.environ.get("XDG_CURRENT_DESKTOP", "").lower(); desk = next((d for d in ("hyprland", "sway") if desk.startswith(d)), "easy"); file = CFG / ("bar-easy" if desk == "easy" else "bar")
+    calls = {"pulseaudio": "volume", "backlight": "brightness", "idle_inhibitor": "awake", "mpris": "music", "network#speed": "speed", "wlr/taskbar": "windows"}; SIDES = {"left": "Left", "center": "Middle", "right": "Right", "off": "Not shown"}
+    signs = ("custom/install", "custom/record", "custom/privacy", "sway/mode")
+    def load():
+        """Yours, or what the files in ~/.config/waybar say"""
+        how = dict(l.split(" ", 1) if " " in l else (l, "") for l in read(file).splitlines()); w = HOME / ".config/waybar"; t = re.sub(r"(?m)^\s*//.*$", "", read(w / f"config-{desk}.jsonc") + read(w / "config.jsonc")); now = {}
+        for s in ("left", "center", "right"):
+            m = re.search(rf'"modules-{s}":\s*\[(.*?)\]', t, re.S); names = [calls.get(n, n.removeprefix("custom/").replace("margay", "cat") if n in ("custom/margay", "custom/settings", "custom/power") else {"workspaces": "workspaces", "window": "windows", "language": "language"}.get(n.partition("/")[2], n))
+                     for n in re.findall(r'"([^"]+)"', m[1] if m else "") if n not in signs]
+            now[s] = how[s].split() if s in how else names
+        return now, how.get("position"), how.get("height", "normal")
+    now, place, height = load(); place = place or ("bottom" if desk == "easy" else "top"); lists = {}; can = [n for n in BAR if not (desk == "easy" and n in ("workspaces", "language"))]
+    def save(ask=None):
+        CFG.mkdir(parents=True, exist_ok=True); part = file.with_suffix(".new")
+        part.write_text(f"position {place}\nheight {height}\n" + "".join(f"{s} {' '.join(now[s])}\n" for s in ("left", "center", "right"))); part.replace(file); start("/usr/local/lib/margay-bar", "adapt"); return True
+    def put(name, side, at=None):
+        old = next(((s, now[s].index(name)) for s in now if name in now[s]), None)
+        if old: now[old[0]].pop(old[1])
+        if side != "off": to = now[side]; to.insert(len(to) if at is None else at - (1 if old and old[0] == side and old[1] < at else 0), name)
+        save(); fill(name, "Show" if side == "off" else "Hide")
+    def step(name, by):
+        """Up or down in the list, from one side into the next"""
+        sides = ["left", "center", "right"]; s = next(s for s in sides if name in now[s]); i = now[s].index(name) + by; k = sides.index(s) + by
+        if 0 <= i < len(now[s]): now[s].remove(name); now[s].insert(i, name)
+        elif 0 <= k < 3: now[s].remove(name); now[sides[k]].insert(len(now[sides[k]]) if by < 0 else 0, name)
+        save(); fill(name, "Up" if by < 0 else "Down", "Down" if by < 0 else "Up")
+    def fill(focus=None, *tips):
+        """tips: the button to stay on, for people who use the keyboard"""
+        off = [n for n in can if not any(n in now[s] for s in now)]
+        for s, (box, rows) in lists.items():
+            for r in rows: box.remove(r)
+            rows.clear(); names = off if s == "off" else now[s]
+            for i, n in enumerate(names):
+                title, note, icon = BAR.get(n, (n, "Your own part", "application-x-executable-symbolic")); r = Adw.ActionRow(title=title, subtitle=note, use_markup=False); r.add_prefix(Gtk.Image(icon_name=icon)); r.add_prefix(Gtk.Image(icon_name="list-drag-handle-symbolic", css_classes=["dim-label"])); mine = {}
+                def button(icon, tip, action, on=True, r=r):
+                    b = Gtk.Button(icon_name=icon, tooltip_text=tip, valign=Gtk.Align.CENTER, css_classes=["flat"], sensitive=on); b.connect("clicked", lambda *_: action()); r.add_suffix(b); mine.update({tip: b} if on else {})
+                if s == "off": button("list-add-symbolic", "Show", lambda n=n: put(n, "right"))
+                else:
+                    button("go-up-symbolic", "Up", lambda n=n: step(n, -1), i > 0 or s != "left"); button("go-down-symbolic", "Down", lambda n=n: step(n, 1), i < len(names) - 1 or s != "right"); button("list-remove-symbolic", "Hide", lambda n=n: put(n, "off"))
+                take = Gtk.DragSource(actions=Gdk.DragAction.MOVE); take.connect("prepare", lambda *_, n=n: Gdk.ContentProvider.new_for_value(GObject.Value(str, n))); r.add_controller(take)
+                drop = Gtk.DropTarget.new(str, Gdk.DragAction.MOVE); drop.connect("drop", lambda _, v, x, y, s=s, i=i: v in BAR and (GLib.idle_add(lambda: put(v, s, i)), True)[1]); r.add_controller(drop)
+                box.add(r); rows.append(r)
+                stay = next((mine[t] for t in tips if t in mine), None) if n == focus else None
+                if stay: GLib.idle_add(lambda b=stay: b.grab_focus() and False)
+            if not names: r = Adw.ActionRow(title="Nothing", subtitle="Drag something here" if s != "off" else "", use_markup=False, css_classes=["dim-label"]); box.add(r); rows.append(r); drop = Gtk.DropTarget.new(str, Gdk.DragAction.MOVE); drop.connect("drop", lambda _, v, x, y, s=s: v in BAR and (GLib.idle_add(lambda: put(v, s)), True)[1]); r.add_controller(drop)
+    p.group("Bar", "Changes show at once. Your own files in ~/.config/waybar still count for everything that isn't here")
+    def set_place(v): nonlocal place; place = v; return save()
+    def set_height(v): nonlocal height; height = v; return save()
+    where = p.choice("Place", "", {"top": "At the top", "bottom": "At the bottom"}, place, set_place); size = p.choice("Height", "", {"slim": "Slim", "normal": "Normal", "tall": "Tall"}, height, set_height); calm = CFG / "no-moods"
+    p.switch("Moods of the cat", "It sleeps when all is well, pricks up its ears for updates, and worries about the battery, a full disk or an old backup", not calm.exists(),
+             lambda on: (CFG.mkdir(parents=True, exist_ok=True), calm.unlink(missing_ok=True) if on else calm.touch(), start("pkill", "-RTMIN+9", "-x", "waybar")) and True)
+    for s, t in SIDES.items(): lists[s] = (p.group(t, {"left": "Drag the parts, or use the arrows", "right": "Signs for microphone, camera, screen and recording always show up here"}.get(s)), [])
+    fill(); p.group()
+    def again():
+        nonlocal now, place, height
+        file.unlink(missing_ok=True); now, place, height = load(); place = place or ("bottom" if desk == "easy" else "top"); where.last = 0 if place == "top" else 1; where.set_selected(where.last); size.last = 1; size.set_selected(1); start("/usr/local/lib/margay-bar", "adapt"); fill()
+    p.button("As it was at first", "", "Reset", again); return p
+
 
 SCREENS = CFG / "screens.json"; TRYING = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "margay-screens.conf"
 
@@ -784,8 +852,8 @@ def about_page():
     return p
 
 
-PAGES = [("look", look_page), ("desktop", desktop_page), ("screens", screens_page), ("keyboard", keyboard_page), ("shortcuts", shortcuts_page), ("network", network_page), ("power", power_page), ("privacy", privacy_page), ("apps", apps_page), ("updates", updates_page), ("about", about_page)]
-TITLES = {"look": ("Look", "preferences-desktop-appearance-symbolic"), "desktop": ("Desktop", "view-grid-symbolic"), "screens": ("Screens", "video-display-symbolic"), "keyboard": ("Keyboard", "input-keyboard-symbolic"),
+PAGES = [("look", look_page), ("desktop", desktop_page), ("bar", bar_page), ("screens", screens_page), ("keyboard", keyboard_page), ("shortcuts", shortcuts_page), ("network", network_page), ("power", power_page), ("privacy", privacy_page), ("apps", apps_page), ("updates", updates_page), ("about", about_page)]
+TITLES = {"look": ("Look", "preferences-desktop-appearance-symbolic"), "desktop": ("Desktop", "view-grid-symbolic"), "bar": ("Bar", "focus-top-bar-symbolic"), "screens": ("Screens", "video-display-symbolic"), "keyboard": ("Keyboard", "input-keyboard-symbolic"),
           "shortcuts": ("Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic"), "network": ("Network, Bluetooth, sound", "network-wireless-symbolic"), "power": ("Power", "battery-good-symbolic"),
           "privacy": ("Privacy and security", "security-high-symbolic"), "apps": ("Apps and coding", "applications-engineering-symbolic"), "updates": ("Updates and undo", "software-update-available-symbolic"), "about": ("About", "help-about-symbolic")}
 

@@ -1,16 +1,44 @@
 #!/bin/sh
-# The bar in Hyprland:  margay-bar  starts it,  margay-bar adapt  after the size of a screen changed.
-# A bar that ends in the middle of a pixel flickers there, because Hyprland draws that half row only now and then: 30 pixels at 125% are
-# 37.5. So the height from ~/.config/waybar is raised to the next one that comes out whole on your screens, 32 here.
-c="$HOME/.config/waybar" f="${XDG_RUNTIME_DIR:?}/margay-bar.jsonc"
-want=$(sed -nE 's/^[[:space:]]*"height":[[:space:]]*([0-9]+).*/\1/p' "$c/config-hyprland.jsonc" "$c/config.jsonc" 2>/dev/null | head -n1)
-high=$(hyprctl monitors | awk -v want="${want:-0}" '
+# The bar of every desktop:  margay-bar  starts it,  margay-bar adapt  after the size of a screen or something in Settings > Bar changed.
+# What it shows is in ~/.config/waybar. Settings > Bar writes what you changed there into ~/.config/margay/bar (easy mode: bar-easy), and
+# that wins:  position top|bottom,  height slim|tall,  and what stands where:  left cat workspaces windows,  center clock,  right tray volume
+# A bar that ends in the middle of a pixel flickers in Hyprland, because it draws that half row only now and then: 30 pixels at 125% are
+# 37.5. So there the height is raised to the next one that comes out whole on your screens, 32 here.
+c="$HOME/.config/waybar" f="${XDG_RUNTIME_DIR:?}/margay-bar.jsonc" own="$HOME/.config/margay/bar"
+case $XDG_CURRENT_DESKTOP in Hyprland*) d=hyprland ;; sway*) d=sway ;; *) d=easy own="$own-easy" ;; esac
+parts() { # the names in Settings, and what Waybar calls them on this desktop. Anything else is a part you made yourself
+    sep=; for n; do
+        case $n in
+            cat) n=custom/margay ;; settings | power) n=custom/$n ;; volume) n=pulseaudio ;; brightness) n=backlight ;; awake) n=idle_inhibitor ;; music) n=mpris ;; speed) n=network#speed ;;
+            workspaces) case $d in easy) continue ;; sway) n='sway/workspaces", "sway/mode' ;; *) n=$d/workspaces ;; esac ;;
+            windows) [ $d = easy ] && n=wlr/taskbar || n=$d/window ;; language) [ $d = easy ] && continue; n=$d/language ;;
+        esac
+        printf '%s"%s"' "$sep" "$n"; sep=", "
+    done
+}
+set -f; new= more=0
+want=$(sed -nE 's/^[[:space:]]*"height":[[:space:]]*([0-9]+).*/\1/p' "$c/config-$d.jsonc" "$c/config.jsonc" 2>/dev/null | head -n1)
+[ ! -r "$own" ] || while read -r what rest; do
+    case $what in
+        position) case $rest in top | bottom) new="$new\"position\": \"$rest\", " ;; esac ;;
+        height) case $rest in slim) more=-4 ;; tall) more=8 ;; esac ;;
+        left | center) new="$new\"modules-$what\": [$(parts $rest)], " ;;
+        right) new="$new\"modules-right\": [$(parts custom/install custom/record custom/privacy $rest)], " ;; # these three only show up when there is something to say
+    esac
+done < "$own"
+want=$((${want:-30} + more)) high=$want
+set +f; for h in /sys/class/hwmon/hwmon*; do # its number changes from start to start
+    read -r n < "$h/name"; case $n in coretemp | k10temp | zenpower) new="$new\"temperature\": { \"hwmon-path\": \"$h/temp1_input\" }, "; break ;; esac
+done 2>/dev/null
+[ $d != hyprland ] || high=$(hyprctl monitors | awk -v want="$want" '
     $1 ~ /^[0-9]+x[0-9]+@/ { split($1, px, /[x@]/) }
     $1 == "scale:" { # in steps of 1/120, but shown with two digits: 1.67 is 200/120. The right one gives the screen a whole width and height
         k[++n] = z = int($2 * 120 + .5); for (i = z - 1; i <= z + 1; i++) if (px[1] * 120 % i == 0 && px[2] * 120 % i == 0) k[n] = i }
     END { for (h = want; h <= want + 6; h++) { bad = 0; for (i = 1; i <= n; i++) if (h * k[i] % 120) bad++; if (h == want || bad < least) { best = h; least = bad } } print best }')
-new="{ ${want:+\"height\": $high, }\"include\": [\"~/.config/waybar/config-hyprland.jsonc\"] }"
-[ "$1" != adapt ] || [ "$new" != "$(cat "$f" 2>/dev/null)" ] || exit 0
-echo "$new" > "$f"
-if [ "$1" = adapt ]; then sleep 1; pkill -USR2 -u "$(id -u)" -x waybar; exit 0; fi # a bar that is just starting would not survive the signal
-pkill -u "$(id -u)" -x waybar; exec waybar -c "$f"
+new="{ $new\"height\": $high, \"include\": [\"~/.config/waybar/config-$d.jsonc\"] }"
+if [ "$1" = adapt ] && pid=$(pgrep -o -u "$(id -u)" -f "^waybar -c $f"); then
+    [ "$new" != "$(cat "$f" 2>/dev/null)" ] || exit 0
+    echo "$new" > "$f"; [ "$(ps -o etimes= -p "$pid")" -gt 2 ] || sleep 1.5 # a bar that is just starting would not survive the signal
+    kill -USR2 "$pid"; exit 0
+fi
+echo "$new" > "$f"; pkill -u "$(id -u)" -x waybar; exec waybar -c "$f"

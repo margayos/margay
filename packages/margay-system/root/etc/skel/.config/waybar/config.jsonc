@@ -1,5 +1,5 @@
 // MargayOS - shared Waybar modules.
-// Sessions start config-hyprland.jsonc or config-sway.jsonc, which include this file.
+// Every desktop has its own file, which includes this one. Settings > Bar changes what is shown and where; that wins over the lists here.
 {
     "layer": "top",
     "position": "top",
@@ -51,6 +51,14 @@
     },
     "cpu": { "interval": 10, "format": "cpu {usage}%" },
     "memory": { "interval": 10, "format": "mem {percentage}%" },
+    // Not shown until you switch them on in Settings > Bar
+    "temperature": { "interval": 10, "critical-threshold": 90, "format": "{temperatureC}°", "tooltip-format": "Processor: {temperatureC} °C" },
+    "disk": { "interval": 60, "paths": ["/"], "format": "\uf0a0 {free}", "tooltip-format": "{free} of {total} free" },
+    "network#speed": { "interval": 3, "format": "\uf063 {bandwidthDownBytes} \uf062 {bandwidthUpBytes}", "tooltip": false },
+    "hyprland/language": { "format": "{short}" },
+    "sway/language": { "format": "{short}" },
+    "idle_inhibitor": { "format": "{icon}", "format-icons": { "activated": "\uf0f4", "deactivated": "\uf186" }, "tooltip-format-activated": "Stays awake. Click: normal again", "tooltip-format-deactivated": "Click: the screen stays on" },
+    "mpris": { "format": "{status_icon} {dynamic}", "dynamic-order": ["title", "artist"], "dynamic-len": 34, "status-icons": { "playing": "\uf04b", "paused": "\uf04c" }, "on-click-middle": "playerctl next" },
     "backlight": {
         "format": "\uf185 {percent}%",
         "tooltip": false, // Hyprland loses a wheel notch whenever one goes away
