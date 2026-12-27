@@ -738,6 +738,9 @@ def apps_page():
             r = Adw.ActionRow(title=a["name"], subtitle=a.get("description", "") + (f"  ({a['size']} MB)" if a.get("size") else ""), use_markup=False)
             r.add_suffix(app_button(a, have)); e.add_row(r)
     p.group("Coding agents", "margay-agent NAME starts an agent in a box: it can change the project folder you are in, and can't see your keys, browser data or other projects")
+    off = CFG / "no-agent-undo"
+    p.switch("Undo", "A copy of your project before each start. margay-agent undo brings everything back, margay-agent changes shows what is different", not off.exists(),
+             lambda on: (CFG.mkdir(parents=True, exist_ok=True), off.unlink(missing_ok=True) if on else off.touch()) and True)
     p.row("How to use the box", "margay-agent claude, margay-agent codex, …", action=lambda: terminal("margay-agent", "sh", "-c", "margay-agent; echo; printf 'Press Enter to close. '; read -r _"))
     return p
 

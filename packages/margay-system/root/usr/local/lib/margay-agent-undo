@@ -1,0 +1,137 @@
+#!/usr/bin/python3 -I
+"""Undo for margay-agent: a copy of the project from before each start. It is kept outside the box, so an agent can neither see nor change it.
+On Btrfs a copy takes well under a second and almost no space, because unchanged files are stored only once.
+
+  save DIR             before a start (margay-agent does this). Nothing new if nothing has changed since the last copy
+  summary DIR          one line for the end
+  changes DIR [FILE]   what is different from before the start; with FILE, line by line
+  undo DIR             brings everything back, after a question. The state from before the undo is kept, so that can be undone as well
+"""
+import filecmp, hashlib, os, re, shutil, stat, subprocess, sys, time
+from pathlib import Path
+
+STORE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "margay/agent-undo"
+OFF = Path.home() / ".config/margay/no-agent-undo"
+KEEP, DAYS, BIG = 5, 30, 300 * 10**6  # copies for each project, days, and how much is copied for real where that costs space
+
+
+def place(project): return STORE / (re.sub(r"[^\w.-]", "_", project.name)[:40] + "-" + hashlib.sha1(str(project).encode()).hexdigest()[:10])
+
+
+def copies(project):
+    p = place(project); return sorted(x for x in p.iterdir() if x.is_dir() and not x.name.endswith(".part")) if p.is_dir() else []
+
+
+def tree(top):
+    """Everything below a folder: {name: what lstat says}"""
+    found, todo = {}, [""]
+    while todo:
+        d = todo.pop()
+        try: entries = list(os.scandir(os.path.join(top, d)))
+        except OSError: continue
+        for e in entries:
+            name = os.path.join(d, e.name); s = e.stat(follow_symlinks=False); found[name] = s
+            if stat.S_ISDIR(s.st_mode): todo.append(name)
+    return found
+
+
+def differences(old, new):
+    """(changed, new, deleted), without folders that only hold something new"""
+    a, b = tree(old), tree(new); changed = []
+    for n in a.keys() & b.keys():
+        x, y = a[n], b[n]
+        if stat.S_IFMT(x.st_mode) != stat.S_IFMT(y.st_mode): changed.append(n); continue
+        if stat.S_ISDIR(x.st_mode): continue
+        if stat.S_ISLNK(x.st_mode): same = os.readlink(f"{old}/{n}") == os.readlink(f"{new}/{n}")
+        elif not stat.S_ISREG(x.st_mode) or (x.st_size, x.st_mtime_ns) == (y.st_size, y.st_mtime_ns): same = True
+        else:
+            try: same = x.st_size == y.st_size and filecmp.cmp(f"{old}/{n}", f"{new}/{n}", shallow=False)
+            except OSError: same = False
+        if not same or stat.S_IMODE(x.st_mode) != stat.S_IMODE(y.st_mode): changed.append(n)
+    return sorted(changed), sorted(b.keys() - a.keys()), sorted(a.keys() - b.keys())
+
+
+def when(copy): return time.strftime("%H:%M" if copy.name[:8] == time.strftime("%Y%m%d") else "%d %b, %H:%M", time.strptime(copy.name[:15], "%Y%m%d-%H%M%S"))
+
+
+def save(project, always=False):
+    if OFF.exists() and not always: return None
+    have = copies(project)
+    if have and not always and not any(differences(have[-1], project)): return have[-1]
+    p = place(project); p.mkdir(parents=True, exist_ok=True); STORE.chmod(0o700); (p / "project").write_text(f"{project}\n")
+    now = time.strftime("%Y%m%d-%H%M%S"); to = next(x for x in (p / f"{now}{'' if i == 1 else f'-{i}'}" for i in range(1, 99)) if not x.exists()); part = to.with_name(to.name + ".part"); shutil.rmtree(part, ignore_errors=True)
+    r = subprocess.run(["cp", "-a", "--reflink=always", "-T", str(project), str(part)], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+    if r.returncode and re.search("clone|reflink", r.stderr):  # another file system: a real copy, if it is small
+        shutil.rmtree(part, ignore_errors=True)
+        if sum(s.st_blocks * 512 for s in tree(project).values()) > BIG: print("No undo copy this time: the project is large, and its disk can't share unchanged files.", file=sys.stderr); return None
+        subprocess.run(["cp", "-a", "-T", str(project), str(part)], capture_output=True)
+    part.rename(to)
+    for old in copies(project)[:-KEEP]: forget(old)
+    for other in STORE.iterdir():
+        for c in [x for x in other.iterdir() if x.is_dir()] if other.is_dir() else []:
+            if c != to and time.time() - time.mktime(time.strptime(c.name[:15], "%Y%m%d-%H%M%S")) > DAYS * 86400: forget(c)
+    return to
+
+
+def forget(copy):
+    def force(f, path, _): os.chmod(os.path.dirname(path), 0o700); f(path)
+    shutil.rmtree(copy, onexc=force)
+
+
+def count(changed, new, deleted):
+    git = lambda names: [n for n in names if n != ".git" and not n.startswith(".git/")]
+    c, n, d = map(git, (changed, new, deleted)); parts = [f"{len(x)} {w}" for x, w in ((c, "changed"), (n, "new"), (d, "deleted")) if x]
+    if (len(c), len(n), len(d)) != (len(changed), len(new), len(deleted)): parts.append("Git's own data")
+    return ", ".join(parts)
+
+
+def show(project, copy, limit=40):
+    d = differences(copy, project)
+    if not any(d): print(f"Nothing has changed since {when(copy)}."); return False
+    print(f"Different from {when(copy)}: {count(*d)}"); lines = [(w, n) for names, w in zip(d, ("changed", "new", "deleted")) for n in names if n != ".git" and not n.startswith(".git/")]
+    for w, n in lines[:limit]: print(f"  {w:8}  {n}{'/' if os.path.isdir(project / n) or os.path.isdir(copy / n) else ''}")
+    if len(lines) > limit: print(f"  ... and {len(lines) - limit} more")
+    return True
+
+
+def undo(project, copy):
+    changed, new, deleted = differences(copy, project); save(project, always=True)
+    for n in sorted(new, reverse=True):  # the contents of a folder before the folder
+        p = project / n
+        if p.is_dir() and not p.is_symlink(): p.chmod(0o700); p.rmdir()
+        else: p.unlink()
+    for n in sorted(deleted) + changed:
+        a, b = copy / n, project / n
+        if a.is_dir() and not a.is_symlink():
+            if b.is_symlink() or b.is_file(): b.unlink()
+            b.mkdir(exist_ok=True); shutil.copystat(a, b); continue
+        if b.is_dir() and not b.is_symlink(): shutil.rmtree(b)
+        subprocess.run(["cp", "-a", "--reflink=auto", "--remove-destination", "-T", str(a), str(b)], check=True)
+    return not any(differences(copy, project))
+
+
+def main(what, folder, *rest):
+    project = Path(folder).resolve()
+    if what == "save": t = time.time(); c = save(project); print(f"Undo copy made in {time.time() - t:.0f} seconds.", file=sys.stderr) if c and time.time() - t > 1.5 else None; return 0
+    have = copies(project)
+    if what == "summary":
+        d = differences(have[-1], project) if have and not OFF.exists() else ()
+        if any(d): print(f"\n{count(*d)}. Look: margay-agent changes    Bring everything back: margay-agent undo", file=sys.stderr)
+        return 0
+    if not have: print("There is no undo copy for this folder. margay-agent makes one each time it starts something here."); return 1
+    if what == "changes" and rest:
+        a, b = have[-1] / rest[0], project / rest[0]
+        t = subprocess.run(["git", "--no-pager", "diff", "--no-index", "--color=" + ("always" if sys.stdout.isatty() else "never"), "--", str(a) if a.exists() else "/dev/null", str(b) if b.exists() else "/dev/null"], capture_output=True, text=True, errors="replace").stdout
+        lines = t.splitlines(); at = next((i for i, l in enumerate(lines) if "@@" in l[:9]), None)
+        print("\n".join(lines[at:]) if at is not None else "Not a text file, or only its name or rights are different." if t else "The same as before."); return 0
+    if what == "changes": show(project, have[-1]); return 0
+    if not show(project, have[-1]): return 0
+    if input(f"\nBring everything back to {when(have[-1])}? [y/N] ").strip().lower() not in ("y", "yes"): return 1
+    if undo(project, have[-1]): print("Done, everything is as it was. Changed your mind? The same command takes you back again."); return 0
+    print("Some files could not be brought back. Their copies are in", have[-1]); return 1
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3 or sys.argv[1] not in ("save", "summary", "changes", "undo"): print(__doc__); sys.exit(2)
+    try: sys.exit(main(*sys.argv[1:]))
+    except (KeyboardInterrupt, EOFError): print(); sys.exit(1)

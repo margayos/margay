@@ -3,6 +3,8 @@
 #   margay-agent claude            in the folder you are in
 #   margay-agent --open codex      box off, like starting it directly
 #   margay-agent --allow ~/lib t3  one more folder it may change
+#   margay-agent changes [FILE]    what is different since the last start here
+#   margay-agent undo              bring everything back to before the last start
 # Hidden from it: SSH and GPG keys, browser data, password stores, your other projects, other agents' logins.
 # It keeps its own login and settings (t3 has everybody's, because it starts the others).
 # The internet stays on: agents need it.
@@ -10,17 +12,19 @@ set -euo pipefail
 extra=()
 while [[ ${1:-} == --* ]]; do
     case $1 in
-        --open) (($# >= 2)) || { sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2; }; shift; exec "$@" ;;
-        --allow) (($# >= 2)) || { sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2; }; d=$(realpath -e -- "$2"); extra+=(--bind "$d" "$d"); shift 2 ;;
-        *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
+        --open) (($# >= 2)) || { sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2; }; shift; exec "$@" ;;
+        --allow) (($# >= 2)) || { sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2; }; d=$(realpath -e -- "$2"); extra+=(--bind "$d" "$d"); shift 2 ;;
+        *) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2 ;;
     esac
 done
-(($#)) || { sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2; }
+(($#)) || { sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2; }
 here=$(pwd -P)
 case $here in
     "$HOME"|/|/home|/etc*|/usr*|/var*) echo "Go into a project folder first: here the agent could change everything you own." >&2; exit 1 ;;
     "$HOME"/.*) echo "This is a settings folder, not a project." >&2; exit 1 ;;
 esac
+undo=/usr/local/lib/margay-agent-undo
+case $1 in undo|changes) exec "$undo" "$1" "$here" "${@:2}" ;; esac
 command -v "$1" >/dev/null || { echo "$1 is not installed. See Settings > Apps and coding." >&2; exit 1; }
 # settings and login of each agent. It sees its own and no other's; any other command sees none
 declare -A OWN=([claude]=".claude .claude.json" [codex]=.codex [gemini]=.gemini [qwen]=.qwen [pi]=.pi [hermes]=.hermes [aider]=.aider [cline]=.cline [vibe]=.vibe [t3]=.t3
@@ -40,9 +44,13 @@ done
 for d in .local/bin .local/lib .local/share/claude .local/share/uv .nvm .bun .rustup .cargo/bin .gitconfig .config/git; do
     [[ ! -e $HOME/$d ]] || own+=(--ro-bind "$HOME/$d" "$HOME/$d")
 done
-exec bwrap --die-with-parent --new-session --unshare-pid --unshare-ipc --unshare-uts --hostname margay-box \
+"$undo" save "$here" || true # outside the box: Settings > Apps and coding switches it off
+trap : INT # Ctrl+C is for the agent
+r=0; bwrap --die-with-parent --new-session --unshare-pid --unshare-ipc --unshare-uts --hostname margay-box \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/bin /sbin --symlink usr/lib /lib --symlink usr/lib /lib64 \
     --ro-bind /etc /etc --ro-bind-try /opt /opt --ro-bind /sys /sys --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --ro-bind-try /run/systemd/resolve /run/systemd/resolve \
     --tmpfs /home --dir "$HOME" "${own[@]}" "${extra[@]}" --bind "$here" "$here" --chdir "$here" \
     --unsetenv SSH_AUTH_SOCK --unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv WAYLAND_DISPLAY --unsetenv DISPLAY --unsetenv XDG_RUNTIME_DIR \
-    --setenv MARGAY_BOX 1 "$@"
+    --setenv MARGAY_BOX 1 "$@" || r=$?
+[[ ! -t 2 ]] || "$undo" summary "$here"
+exit $r
