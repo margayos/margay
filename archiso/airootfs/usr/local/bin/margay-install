@@ -3,6 +3,18 @@
 [ -d /run/archiso ] || { notify-send "MargayOS is already installed"; exit 1; }
 pidof calamares >/dev/null && exit 0
 
+# Your own setup on a USB stick? Then the pages can start with your choices
+margay-install-setup find > /tmp/margay-setups
+while [ -s /tmp/margay-setups ]; do
+    pick=$({ cut -f2 /tmp/margay-setups | sed 's/^/Use your setup: /'; cut -f2 /tmp/margay-setups | sed 's/^/Look into it: /'; echo "Start without it"; } |
+        fuzzel --dmenu --index --lines=$(($(wc -l < /tmp/margay-setups) * 2 + 1)) --width=48 --prompt='Found on a USB stick > ') || exit 0
+    n=$(wc -l < /tmp/margay-setups)
+    ((pick < n)) && { use=$((pick + 1)); break; }
+    ((pick < 2 * n)) || break
+    foot -a margay-terminal -W 110x32 -T "Your setup" sh -c 'margay-setup show "$1"; echo; echo "Shortcuts and settings files can start programs: only use a file from yourself or somebody you trust."; printf "\nPress Enter to go back. "; read -r _' sh "/run/margay-setups/$((pick - n + 1)).margay"
+done
+margay-install-setup use $use
+
 # The keyboard layout chosen in the installer must work at once: otherwise the passwords are typed with another layout
 # than the one they are asked with later. The installer tells systemd-localed, but desktops don't listen to that.
 . /usr/local/lib/margay-live-keyboard

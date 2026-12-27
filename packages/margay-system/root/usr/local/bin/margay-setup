@@ -97,11 +97,10 @@ def check(d):
     clean = lambda x: re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", x)  # nothing that could hide a command on the screen
     got = lambda o, k, t: o[k] if isinstance(o, dict) and isinstance(o.get(k), t) else t(); words = lambda o, k, w: [x for x in got(o, k, list) if isinstance(x, str) and re.fullmatch(w, x)]
     l, s, a = got(d, "look", dict), got(d, "system", dict), got(d, "apps", dict); c = {"look": {}, "system": {}}
-    if re.fullmatch("[0-9A-Fa-f]{6}", got(l, "accent_hex", str)): c["look"]["accent"] = l["accent"] if re.fullmatch("[a-z]+", got(l, "accent", str)) and l["accent"] != "slate" else "#" + l["accent_hex"]
+    if re.fullmatch("[0-9A-Fa-f]{6}", got(l, "accent_hex", str)): h = l["accent_hex"].upper(); c["look"]["accent"] = next((n for n, v in tool("look").ACCENTS.items() if v.upper() == h), "#" + h); c["look"]["hex"] = h
     if l.get("mode") in ("dark", "light"): c["look"]["mode"] = l["mode"]
     if re.fullmatch("[a-z0-9-]+", got(l, "wallpaper", str)): c["look"]["wallpaper"] = l["wallpaper"]
     if re.fullmatch(r"(@HOME@)?/[^\x00-\x1f]{1,300}", got(l, "path", str)): c["look"]["path"] = l["path"]
-    if len(got(l, "accent_hex", str)) == 6 and "accent" in c["look"]: c["look"]["hex"] = l["accent_hex"].upper()
     p = got(l, "picture", dict)
     if re.search(r"\.(png|jpe?g|webp|avif|jxl)$", got(p, "name", str), re.I) and len(got(p, "data", str)) < PICTURE * 1.4: c["look"]["picture"] = {"name": re.sub(r"[^\w. -]", "_", p["name"]).lstrip("."), "data": p["data"]}
     c["switches"] = [n for n in words(d, "switches", "[a-z-]+") if n in SWITCHES]; c |= {n: d[n] for n, w in SMALL.items() if re.fullmatch(w, got(d, n, str))}
@@ -186,17 +185,26 @@ def more_apps(c):
     return bad
 
 
+def drawing(c):
+    """The little desktop of the installer's colour page, in your own colour"""
+    win = lambda x, y, w, h, n, on: f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="#0E0D0C" stroke="{c if on else "#33281F"}" stroke-width="4"/>' + "".join(f'<rect x="{x + 24}" y="{y + 28 + i * 30}" width="{(230, 300, 160, 264, 200, 280, 140)[i]}" height="8" rx="4" fill="{"#8A7A63" if i % 3 else c}"/>' for i in range(n))
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540"><rect width="960" height="540" fill="#2A1D14"/><rect width="960" height="34" fill="#1E1713"/><rect x="52" y="6" width="40" height="22" rx="10" fill="{c}"/>{win(20, 52, 456, 468, 7, True)}{win(488, 52, 452, 228, 6, False)}{win(488, 292, 452, 228, 6, False)}</svg>\n'
+
+
 def installer(c):
     """For margay-install on the USB stick: your choices become the defaults of the pages"""
     pages = Path(os.environ.get("MARGAY_PAGES", "/etc/calamares/modules")); s = c["system"]
     def default(page, value):
         f = pages / page; t = f.read_text()
         if value and re.search(rf"\bid: {re.escape(value)},", t): f.write_text(re.sub(r"(?m)^default: .*", f"default: {value}", t))
-    default("desktop.conf", "easy" if c.get("session") == "easy" else "auto"); default("colour.conf", c["look"].get("accent")); default("kernel.conf", s.get("kernel")); default("browser.conf", c["browser"].split(".")[-1].split("-")[0].lower())
-    f = pages / "privacy.conf"; t = f.read_text() if f.exists() else ""
+    default("desktop.conf", "easy" if c.get("session") == "easy" else "auto"); own_colour = c["look"].get("accent", ""); default("kernel.conf", s.get("kernel")); default("browser.conf", c["browser"].split(".")[-1].split("-")[0].lower())
+    if own_colour.startswith("#"):
+        (pages / "own-colour.svg").write_text(drawing(own_colour)); f = pages / "colour.conf"; f.write_text(re.sub(r"(?m)^items:\n", f'items:\n  - {{ id: own, name: "Your own colour", screenshot: "{pages}/own-colour.svg", description: "{own_colour}, from your setup." }}\n', f.read_text(), count=1)); own_colour = "own"
+    default("colour.conf", own_colour); f = pages / "privacy.conf"; t = f.read_text() if f.exists() else ""
+    if "lock" in s: s["lock"] = min((3, 5, 10, 20, 30), key=lambda n: abs(n - s["lock"])) if 0 < s["lock"] < 1440 else 0
     for n, v in s.items():
         v = str(v).lower() if isinstance(v, bool) else str(v)
-        if n != "keyboard": t = re.sub(rf"(?m)^(  - \{{ id: {re.escape(n)}, .*?default: )[\w-]+", lambda m: m[1] + v, t)
+        if n != "keyboard" and (n, v) != ("lite", "false"): t = re.sub(rf"(?m)^(  - \{{ id: {re.escape(n)}, .*?default: )[\w-]+", lambda m: m[1] + v, t)
     if "no-usb-lock" in c["switches"]: t = re.sub(r"(?m)^(  - \{ id: usb-lock, .*?default: )\w+", r"\1false", t)
     if t: f.write_text(t)
     f = pages / "apps.conf"; t = f.read_text()

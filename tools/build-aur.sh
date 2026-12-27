@@ -10,7 +10,8 @@ done
 # MargayOS fixes, applied from prepare():
 #  - partition legend text is hard-coded black: unreadable on a dark theme
 #  - KPMcore 26 spells it "Btrfs"; these scripts compare with "btrfs"
-#  - optional apps page: size of each app, running total, chosen apps on the summary page
+#  - optional apps page: size of each app, running total, chosen apps on the summary page; single apps can be ticked from the start
+#  - a page of its own for privacy and speed: the module margayform
 #  - dual boot: never shrink a hibernated Windows, explain BitLocker, clearer choices
 #  - summary page: shows the user, desktop, colour, kernel and browser too; long lines wrap. Apps page: full text on hover
 #  - crash on the partitions page: it drew from the partitions while a second thread changed them
@@ -19,7 +20,7 @@ done
 #  - keyboards with a second layout (Russian, Greek...): set the key that switches between the two
 #  - encrypted partitions: round the size, cryptsetup refuses some sizes otherwise
 # Raise REL after changing any of this.
-REL=105
+REL=106
 if ! grep -q "^pkgrel=$REL$" calamares/PKGBUILD; then
     git -c safe.directory='*' -C calamares checkout -q PKGBUILD
     # we need packagechooser for the browser page and netinstall for the apps page
@@ -36,6 +37,8 @@ prepare() { # margay-fixes
   patch -p1 -i /margay/patches/calamares-status.patch
   patch -p1 -i /margay/patches/calamares-keyboard.patch
   patch -p1 -i /margay/patches/calamares-luks-size.patch
+  patch -p1 -i /margay/patches/calamares-apps-selected.patch
+  cp -r /margay/patches/margayform src/modules/
   cd src/modules
   sed -i 's/setPen( Qt::black )/setPen( QColor( "#F3E6CF" ) )/' partition/gui/PartitionLabelsView.cpp
   sed -i -E 's/partition\["fs"\] (== "btrfs"|in \("btrfs")/partition["fs"].lower() \1/' {bootloader,fstab,grubcfg,initcpiocfg}/main.py

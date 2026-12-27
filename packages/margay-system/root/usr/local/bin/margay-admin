@@ -14,6 +14,7 @@ PATH=/usr/local/bin:/usr/bin; export LC_ALL=C.UTF-8
 bad() { echo "margay-admin: unknown request" >&2; exit 2; }
 R=/etc/systemd/resolved.conf.d/10-margay.conf
 recheck() { # is the private DNS blocked where this computer is now?
+    [[ ! ${MARGAY_INSTALLING:-} ]] || return 0
     rm -f /run/systemd/resolved.conf.d/99-margay-network-dns.conf; systemctl reload-or-restart systemd-resolved 2>/dev/null || return 0
     local i; i=$(nmcli -g DEVICE,STATE device 2>/dev/null | sed -n 's/:connected$//p' | head -n1 || true)
     [[ ! $i ]] || systemd-run --quiet --collect /etc/NetworkManager/dispatcher.d/50-margay-dns "$i" check || true
@@ -48,7 +49,7 @@ case "${1:-} ${2:-}" in
     mac\ stable|mac\ random|mac\ real)
         m=stable; [[ $2 != real ]] || m=permanent; [[ $2 != random ]] || m=random
         sed -i -E "s/^(wifi|ethernet)\.cloned-mac-address=.*/\1.cloned-mac-address=$m/" /etc/NetworkManager/conf.d/10-margay-privacy.conf
-        nmcli general reload conf 2>/dev/null || true ;;
+        [[ ${MARGAY_INSTALLING:-} ]] || nmcli general reload conf 2>/dev/null || true ;;
     kernel\ safer|kernel\ faster)
         k=linux-hardened; [[ $2 != faster ]] || k=linux-zen
         [[ -f /boot/vmlinuz-$k ]] || { echo "$k is not installed" >&2; exit 1; }

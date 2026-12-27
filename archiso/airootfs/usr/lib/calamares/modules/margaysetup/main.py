@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Calamares job: write what was picked on the Desktop, Colour, Kernel and Users pages into the new system.
+"""Calamares job: write what was picked on the Desktop, Colour, Kernel, Privacy and Users pages into the new system.
 Everything here can be changed later in Settings."""
 import json
 import os
@@ -27,14 +27,47 @@ def run():
     def pick(page, default):
         return gs.value("packagechooser_" + page) or default
 
-    write("/etc/margay/session", pick("desktop", "auto") + "\n")
-    write("/etc/margay/look.json", json.dumps({"accent": pick("colour", "ochre"), "mode": "dark"}) + "\n")
+    # your own setup from a USB stick, if you chose one (margay-install-setup). Broken parts are ignored when it is used
+    try:
+        with open("/run/margay-setup.margay") as f:
+            setup = json.load(f)
+    except (OSError, ValueError, RecursionError):
+        setup = {}
+    part = lambda name, kind: setup[name] if isinstance(setup.get(name), kind) else kind()
+
+    desktop, colour = pick("desktop", "auto"), pick("colour", "ochre")
+    if colour == "own":
+        colour = "#" + str(part("look", dict).get("accent_hex"))
+    write("/etc/margay/session", desktop + "\n")
+    write("/etc/margay/look.json", json.dumps({"accent": colour, "mode": "dark"}) + "\n")
     if pick("kernel", "safer") == "faster":
         path = root + "/etc/default/grub"
         with open(path) as f:
             text = f.read()
         with open(path, "w") as f:
             f.write(re.sub(r"(?m)^GRUB_TOP_LEVEL=.*", 'GRUB_TOP_LEVEL="/boot/vmlinuz-linux-zen"', text))
+
+    answers = gs.value("margayform_privacy") or {}
+    todo = [(what, answers[what]) for what, usual in (("dns", "quad9"), ("mac", "stable")) if answers.get(what, usual) != usual]
+    todo += [("only-encrypted", "off")] * (answers.get("only-encrypted") is False) + [("lite", "on")] * (answers.get("lite") is True)
+    for what, value in todo:
+        if target_env_call(["env", "MARGAY_INSTALLING=1", "/usr/local/bin/margay-admin", what, value]):
+            warning(f"margaysetup: {what} {value} did not work")
+    if answers.get("firewall") is False:
+        path = root + "/etc/ufw/ufw.conf"
+        with open(path) as f:
+            text = f.read()
+        with open(path, "w") as f:
+            f.write(re.sub(r"(?m)^ENABLED=.*", "ENABLED=no", text))
+    # What belongs to the user's own settings is put there at the first login (margay-setup first-login).
+    # What was picked on the pages counts, not what the file says
+    lock, usb = str(answers.get("lock", "10")), answers.get("usb-lock") is not False
+    if setup or lock != "10" or not usb:
+        setup["system"] = {**part("system", dict), "lock": int(lock)}
+        setup["switches"] = [s for s in part("switches", list) if s != "no-usb-lock"] + ["no-usb-lock"] * (not usb)
+        if (setup.get("session") == "easy") != (desktop == "easy"):
+            setup["session"] = desktop
+        write("/etc/margay/setup.margay", json.dumps({"margay-setup": 1, **setup}, ensure_ascii=False) + "\n")
 
     user = gs.value("username")
     if not user:

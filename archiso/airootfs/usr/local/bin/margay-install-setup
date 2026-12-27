@@ -1,0 +1,30 @@
+#!/bin/bash
+# For margay-install (live session, as root): your own setup from a USB stick (made with Settings > Updates and undo, or margay-setup save).
+#   margay-install-setup find       one line for each setup file on a stick: NUMBER, tab, name. Nothing on the sticks is changed or started
+#   margay-install-setup use [N]    the installer's pages start with the choices of that file, or with the usual ones
+set -uo pipefail
+[[ $EUID == 0 ]] || exec sudo "$0" "$@"
+D=/run/margay-setups; PAGES=${MARGAY_PAGES:-/etc/calamares/modules}; export MARGAY_PAGES=$PAGES
+case ${1:-} in
+    find)
+        rm -rf $D; mkdir -p $D/stick; n=0
+        while read -r dev hot kind fs; do
+            [[ $hot == 1 && $kind =~ ^(part|disk)$ ]] || continue
+            case $fs in vfat | exfat | ntfs | btrfs | iso9660 | udf) o= ;; ext[234]) o=,noload ;; xfs) o=,norecovery ;; *) continue ;; esac
+            at=$(findmnt -nro TARGET -S "$dev" | head -n1); mine=
+            [[ $at ]] || { mount -o "ro,nosuid,nodev,noexec$o" "$dev" $D/stick 2>/dev/null || continue; at=$D/stick mine=1; }
+            while IFS= read -r -d '' f && ((n < 9)); do
+                cp --no-preserve=all -- "$f" $D/$((n + 1)).margay || continue
+                margay-setup show $D/$((n + 1)).margay > /dev/null 2>&1 || continue # not one of ours, or broken
+                n=$((n + 1)); stick=$(lsblk -dno LABEL "$dev"); printf '%s\t%s\n' $n "$(basename -- "$f" .margay | tr -d '[:cntrl:]')${stick:+ ($stick)}"
+            done < <(find "$at" -maxdepth 2 -type f -iname '*.margay' -size -20M -print0 2>/dev/null)
+            [[ ! $mine ]] || umount $D/stick
+        done < <(lsblk -rnpo NAME,HOTPLUG,TYPE,FSTYPE) ;;
+    use)
+        [[ -d /run/margay-pages ]] || cp -r "$PAGES" /run/margay-pages # started a second time: begin with the usual choices again
+        cp /run/margay-pages/* "$PAGES/"; rm -f /run/margay-setup.margay
+        # little memory: the old computer mode is on unless you switch it off
+        (($(awk '/^MemTotal/ {print $2}' "${MARGAY_MEMINFO:-/proc/meminfo}") > 4300000)) || sed -i 's/^\(  - { id: lite, default: \)false/\1true/' "$PAGES/privacy.conf"
+        [[ ! ${2:-} ]] || { [[ $2 =~ ^[1-9]$ ]] && margay-setup installer $D/$2.margay && cp $D/$2.margay /run/margay-setup.margay; } ;; # margaysetup puts it into the new system
+    *) sed -n '2,4s/^# //p' "$0"; exit 2 ;;
+esac

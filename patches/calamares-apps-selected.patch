@@ -1,0 +1,28 @@
+--- a/src/modules/netinstall/PackageModel.cpp
++++ b/src/modules/netinstall/PackageModel.cpp
+@@ -295,7 +295,11 @@
+                     }
+                 }
+             }
+-            if ( !item->childCount() )
++            if ( item->childCount() > 0 )
++            {
++                item->updateSelected();  // apps with a "selected" of their own
++            }
++            else
+             {
+                 cWarning() << "*packages* under" << item->name() << "is empty.";
+             }
+--- a/src/modules/netinstall/PackageTreeItem.cpp
++++ b/src/modules/netinstall/PackageTreeItem.cpp
+@@ -72,6 +72,10 @@
+ {
+     m_size = int( Calamares::getInteger( groupData, "size", 0 ) );
+     m_runtime = Calamares::getString( groupData, "runtime" );
++    if ( groupData.contains( "selected" ) )  // one app can start differently from its group
++    {
++        m_selected = Calamares::getBool( groupData, "selected", false ) ? Qt::Checked : Qt::Unchecked;
++    }
+ }
+ 
+ PackageTreeItem::PackageTreeItem( const QVariantMap& groupData, GroupTag&& parent )
