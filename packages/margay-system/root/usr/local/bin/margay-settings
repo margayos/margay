@@ -839,6 +839,22 @@ def updates_page():
     p.group("Undo points", "Made before and after every update. Your own files are not part of them")
     p.button("Make one now", "", "Make", lambda: background(lambda: admin("snapshot"), lambda ok: APP.toast("Undo point made" if ok else "That did not work")))
     p.button("Go back to one", "Shows the list and asks for a number. Works after a restart", "Choose", lambda: terminal("Undo points", "sh", "-c", 'margay-rollback; printf "\\nPress Enter to close. "; read -r _'))
+    p.group("Your setup as a file", "Look, shortcuts, bar, privacy and the list of your apps. No passwords, logins or documents. The installer finds it on a USB stick")
+    def save_setup():
+        d = Gtk.FileDialog(title="Save your setup", initial_name="my-setup.margay")
+        def done(dlg, res):
+            try: f = dlg.save_finish(res).get_path()
+            except GLib.Error: return
+            background(lambda: subprocess.run(["margay-setup", "save", f], capture_output=True).returncode == 0, lambda ok: APP.toast("Saved" if ok else "That could not be saved there"))
+        d.save(APP.win, None, done)
+    def load_setup():
+        names = Gtk.FileFilter(name="MargayOS setups"); names.add_pattern("*.margay"); some = Gio.ListStore.new(Gtk.FileFilter); some.append(names); d = Gtk.FileDialog(title="Choose a setup", filters=some)
+        def done(dlg, res):
+            try: f = dlg.open_finish(res).get_path()
+            except GLib.Error: return
+            terminal("Your setup", "margay-setup", "load", f)
+        d.open(APP.win, None, done)
+    p.button("Save it", "Keep it, or take it to another computer", "Save", save_setup); p.button("Use a saved one", "Shows what is in it first", "Choose", load_setup)
     p.group("Backups", "Undo points don't protect against a broken or lost computer. Backups do")
     p.button("Back up your files", "Encrypted, to a USB drive or another computer, by itself on a schedule", "Open", lambda: start("pika-backup"))
     return p

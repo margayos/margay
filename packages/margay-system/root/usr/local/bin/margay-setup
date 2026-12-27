@@ -1,0 +1,233 @@
+#!/usr/bin/python3 -I
+"""Your MargayOS as one file: look, shortcuts, bar, privacy, settings files you changed, and the list of your apps.
+There are no passwords, logins, Wi-Fi networks or documents in it (that is what backups are for).
+
+  margay-setup save FILE            for example  margay-setup save ~/my-setup.margay
+  margay-setup show FILE            what is in it
+  margay-setup load FILE            use it on this computer: shows it first and asks (--no-apps: without the apps)
+
+On a USB stick the installer finds the file too and starts with your choices. It is plain text (JSON).
+Only load files from yourself or people you trust: shortcuts and settings files can start programs.
+"""
+import base64, datetime, glob, importlib.machinery, importlib.util, json, os, re, subprocess, sys
+from pathlib import Path
+
+HOME = Path.home(); CFG = HOME / ".config"; MINE = CFG / "margay"; SKEL = Path("/etc/skel"); VERSION = 1
+SWITCHES = {"no-moods": "the cat has no moods", "no-usb-lock": "USB lock off", "no-clipboard-history": "no clipboard history", "no-agent-undo": "no undo copies for coding agents", "night-light": "warmer colours in the evening"}
+SMALL = {"key-repeat": "[0-9]{2,4} [0-9]{1,3}", "update-days": "[0-9]{1,3}", "session": "auto|hyprland|sway|easy"}
+DNS = ("quad9", "adguard", "cloudflare", "network"); MAC = ("stable", "random", "real"); PICTURE = 8_000_000
+SECRET = re.compile(r"""(?im)^.*(key|token|secret|passw(or)?d|passphrase|credentials?|auth)(["']?\s*[=:]\s*["']?|["']\s*,\s*["'])[^\s"'$(){}<>]{12,}.*\n?""")  # export SOMETHING_API_KEY=...
+
+
+def out(*cmd):
+    try: return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+    except OSError: return ""
+
+
+def do(*cmd): return subprocess.run(cmd).returncode == 0
+
+
+def read(path, default=""):
+    try: return Path(path).read_text().strip()
+    except (OSError, UnicodeDecodeError): return default
+
+
+def tool(name):
+    l = importlib.machinery.SourceFileLoader(name, "/usr/local/bin/margay-" + name); m = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, l)); sys.dont_write_bytecode = True; l.exec_module(m); return m
+
+
+def system():
+    """The settings that belong to the whole computer"""
+    r = read("/etc/systemd/resolved.conf.d/10-margay.conf"); mac = (re.search(r"wifi\.cloned-mac-address=(\w+)", read("/etc/NetworkManager/conf.d/10-margay-privacy.conf")) or [0, "stable"])[1]
+    x = read("/etc/X11/xorg.conf.d/00-keyboard.conf"); key = lambda n: (re.search(rf'"Xkb{n}"\s+"([^"]*)"', x) or [0, ""])[1]; idle = re.search(r"timeout = (\d+)", read(CFG / "hypr/hypridle.conf"))
+    return {"dns": (re.search(r"Margay: (\w+)", r) or [0, "quad9"])[1].lower(), "only-encrypted": "DNSOverTLS=yes" in r, "mac": {"permanent": "real"}.get(mac, mac), "firewall": "ENABLED=yes" in read("/etc/ufw/ufw.conf"),
+            "kernel": "faster" if 'linux-zen"' in read("/etc/default/grub") else "safer", "lite": os.path.exists("/etc/margay/lite"), "keyboard": [key("Layout") or "us", key("Variant"), key("Options")],
+            "lock": min(int(idle[1]) // 60, 1440) if idle else 10}
+
+
+def apps():
+    """Apps of the MargayOS list by name, then everything else you added yourself. pacman's log tells them apart from what came with MargayOS"""
+    have, explicit, foreign = (set(out("pacman", o).split()) for o in ("-Qq", "-Qqe", "-Qqm")); flat = {l for l in out("flatpak", "list", "--app", "--columns=application").splitlines() if "." in l}
+    tools = {l.split()[0] for l in out("margay-tools", "list").splitlines() if l.endswith(" installed")}; own = set(re.findall(r"\[ALPM\] installed (\S+)", read("/var/log/pacman.log"))) & explicit; names, without, known = [], [], set()
+    for a in (a for g in json.loads(read("/usr/share/margay/apps.json", "[]")) for a in g["packages"]):
+        on = a["user-tool"] in tools if "user-tool" in a else a["flatpak"] in flat if "flatpak" in a else have.issuperset(a["pacman"]); known |= {*a.get("pacman", []), a.get("flatpak")}
+        if on and not a.get("included"): names.append(a["name"])
+        if a.get("included") and not on: without.append(a["name"])
+    more = {p for p in own - known if not p.startswith("margay-")}
+    return {"list": names, "without": without, "packages": sorted(more - foreign), "flatpak": sorted(flat - known), "aur": sorted(more & foreign)}
+
+
+def plain(name, text):
+    """A settings file without the parts that MargayOS itself writes into it"""
+    if name.endswith("labwc/rc.xml"): text = re.sub(r"<!-- margay-keys: .*?<!-- margay-keys end -->|<repeatRate>.*?</repeatDelay>", "", text, flags=re.S)
+    if name.endswith("hypridle.conf"): text = re.sub(r"timeout = \d+", "", text)
+    return text.lower().strip()  # painting writes colours in capitals
+
+
+def files(look):
+    """Settings files you changed by hand: they differ from what came with MargayOS, in your colours"""
+    paint = look.painter(look.SHIPPED, look.load()); found, secret = {}, []
+    for f in sorted(f for f in SKEL.rglob("*") if f.is_file()):
+        name = str(f.relative_to(SKEL)); mine = HOME / name
+        if "margay-keys" in name or name.startswith(".config/margay/") or not mine.is_file(): continue
+        try: new, old = mine.read_text(), f.read_text()
+        except UnicodeDecodeError: continue
+        kept = HOME / ".local/state/margay/skel" / name; shipped = [old] + ([kept.read_text()] if kept.is_file() else [])  # or an older version that was never updated
+        if name.removeprefix(".config/") in look.FILES: shipped = [paint(t, name) for t in shipped]
+        if plain(name, new) in [plain(name, t) for t in shipped]: continue
+        new, n = SECRET.subn("", new); found[name] = new.replace(str(HOME), "@HOME@"); secret += [f"{n} in {name}"] if n else []
+    return found, secret
+
+
+def collect():
+    look = tool("look"); s = look.load(); wall = s["wallpaper"]; ours = wall.startswith(look.WALLS); picture = None
+    if not ours and os.path.isfile(wall) and os.path.getsize(wall) <= PICTURE: picture = {"name": os.path.basename(wall), "data": base64.b64encode(Path(wall).read_bytes()).decode()}
+    try: keys = json.loads(read(MINE / "keys.json", "{}"))
+    except ValueError: keys = {}
+    changed, secret = files(look)
+    return {"margay-setup": VERSION, "made": datetime.date.today().isoformat(), "look": {"accent": s["accent"], "accent_hex": s["accent_hex"], "mode": s["mode"], "wallpaper": Path(wall).stem if ours else "own", "path": wall.replace(str(HOME), "@HOME@"), "picture": picture},
+            "switches": [n for n in SWITCHES if (MINE / n).exists()], **{n: v for n, w in SMALL.items() if re.fullmatch(w, v := read(MINE / n))}, "bar": {n: read(MINE / n) for n in ("bar", "bar-easy") if (MINE / n).exists()}, "keys": keys,
+            "browser": out("xdg-settings", "get", "default-web-browser").removesuffix(".desktop"), "system": system(), "apps": apps(), "files": changed}, secret
+
+
+def check(d):
+    """Only what this program knows, and only in the form it writes: the file can come from anywhere"""
+    if not isinstance(d, dict) or not isinstance(d.get("margay-setup"), int): raise ValueError("This is not a MargayOS setup")
+    if d["margay-setup"] > VERSION: raise ValueError("This setup was made by a newer MargayOS. Update this one first")
+    clean = lambda x: re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", x)  # nothing that could hide a command on the screen
+    got = lambda o, k, t: o[k] if isinstance(o, dict) and isinstance(o.get(k), t) else t(); words = lambda o, k, w: [x for x in got(o, k, list) if isinstance(x, str) and re.fullmatch(w, x)]
+    l, s, a = got(d, "look", dict), got(d, "system", dict), got(d, "apps", dict); c = {"look": {}, "system": {}}
+    if re.fullmatch("[0-9A-Fa-f]{6}", got(l, "accent_hex", str)): c["look"]["accent"] = l["accent"] if re.fullmatch("[a-z]+", got(l, "accent", str)) and l["accent"] != "slate" else "#" + l["accent_hex"]
+    if l.get("mode") in ("dark", "light"): c["look"]["mode"] = l["mode"]
+    if re.fullmatch("[a-z0-9-]+", got(l, "wallpaper", str)): c["look"]["wallpaper"] = l["wallpaper"]
+    if re.fullmatch(r"(@HOME@)?/[^\x00-\x1f]{1,300}", got(l, "path", str)): c["look"]["path"] = l["path"]
+    if len(got(l, "accent_hex", str)) == 6 and "accent" in c["look"]: c["look"]["hex"] = l["accent_hex"].upper()
+    p = got(l, "picture", dict)
+    if re.search(r"\.(png|jpe?g|webp|avif|jxl)$", got(p, "name", str), re.I) and len(got(p, "data", str)) < PICTURE * 1.4: c["look"]["picture"] = {"name": re.sub(r"[^\w. -]", "_", p["name"]).lstrip("."), "data": p["data"]}
+    c["switches"] = [n for n in words(d, "switches", "[a-z-]+") if n in SWITCHES]; c |= {n: d[n] for n, w in SMALL.items() if re.fullmatch(w, got(d, n, str))}
+    c["bar"] = {n: "\n".join(x for x in t.splitlines() if re.fullmatch(r"(position|height|left|center|right)( [\w/#.-]+)*", x)) for n, t in got(d, "bar", dict).items() if n in ("bar", "bar-easy") and isinstance(t, str)}
+    valid = tool("keys").clean; k = got(d, "keys", dict)
+    def combos(v):
+        for x in v:
+            try: yield valid(x)
+            except (ValueError, AttributeError): pass
+    keys = {n: [*combos(v)] for n, v in got(k, "keys", dict).items() if isinstance(v, list) and re.fullmatch(r"[\w-]{1,40}", n)}
+    own = [{"id": f"own-{i}", "title": clean(o["title"]), "run": clean(o["run"]), "keys": [*combos(got(o, "keys", list))]} for i, o in enumerate((o for o in got(k, "own", list)[:200] if got(o, "title", str) and got(o, "run", str)), 1)]
+    c["keys"] = {"keys": keys, "own": own} if keys or own else {}; c["browser"] = d["browser"] if re.fullmatch(r"[\w.-]+", got(d, "browser", str)) else ""
+    for n, some in (("dns", DNS), ("mac", MAC), ("kernel", ("safer", "faster"))):
+        if s.get(n) in some: c["system"][n] = s[n]
+    for n in ("only-encrypted", "firewall", "lite"):
+        if isinstance(s.get(n), bool): c["system"][n] = s[n]
+    if type(s.get("lock")) is int and 1 <= s["lock"] <= 1440 or s.get("lock") == 0: c["system"]["lock"] = s["lock"]
+    kb = got(s, "keyboard", list)
+    if len(kb) == 3 and all(isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9_,:+-]*", x) for x in kb): c["system"]["keyboard"] = kb
+    c["apps"] = {"list": words(a, "list", r"[^\W_][^\x00-\x1f\x7f-\x9f]{0,80}"), "without": words(a, "without", r"[^\W_][^\x00-\x1f\x7f-\x9f]{0,80}"), "packages": words(a, "packages", r"[a-z0-9@_+][a-z0-9@._+-]*"), "flatpak": words(a, "flatpak", r"[A-Za-z0-9_][\w-]*(\.[\w-]+)+"), "aur": words(a, "aur", r"[a-z0-9@_+][a-z0-9@._+-]*")}
+    known = {str(f.relative_to(SKEL)) for f in SKEL.rglob("*") if f.is_file()}; c["files"] = {n: t for n, t in got(d, "files", dict).items() if n in known and "margay-keys" not in n and not n.startswith(".config/margay/") and isinstance(t, str) and len(t) < 500_000}
+    return c
+
+
+def load_file(path):
+    if os.path.getsize(path) > 20_000_000: raise ValueError("This is not a MargayOS setup")
+    return check(json.loads(Path(path).read_text()))
+
+
+def show(c):
+    l, s, a = c["look"], c["system"], c["apps"]; say = lambda t, v: v and print(f"  {t + ':':<18} {v}")
+    say("Look", ", ".join(x for x in (l.get("accent"), l.get("mode"), ("your own picture" if "picture" in l else "" if l.get("wallpaper") == "own" else l.get("wallpaper", ""))) if x)); say("Desktop", ", ".join(x for x in ({"auto": "tiling", "easy": "easy mode"}.get(c.get("session"), c.get("session")), "old computer mode" if s.get("lite") else "", "own bar" if c["bar"] else "") if x))
+    say("Settings", ", ".join([SWITCHES[n] for n in c["switches"]] + ([f"locks after {s['lock']} minutes"] if 0 < s.get("lock", 0) < 1440 else []) + ([f"keyboard {s['keyboard'][0]}"] if "keyboard" in s else [])))
+    say("Privacy", ", ".join(x for x in ({"network": "DNS of the network"}.get(s.get("dns"), "private DNS: " + s.get("dns", "")) if "dns" in s else "", "only encrypted lookups" if s.get("only-encrypted") else "", {"stable": "another address on every network", "random": "a new address every time", "real": "the real address"}.get(s.get("mac"), ""), "firewall" if s.get("firewall") else "", {"safer": "hardened kernel", "faster": "fast kernel"}.get(s.get("kernel"), "")) if x))
+    k = c["keys"]; say("Shortcuts", ", ".join(([f"{len(k['keys'])} changed"] if k and k["keys"] else []) + [f"{o['title']} ({' '.join(o['keys'])}) runs: {o['run']}" for o in (k["own"] if k else [])])); say("Settings files", ", ".join(c["files"])); say("Apps", ", ".join(a["list"] + a["packages"] + a["flatpak"]))
+    say("Not from Arch", ", ".join(a["aur"]) + " (add these yourself)" if a["aur"] else "")
+
+
+def personal(c, accent=True):
+    """Your own part: nothing here needs a password. Returns what did not work"""
+    bad = []; MINE.mkdir(parents=True, exist_ok=True); l = c["look"]; safe = HOME / ".local/state/margay/before-setup" / datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    def put(path, text):
+        if path.exists() and path.read_text(errors="replace") != text: old = safe / path.relative_to(HOME); old.parent.mkdir(parents=True, exist_ok=True); old.write_bytes(path.read_bytes())
+        path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text)
+    look = tool("look"); now = look.load(); theirs = dict(now, accent_hex=l.get("hex", now["accent_hex"]), mode=l.get("mode", now["mode"]), wallpaper=l.get("path", now["wallpaper"]).replace("@HOME@", str(HOME))); paint = look.painter(theirs, now)
+    for n, t in c["files"].items():  # from the colours they were saved with to those of now: margay-look, below, changes them all together
+        t = t.replace("@HOME@", str(HOME)); put(HOME / n, paint(t, n) if n.removeprefix(".config/") in look.FILES else t)
+    for what in ("accent", "mode") if accent else ("mode",): what in l and (do("margay-look", what, l[what]) or bad.append(what))
+    if "picture" in l:
+        f = HOME / ".local/share/backgrounds" / l["picture"]["name"]; f.parent.mkdir(parents=True, exist_ok=True)
+        try: f.write_bytes(base64.b64decode(l["picture"]["data"], validate=True)); do("margay-look", "wallpaper", str(f)) or bad.append("wallpaper")
+        except ValueError: bad.append("wallpaper")
+    elif l.get("wallpaper", "own") != "own": do("margay-look", "wallpaper", l["wallpaper"]) or bad.append("wallpaper")
+    for n in SWITCHES: (MINE / n).touch() if n in c["switches"] else (MINE / n).unlink(missing_ok=True)
+    for n in SMALL: n in c and put(MINE / n, c[n] + "\n")
+    for n in ("bar", "bar-easy"): put(MINE / n, c["bar"][n] + "\n") if c["bar"].get(n) else (MINE / n).unlink(missing_ok=True)
+    if c["keys"]: put(MINE / "keys.json", json.dumps(c["keys"], indent=1, ensure_ascii=False))
+    do("margay-keys", "apply") or bad.append("shortcuts"); idle = CFG / "hypr/hypridle.conf"; n = c["system"].get("lock")
+    if n is not None and idle.is_file(): it = iter([n * 60, n * 60 + 60] if n and n < 1440 else [10**7] * 2); put(idle, re.sub(r"timeout = \d+", lambda _: f"timeout = {next(it, 10**7)}", idle.read_text()))
+    if os.environ.get("WAYLAND_DISPLAY"):
+        subprocess.run(["pkill", "-x", "hypridle"]); quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); subprocess.Popen(["hypridle"], **quiet); do("/usr/local/lib/margay-keyboard", "live"); do("margay-look", "night", "on" if "night-light" in c["switches"] else "off"); subprocess.Popen(["/usr/local/lib/margay-bar", "adapt"], **quiet)
+    if c["browser"] and out("xdg-settings", "get", "default-web-browser") != c["browser"] + ".desktop" and glob.glob(f"/usr/share/applications/{c['browser']}.desktop"): do("xdg-settings", "set", "default-web-browser", c["browser"] + ".desktop")
+    if safe.exists(): print(f"Your files as they were before are in {safe}")
+    return bad
+
+
+def computer(c):
+    """The part for the whole computer, only where it differs. One password at the most"""
+    now, want, bad = system(), c["system"], []; admin = lambda what, *v: do("sudo", "margay-admin", what, *v) or bad.append(what)
+    for n in ("dns", "only-encrypted", "mac", "firewall", "kernel", "lite"):
+        if n in want and want[n] != now[n]: admin(n, *([want[n]] if isinstance(want[n], str) else ["on" if want[n] else "off"]))
+    if "keyboard" in want and want["keyboard"] != now["keyboard"]: admin("keyboard", *want["keyboard"])
+    return bad
+
+
+def more_apps(c):
+    have, a, bad = apps(), c["apps"], []; packages = [p for p in a["packages"] if p not in set(out("pacman", "-Qq").split())]; flat = [f for f in a["flatpak"] if f not in have["flatpak"]]
+    for n in a["list"]:
+        if n not in have["list"]: print(f"\n{n}"); do("margay-app", "add", n) or bad.append(n)
+    if packages: print("\nMore from Arch"); do("margay-app", "get", *packages) or bad.append("more from Arch")
+    if flat: print("\nMore from Flathub"); do("flatpak", "install", "flathub", *flat) or bad.append("more from Flathub")
+    return bad
+
+
+def installer(c):
+    """For margay-install on the USB stick: your choices become the defaults of the pages"""
+    pages = Path(os.environ.get("MARGAY_PAGES", "/etc/calamares/modules")); s = c["system"]
+    def default(page, value):
+        f = pages / page; t = f.read_text()
+        if value and re.search(rf"\bid: {re.escape(value)},", t): f.write_text(re.sub(r"(?m)^default: .*", f"default: {value}", t))
+    default("desktop.conf", "easy" if c.get("session") == "easy" else "auto"); default("colour.conf", c["look"].get("accent")); default("kernel.conf", s.get("kernel")); default("browser.conf", c["browser"].split(".")[-1].split("-")[0].lower())
+    f = pages / "privacy.conf"; t = f.read_text() if f.exists() else ""
+    for n, v in s.items():
+        v = str(v).lower() if isinstance(v, bool) else str(v)
+        if n != "keyboard": t = re.sub(rf"(?m)^(  - \{{ id: {re.escape(n)}, .*?default: )[\w-]+", lambda m: m[1] + v, t)
+    if "no-usb-lock" in c["switches"]: t = re.sub(r"(?m)^(  - \{ id: usb-lock, .*?default: )\w+", r"\1false", t)
+    if t: f.write_text(t)
+    f = pages / "apps.conf"; t = f.read_text()
+    for n, on in [(n, "true") for n in c["apps"]["list"]] + [(n, "false") for n in c["apps"]["without"]]: t = re.sub(rf'(?m)^(\s*- \{{ name: "{re.escape(n)}",)', rf"\1 selected: {on},", t)
+    f.write_text(t)
+
+
+def main(a):
+    what = a[0] if a else ""; fast = "--no-apps" in a; a = [x for x in a if x != "--no-apps"]
+    if what == "first-login":  # the installer used a setup: the rest of it, once
+        f, done = Path("/etc/margay/setup.margay"), HOME / ".local/state/margay/setup-done"
+        if not f.exists() or done.exists(): return 0
+        c = load_file(f); done.parent.mkdir(parents=True, exist_ok=True); done.touch(); personal(c, accent=False)  # the colour came from the installer's page, and so did the apps of the MargayOS list
+        if c["apps"]["packages"] or c["apps"]["flatpak"]: subprocess.Popen(["foot", "-a", "margay-terminal", "-W", "100x30", "-T", "More of your apps", "margay-setup", "apps", str(f)], start_new_session=True)
+        return 0
+    if len(a) != 2 or what not in ("save", "show", "load", "installer", "apps"): print(__doc__); return 2
+    if what == "save":
+        f = Path(a[1]); f = f if f.suffix else f.with_suffix(".margay"); d, secret = collect(); f.write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n"); print(f"Saved as {f}. In it:"); show(check(d))
+        if secret: print("\nLeft out, because they look like passwords or keys (lines): " + ", ".join(secret))
+        print("\nNo passwords, logins or Wi-Fi networks. If you changed settings files, look through them before you give the file to others."); return 0
+    try: c = load_file(a[1])
+    except (OSError, ValueError, RecursionError) as e: print(e if type(e) is ValueError else "This is not a MargayOS setup"); return 1
+    if what == "installer": installer(c); return 0
+    if what == "apps": c["apps"]["list"] = []; bad = more_apps(c); sys.stdin.isatty() and input("\nPress Enter to close. "); return 1 if bad else 0
+    show(c)
+    if what == "show": return 0
+    print("\nShortcuts and settings files can start programs: only use a file from yourself or somebody you trust."); pause = lambda: sys.stdin.isatty() and input("\nPress Enter to close. ")
+    if input("Use all of this on this computer? [y/N] ").strip().lower() not in ("y", "yes"): return 0
+    bad = personal(c) + computer(c) + ([] if fast else more_apps(c)); print("\nDone." if not bad else "\nThis did not work: " + ", ".join(bad) + ". The rest is done.", "Some of it shows from the next login."); pause(); return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    try: sys.exit(main(sys.argv[1:]))
+    except (KeyboardInterrupt, EOFError): sys.exit(130)
