@@ -3,7 +3,8 @@
 ## First things to know
 
 - `SUPER + F1` lists every shortcut. `SUPER + I` opens Settings. *Settings > Shortcuts* changes them or adds your own.
-- `SUPER + S`: screenshots, recording, reading text from the screen, colour picker.
+- `SUPER + S`: screenshots, recording, reading text from the screen, colour picker. A recording contains the microphone only
+  if you choose it.
 - Don't like windows side by side? *Easy mode* has overlapping windows and a taskbar: *Settings > Desktop*, used from
   the next login.
 - *Settings > Look*: ten accent colours, light or dark, wallpaper. Any other colour: `margay-look accent "#D09040"`.

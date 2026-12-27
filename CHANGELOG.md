@@ -57,6 +57,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - Encrypted DNS went out unencrypted without a word when a network blocked it, and a network could pretend to be Quad9.
 - Mullvad is no longer a choice for private DNS. It closed that service in November 2026, so lookups went out unencrypted.
 - `margay-rollback` could bring back the wrong state when an earlier try had been cut off.
+- Screen recordings always contained your microphone, without saying so, and never the sound of the computer. Now a menu
+  asks: *Sound of the computer*, *No sound* or *Microphone*. If a recording fails, you are told.
 - In the box for coding agents, every agent and every other command could read the logins of all agents. Now each agent
   sees only its own, and other commands see none.
 - One touch of the power button switched the computer off at once. Now it opens the power menu.
@@ -68,6 +70,12 @@ An installed MargayOS gets every update as it comes. A release is a new download
   time zone.
 - `margay-update` asked for a restart only after a new kernel, not after other core parts such as graphics drivers.
 - The list of open windows could pick the wrong one if a title had a line break.
+- In Hyprland, letting a window float (SUPER + V) made it as large as the screen and pushed it over the edge. Now it gets a
+  comfortable size in the middle, and a size you choose yourself is kept.
+- In Sway, sending a window to another workspace now takes you there too, as in the other desktops.
+- The clipboard history no longer shows technical labels. A copied picture is simply called *Picture*.
+- On systems in other languages, screenshots and recordings went into an extra folder with an English name.
+- The first start after an update is about a second faster on an SSD, and more on old hard disks.
 - After a visit to light mode, the desktop no longer got the improvements that come with updates.
 - Answering *no* when an app was about to be removed left its service switched off, for example a VPN.
 - *Private DNS is blocked here* was shown even if you had chosen the DNS of the network yourself.
