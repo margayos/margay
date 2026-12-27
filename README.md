@@ -5,8 +5,8 @@
 A light, private, Arch-based desktop for people who build things.
 
 > [!WARNING]
-> **Not ready to download yet.** So far MargayOS has only been tested in virtual machines. The first public version will
-> be a test version: back up your files before you try it.
+> **Not ready to download yet.** MargayOS runs on its first real laptop, next to Windows. The first public version will be
+> a test version: back up your files before you try it.
 
 ## What you get
 

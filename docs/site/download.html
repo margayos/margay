@@ -18,7 +18,7 @@
 <link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
 <script>/* the colour picked on the home page stays while you look around */
 document.documentElement.classList.add("js");try{const c=sessionStorage.accent;/^#\w{6}$/.test(c)&&document.documentElement.style.setProperty("--accent",c)}catch{}</script>
-<link rel="stylesheet" href="site.css?v=3c20bb63">
+<link rel="stylesheet" href="site.css?v=598d7293">
 <script src="page.js?v=9e9b65d7" defer></script>
 </head>
 <body class="p-download">
@@ -40,7 +40,7 @@ document.documentElement.classList.add("js");try{const c=sessionStorage.accent;/
   <div class="words">
 
     <h1>Not yet</h1>
-    <p class="lead">There is nothing to download so far. MargayOS works in virtual machines, and now it has to prove itself on real computers.</p>
+    <p class="lead">There is nothing to download so far. MargayOS runs on its first real laptop, and a public test version comes next.</p>
     <div class="go"><a class="btn" href="#road">What's still to do</a><a class="btn b" href="releases.html">What's done</a></div>
 
   </div>
@@ -52,8 +52,8 @@ document.documentElement.classList.add("js");try{const c=sessionStorage.accent;/
 <section class="band" id="road">
   <h2>From here to a stable version</h2>
   <ol class="steps four">
-    <li class="now"><h3>Virtual machines</h3><p>We are here. It installs, starts, updates and goes back again.</p></li>
-    <li><h3>A first real laptop</h3><p>With Windows next to it, Wi-Fi, a battery and everything else a virtual machine doesn't have.</p></li>
+    <li class="done"><h3>Virtual machines</h3><p>Done. It installs, starts, updates and goes back again.</p></li>
+    <li class="now"><h3>A first real laptop</h3><p>We are here. It's installed next to Windows and in use. Sleep and Bluetooth come next.</p></li>
     <li><h3>Public test version</h3><p>The first download on this page. For people with a backup who like to tell us what breaks.</p></li>
     <li><h3>Stable version</h3><p>When nothing is left on the “Not tested yet” list below.</p></li>
   </ol>
@@ -61,24 +61,32 @@ document.documentElement.classList.add("js");try{const c=sessionStorage.accent;/
 
 <section class="band raised" id="tested">
   <h2>What we know, and what we don't</h2>
-  <div class="split">
+  <div class="split thirds">
+    <div><h3>Works on a real laptop</h3>
+      <ul class="on">
+        <li>Installing next to a Windows locked with BitLocker</li>
+        <li>Secure Boot, left switched on</li>
+        <li>An encrypted disk</li>
+        <li>Wi-Fi and the battery display</li>
+        <li>Everything in the right size on a 14 inch screen</li>
+        <li>Coding agents, busy for hours</li>
+      </ul></div>
     <div><h3>Works in our virtual machines</h3>
       <ul class="on">
-        <li>Computers with UEFI and older ones with BIOS</li>
-        <li>Secure Boot, left switched on</li>
-        <li>Encrypted disks</li>
-        <li>Installing without internet</li>
-        <li>Installing next to Windows partitions, on test disks laid out like a laptop's</li>
-        <li>Going back after an update, and the repair tool</li>
+        <li>Older computers with BIOS</li>
         <li>2 GB of memory</li>
+        <li>Installing without internet</li>
+        <li>Making Windows smaller to get space</li>
+        <li>Going back after an update, and the repair tool</li>
       </ul></div>
     <div><h3>Not tested yet</h3>
       <ul class="on">
-        <li class="you">Any real computer</li>
-        <li class="you">A real Windows next to it</li>
-        <li class="you">Wi-Fi, Bluetooth and sleep</li>
-        <li class="you">NVIDIA graphics cards</li>
+        <li class="you">Starting Windows again on that laptop</li>
+        <li class="you">Sleep and Bluetooth</li>
+        <li class="you">Several real screens at once</li>
+        <li class="you">NVIDIA and AMD graphics cards</li>
         <li class="you">Games in Steam</li>
+        <li class="you">Any other real computer</li>
       </ul></div>
   </div>
 </section>

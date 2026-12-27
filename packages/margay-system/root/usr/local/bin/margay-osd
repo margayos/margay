@@ -1,18 +1,22 @@
 #!/bin/sh
-# Volume and brightness keys, with a small pop-up:  margay-osd volume up|down|mute | mic mute | brightness up|down
+# Volume and brightness keys, with a small pop-up:  margay-osd volume up|down|mute | mic mute | brightness up|down [quiet]
+light() { brightnessctl -c backlight "$@"; }
 show() { notify-send -t 1200 -e -h string:x-canonical-private-synchronous:margay-osd ${3:+-h "int:value:$3"} -i "$1" "$2"; }
 case "$1 $2" in
     "volume up") wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+ ;;
     "volume down") wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- ;;
     "volume mute") wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
     "mic mute") wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle ;;
-    "brightness up") brightnessctl -q set 5%+ ;;
-    "brightness down") brightnessctl -q -n 1 set 5%- ;;
+    # Steps of 5%, or a single one on screens that have only a few. Down stops at 1%, so the screen never goes black.
+    # "-n" wants its number without a space and knows no "%".
+    "brightness up"|"brightness down") m=$(light m) || exit 0; s=$((m / 20)); [ $s -gt 0 ] || s=1
+        case $2 in up) light -q set $s+ ;; down) light -q -n$((m / 100 + 1)) set $s- ;; esac ;;
     *) exit 2 ;;
 esac
+[ "$3" = quiet ] && exit # for the bar: it shows the number itself, and Hyprland loses a wheel notch whenever a pop-up goes away
 case $1 in
     volume) v=$(wpctl get-volume @DEFAULT_AUDIO_SINK@); p=$(echo "$v" | awk '{print int($2*100+.5)}')
         case $v in *MUTED*) show audio-volume-muted "Sound off" ;; *) show audio-volume-high "Volume $p%" "$p" ;; esac ;;
     mic) case $(wpctl get-volume @DEFAULT_AUDIO_SOURCE@) in *MUTED*) show microphone-sensitivity-muted "Microphone off" ;; *) show audio-input-microphone "Microphone on" ;; esac ;;
-    brightness) p=$(brightnessctl -m | cut -d, -f4 | tr -d %); show display-brightness "Brightness $p%" "$p" ;;
+    brightness) p=$(light -m | cut -d, -f4 | tr -d %); show display-brightness "Brightness $p%" "$p" ;;
 esac

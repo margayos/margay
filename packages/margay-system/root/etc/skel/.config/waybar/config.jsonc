@@ -54,8 +54,10 @@
     "memory": { "interval": 10, "format": "mem {percentage}%" },
     "backlight": {
         "format": "\uf185 {percent}%",
-        "on-scroll-up": "brightnessctl set 5%+",
-        "on-scroll-down": "brightnessctl -n 1 set 5%-"
+        "tooltip": false, // Hyprland loses a wheel notch whenever one goes away
+        "smooth-scrolling-threshold": 1.2,
+        "on-scroll-up": "margay-osd brightness up quiet",
+        "on-scroll-down": "margay-osd brightness down quiet"
     },
     "battery": {
         "interval": 30,

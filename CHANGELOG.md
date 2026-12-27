@@ -39,6 +39,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - *Open Terminal Here* in the file manager did nothing.
 - The file manager crashed when you ejected a drive that a program was still using. Now it shows which programs these are.
 - Coding agents got no answer from `ls`, or waited for it forever.
+- The button that makes the screen darker did nothing, and neither did scrolling down over the brightness in the bar. Now
+  both work, also on old screens with only a few steps, and the screen never goes completely black.
 - Claude Code no longer started after `margay-update`.
 - *Install alongside* stopped with an error on some disks when encryption was ticked.
 - The login screen did not know every key of the chosen keyboard, so a password with a letter such as ß, or with Russian
@@ -49,6 +51,12 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - The *Public* folder stayed blue in every other accent colour.
 
 ### Tested
+
+On a real laptop with a 14 inch screen and Intel graphics:
+
+- An installation from the USB stick, with Secure Boot and an encrypted disk, next to a Windows locked with BitLocker.
+- Wi-Fi, the battery display, and the size of everything on the screen.
+- Twelve hours without a restart, with coding agents at work, and not a single failed service.
 
 In virtual machines:
 
@@ -65,7 +73,7 @@ In virtual machines:
 
 ### Before it goes public
 
-- An installation on a real computer, next to a real Windows.
+- Sleep, Bluetooth and starting Windows on the real laptop.
 - A first update over the public update server.
 
 ## 25 December 2026
