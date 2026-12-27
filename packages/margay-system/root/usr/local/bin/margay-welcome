@@ -26,7 +26,7 @@ fi
 marker="${XDG_STATE_HOME:-$HOME/.local/state}/margay/welcomed"
 # weekly update reminder (Settings > Updates and undo)
 (sleep 120; exec margay-update --check) &
-(sleep 8; exec /usr/local/lib/margay-start-order) & # did Windows put itself first?
+(sleep 8; exec /usr/local/lib/margay-start-order) & # did Windows put itself first? Then it asks
 [ -e "$marker" ] && exit 0
 sleep 3
 notify-send -i "$cat" -t 20000 "Welcome to MargayOS" "SUPER + D opens apps, SUPER + I opens Settings, SUPER + F1 lists every shortcut."

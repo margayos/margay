@@ -1,27 +1,24 @@
 #!/bin/sh
 # Windows and other systems sometimes put themselves first in the computer's start order, and it then skips our start menu.
-#   margay-start-order       at login: says so, and a click puts MargayOS first again. Closing the message is a no, for this order
-#   margay-start-order who   only prints which system comes before MargayOS, if there is one (for Settings)
+#   margay-start-order         at login: a window asks whether MargayOS should go first again: Yes, Ask me later or Never
+#   margay-start-order keep    at every start, by margay-start-order.service, but only after a Yes
+#   margay-start-order who     which system comes before MargayOS, if there is one
+#   margay-start-order others  the other systems in the list (for Settings)
 all=$(efibootmgr 2>/dev/null) || exit 0 # no UEFI, no start order
-who=$(printf '%s\n' "$all" | awk '
+found=$(printf '%s\n' "$all" | awk -v what="$1" '
     function ours(d) { return name[d] ~ /^[Mm]argay(OS| Linux)?$/ }
     /^BootOrder: / { n = split($2, order, ",") }
     /^Boot[0-9A-F][0-9A-F][0-9A-F][0-9A-F]\*/ { d = substr($0, 5, 4); split(substr($0, 11), part, "\t"); name[d] = part[1]; path[d] = tolower(part[2]); if (ours(d)) here = 1 }
     END {
         if (here) for (i = 1; i <= n; i++) {
-            if (ours(order[i])) exit
+            if (ours(order[i])) { if (what == "others") continue; exit }
             # a system on a disk, not a USB stick, a DVD or the network
-            if (path[order[i]] ~ /\\efi\\/ && path[order[i]] !~ /\\efi\\boot\\/) { w = name[order[i]]; sub(/ Boot Manager$/, "", w); print w; exit }
+            if (path[order[i]] ~ /\\efi\\/ && path[order[i]] !~ /\\efi\\boot\\/) { w = name[order[i]]; sub(/ Boot Manager$/, "", w); print w; if (what != "others") exit }
         }
     }')
-[ "$1" != who ] || { echo "$who"; exit; }
-[ -n "$who" ] || exit 0
-state="${XDG_STATE_HOME:-$HOME/.local/state}/margay/start-order"; order=$(printf '%s\n' "$all" | sed -n 's/^BootOrder: //p')
-[ "$order" != "$(cat "$state" 2>/dev/null)" ] && id -nG | grep -qw wheel || exit 0
-icon=/usr/share/icons/hicolor/128x128/apps/margay.png
-answer=$(notify-send -i "$icon" -t 0 -A default="Put MargayOS first" "$who now starts first" "Your computer will skip the start menu of MargayOS. Click here to put MargayOS first again.") || exit 0
-if [ "$answer" = default ]; then
-    pkexec /usr/local/bin/margay-admin start-first && notify-send -i "$icon" "MargayOS starts first again" "$who is in the start menu, as before."
-else # closed by hand, not by the end of the session
-    sleep 2; makoctl list >/dev/null 2>&1 && mkdir -p "${state%/*}" && echo "$order" > "$state"
-fi
+case $1 in
+    who|others) echo "$found" ;;
+    keep) [ -z "$found" ] || exec /usr/local/bin/margay-admin start-first ;;
+    *) [ -n "$found" ] && [ ! -e /etc/margay/keep-first ] && [ "$(cat "$HOME/.config/margay/start-order" 2>/dev/null)" != never ] && id -nG | grep -qw wheel || exit 0
+        exec margay-settings start-order "$found" ;;
+esac

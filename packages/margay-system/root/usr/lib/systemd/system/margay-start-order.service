@@ -1,0 +1,9 @@
+# Does something only after a Yes to the question at login, or in Settings > Power
+[Unit]
+Description=Put MargayOS first again in the start order of the computer
+ConditionPathExists=/etc/margay/keep-first
+ConditionPathExists=/sys/firmware/efi/efivars
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/margay-start-order keep

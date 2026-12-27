@@ -616,6 +616,40 @@ def network_page():
     return p
 
 
+KEEP_FIRST = Path("/etc/margay/keep-first")
+def never(on):
+    CFG.mkdir(parents=True, exist_ok=True); f = CFG / "start-order"
+    if on: f.write_text("never\n")
+    else: f.unlink(missing_ok=True)
+
+
+def ask_start_order(other):
+    """At login, when another system starts before MargayOS. Without a Yes nothing changes; closing the window means later."""
+    app = Adw.Application(application_id="org.margaylinux.settings", flags=Gio.ApplicationFlags.NON_UNIQUE); cat = "/usr/share/icons/hicolor/128x128/apps/margay.png"
+    def tell(title, text): subprocess.run(["notify-send", "-i", cat, title, text])
+    def show(_):
+        c = (json.loads(out("margay-look", "show") or "{}")).get("accent_now", "E5A63F"); css = Gtk.CssProvider(); css.load_from_string(f":root {{ --accent-bg-color: #{c}; --accent-color: #{c}; --accent-fg-color: #100E0B; }}")
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 900)
+        w = Adw.ApplicationWindow(application=app, title="Start order", default_width=460, resizable=False)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=24, margin_bottom=24, margin_start=28, margin_end=28); image = Gtk.Image.new_from_file(cat); image.set_pixel_size(88); box.append(image)
+        box.append(Gtk.Label(label=f"{other} now starts first", css_classes=["title-2"], wrap=True, justify=Gtk.Justification.CENTER))
+        box.append(Gtk.Label(label=f"Your computer skips the start menu of MargayOS. Should MargayOS go first again, now and whenever this happens?\n\n{other} stays in the start menu.", wrap=True, max_width_chars=44, justify=Gtk.Justification.CENTER))
+        hint = Gtk.Label(css_classes=["dim-label"], visible=False); box.append(hint); row = Gtk.Box(spacing=10, homogeneous=True, margin_top=8); box.append(row)
+        def yes(_):
+            row.set_sensitive(False)
+            def done(ok):
+                if ok: tell("MargayOS starts first again", f"{other} is in the start menu, as before."); w.close()
+                else: row.set_sensitive(True); hint.set_label("Nothing was changed"); hint.set_visible(True)
+            background(lambda: admin("keep-first", "on"), done)
+        def no(_): never(True); tell("MargayOS won't ask again", "You can change that in Settings > Power."); w.close()
+        for text, act in (("Never", no), ("Ask me later", lambda _: w.close()), ("Yes", yes)):
+            b = Gtk.Button(label=text, css_classes=["pill"] + ["suggested-action"] * (text == "Yes")); b.connect("clicked", act); row.append(b)
+            if text == "Ask me later": later = b
+        keys = Gtk.EventControllerKey(); keys.connect("key-pressed", lambda _, k, *a: k == Gdk.KEY_Escape and (w.close() or True)); w.add_controller(keys)
+        w.set_content(Gtk.WindowHandle(child=box)); w.set_focus(later); w.present()  # whoever is typing just now does not say yes by accident
+    app.connect("activate", show); app.run([])
+
+
 def power_page():
     p = Page("Power", "battery-good-symbolic")
     p.group("When you are away")
@@ -630,11 +664,12 @@ def power_page():
     import glob
     f = (glob.glob("/sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode") + glob.glob("/sys/class/power_supply/BAT*/charge_control_end_threshold") + [None])[0]
     if f: p.switch("Protect the battery", "Stops charging early (about 60 to 80%), which makes it last for years longer", read(f) == "1" or (f.endswith("threshold") and read(f, "100") != "100"), lambda on: admin("battery-limit", "on" if on else "off"))
-    first = out("/usr/local/lib/margay-start-order", "who")
-    if first:
-        p.group("Starting up")
-        r = p.button(f"{first} starts first", f"The computer skips the start menu of MargayOS. {first} stays in that menu", "Put MargayOS first",
-                     lambda: background(lambda: admin("start-first"), lambda ok: (r.set_title("MargayOS starts first"), r.set_subtitle(f"{first} is in the start menu"), r.set_sensitive(False)) if ok else APP.toast("That was not changed")))
+    if out("/usr/local/lib/margay-start-order", "others"):
+        def order(v):
+            if (v == "yes") != KEEP_FIRST.exists() and not admin("keep-first", "on" if v == "yes" else "off"): return False
+            never(v == "never"); return True
+        p.group("Starting up"); p.choice("When another system puts itself first", "The computer then skips the start menu of MargayOS", {"ask": "Ask me", "yes": "MargayOS goes first", "never": "Leave it"},
+                                         "yes" if KEEP_FIRST.exists() else read(CFG / "start-order") or "ask", order)
     return p
 
 
@@ -779,4 +814,5 @@ class App(Adw.Application):
 
 APP = App()
 if __name__ == "__main__":
-    APP.run([])
+    if len(sys.argv) == 3 and sys.argv[1] == "start-order": ask_start_order(sys.argv[2])
+    else: APP.run([])
