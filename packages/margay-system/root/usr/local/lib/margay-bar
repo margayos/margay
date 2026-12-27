@@ -1,0 +1,16 @@
+#!/bin/sh
+# The bar in Hyprland:  margay-bar  starts it,  margay-bar adapt  after the size of a screen changed.
+# A bar that ends in the middle of a pixel flickers there, because Hyprland draws that half row only now and then: 30 pixels at 125% are
+# 37.5. So the height from ~/.config/waybar is raised to the next one that comes out whole on your screens, 32 here.
+c="$HOME/.config/waybar" f="${XDG_RUNTIME_DIR:?}/margay-bar.jsonc"
+want=$(sed -nE 's/^[[:space:]]*"height":[[:space:]]*([0-9]+).*/\1/p' "$c/config-hyprland.jsonc" "$c/config.jsonc" 2>/dev/null | head -n1)
+high=$(hyprctl monitors | awk -v want="${want:-0}" '
+    $1 ~ /^[0-9]+x[0-9]+@/ { split($1, px, /[x@]/) }
+    $1 == "scale:" { # in steps of 1/120, but shown with two digits: 1.67 is 200/120. The right one gives the screen a whole width and height
+        k[++n] = z = int($2 * 120 + .5); for (i = z - 1; i <= z + 1; i++) if (px[1] * 120 % i == 0 && px[2] * 120 % i == 0) k[n] = i }
+    END { for (h = want; h <= want + 6; h++) { bad = 0; for (i = 1; i <= n; i++) if (h * k[i] % 120) bad++; if (h == want || bad < least) { best = h; least = bad } } print best }')
+new="{ ${want:+\"height\": $high, }\"include\": [\"~/.config/waybar/config-hyprland.jsonc\"] }"
+[ "$1" != adapt ] || [ "$new" != "$(cat "$f" 2>/dev/null)" ] || exit 0
+echo "$new" > "$f"
+if [ "$1" = adapt ]; then sleep 1; pkill -USR2 -u "$(id -u)" -x waybar; exit 0; fi # a bar that is just starting would not survive the signal
+pkill -u "$(id -u)" -x waybar; exec waybar -c "$f"

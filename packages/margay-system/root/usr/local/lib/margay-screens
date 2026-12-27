@@ -4,7 +4,7 @@
 #                         same for a screen that was plugged in just now (Hyprland only, the others start it at 100%)
 #   margay-screens        at login: what was saved. Also after a reload of Sway, which forgets screens that are off
 #   margay-screens try    what Settings is trying out. Exit status 1: a screen refused it
-#   margay-screens note   (from kanshi) write down the result for Sway, so that a reload changes nothing
+#   margay-screens note   (from kanshi) write down the result for Sway, so that a reload changes nothing; the bar in Hyprland adapts
 saved="$HOME/.config/margay/screens.conf"; now="${XDG_RUNTIME_DIR:?}/margay-screens"
 if [ "$1" = start ] || [ "$1" = plugged ]; then
     # From the dots per inch, with the same steps as zooms() in Settings. Hyprland's own choice makes most laptops too big
@@ -29,10 +29,11 @@ if [ "$1" = start ] || [ "$1" = plugged ]; then
           }
           print $1, best > (to ".first"); if (start) printf "output \"%s\" scale %s\n", $1, best > (to ".sway")
           printf "hl.monitor({ output = \"%s\", mode = \"preferred\", position = \"auto\", scale = %s })\n", $1, best > (to ".lua") }'
-    [ "$1" = start ] || [ ! -s "$now.lua" ] || hyprctl eval "$(cat "$now.lua")"
+    [ "$1" = start ] || [ ! -s "$now.lua" ] || { hyprctl eval "$(cat "$now.lua")"; sleep 1; /usr/local/lib/margay-bar adapt; }
     exit
 fi
 if [ "$1" = note ]; then
+    [ -z "$HYPRLAND_INSTANCE_SIGNATURE" ] || /usr/local/lib/margay-bar adapt
     [ -z "$SWAYSOCK" ] || wlr-randr --json | python3 -Ic '
 import json, sys
 turn = {"90": "270", "270": "90", "flipped-90": "flipped-270", "flipped-270": "flipped-90"}  # Sway counts the other way round
