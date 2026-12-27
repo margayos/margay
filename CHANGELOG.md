@@ -27,8 +27,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - *Only encrypted lookups* in *Settings > Privacy and security*, on from the start: if a network blocks encrypted DNS,
   nothing is looked up unencrypted any more. A message asks you first, and your answer counts for that network only.
 - AdGuard as a private DNS to choose. It blocks ads and trackers in every app, not only in the browser.
-- If Windows or another system puts itself first when the computer starts, a message tells you, and one click puts MargayOS
-  first again. *Settings > Power* can do it too.
+- If Windows or another system puts itself first when the computer starts, MargayOS asks at the next login whether it
+  should go first again: *Yes*, *Ask me later* or *Never*. You can change your answer in *Settings > Power*.
 - `margay-rollback` shows a short, readable list of undo points.
 - `tools/write-usb.sh` writes the USB stick on Linux. It offers USB drives only, and checks the stick by reading it back.
 
