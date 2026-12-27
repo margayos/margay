@@ -55,7 +55,17 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - Encrypted DNS went out unencrypted without a word when a network blocked it, and a network could pretend to be Quad9.
 - Mullvad is no longer a choice for private DNS. It closed that service in November 2026, so lookups went out unencrypted.
 - `margay-rollback` could bring back the wrong state when an earlier try had been cut off.
+- In the box for coding agents, every agent and every other command could read the logins of all agents. Now each agent
+  sees only its own, and other commands see none.
+- One touch of the power button switched the computer off at once. Now it opens the power menu.
 - In Hyprland, the lower edge of the bar flickered at 125% and some other sizes whenever a pop-up came or went.
+- Cline, Kilo and Vibe had to log in again every time they started in the box.
+- The keys for calculator, screens, search and lock, which many laptops have, did nothing.
+- Photos from iPhones (HEIC) and newer kinds of pictures (AVIF, JPEG XL) did not open in the image viewer.
+- Wi-Fi never learned which country you are in, so many Wi-Fi cards were slow to find 5 GHz networks. Now it follows the
+  time zone.
+- `margay-update` asked for a restart only after a new kernel, not after other core parts such as graphics drivers.
+- The list of open windows could pick the wrong one if a title had a line break.
 - After a visit to light mode, the desktop no longer got the improvements that come with updates.
 - Answering *no* when an app was about to be removed left its service switched off, for example a VPN.
 - *Private DNS is blocked here* was shown even if you had chosen the DNS of the network yourself.

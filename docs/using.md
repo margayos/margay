@@ -32,9 +32,12 @@ margay-agent --allow ~/lib t3  # one more folder it may change
 margay-agent --open codex      # without the box
 ```
 
-In the box, an agent can change the project folder you started it in, the coding agents' own settings and logins, and
-download caches. It can read installed programs, system settings and your Git name and e-mail address. It can't see your
-SSH and GPG keys, password stores, browser data or other projects.
+In the box, an agent can change the project folder you started it in, its own settings and login, and download caches. It
+can read installed programs, system settings and your Git name and e-mail address. It can't see your SSH and GPG keys,
+password stores, browser data, other projects or the logins of other agents. T3 Code is the exception: it starts the
+other agents, so it sees their logins too.
+
+Any other command works as well, and sees no agent's login: `margay-agent npm install`.
 
 The internet stays on, because agents need it. So anything secret inside the project folder can still leave your
 computer.
