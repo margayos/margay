@@ -55,7 +55,7 @@ An installed MargayOS gets every update as it comes. A release is a new download
 On a real laptop with a 14 inch screen and Intel graphics:
 
 - An installation from the USB stick, with Secure Boot and an encrypted disk, next to a Windows locked with BitLocker.
-- Wi-Fi, the battery display, and the size of everything on the screen.
+- Wi-Fi, Bluetooth, sound, the camera, the touchpad, sleep, the battery display, and the size of everything on the screen.
 - Twelve hours without a restart, with coding agents at work, and not a single failed service.
 
 In virtual machines:
@@ -73,7 +73,7 @@ In virtual machines:
 
 ### Before it goes public
 
-- Sleep, Bluetooth and starting Windows on the real laptop.
+- Starting Windows on the real laptop.
 - A first update over the public update server.
 
 ## 25 December 2026
