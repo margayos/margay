@@ -1,5 +1,5 @@
 #!/bin/sh
-# Small menus:  margay-menu start|power|clipboard|help|install-or-settings
+# Small menus:  margay-menu start|power|power-button|clipboard|help|install-or-settings
 case $1 in
     start) pkill -x -u "$(id -u)" fuzzel && exit 0
         if [ -n "$LABWC_PID" ]; then exec fuzzel --anchor=bottom-left --lines=14 --x-margin=8 --y-margin=8; else exec fuzzel; fi ;;
@@ -9,6 +9,8 @@ case $1 in
         export CLIPHIST_DB_PATH="$XDG_RUNTIME_DIR/cliphist.db"
         entry=$(printf '%s\n' "$(cliphist list)" "Clear the history" | fuzzel --dmenu --width=60 --prompt='clip > ') || exit 0
         if [ "$entry" = "Clear the history" ]; then cliphist wipe; elif [ -n "$entry" ]; then printf '%s' "$entry" | cliphist decode | wl-copy; fi ;;
+    power-button) # nothing behind the lock screen. Some computers report one press twice, so not a second time while the menu is open
+        exec 9> "$XDG_RUNTIME_DIR/margay-power-button"; flock -n 9 && ! pidof -q hyprlock swaylock && ! pgrep -x -u "$(id -u)" fuzzel >/dev/null && "$0" power ;;
     power) pkill -x -u "$(id -u)" fuzzel && exit 0
         case $(printf '%s\n' Lock Sleep "Log out" Restart "Shut down" "Restart into the firmware settings" | fuzzel --dmenu --lines=6 --width=34 --prompt='power > ') in
             Lock) margay-lock ;; Sleep) systemctl suspend ;;

@@ -39,9 +39,9 @@ def load():
     try: mine = json.loads(MINE.read_text())
     except (OSError, ValueError): mine = {}
     changed = mine.get("keys", {}); own = mine.get("own", [])
-    for i in items:
-        i["default"] = i["keys"]
-        if i["id"] in changed: i["keys"] = changed[i["id"]]
+    taken = {k.lower() for keys in [*changed.values(), *(n["keys"] for n in own)] for k in keys}
+    for i in items:  # a shortcut that came with an update never takes a key you use yourself
+        i["default"] = i["keys"]; i["keys"] = changed[i["id"]] if i["id"] in changed else [k for k in i["keys"] if k.lower() not in taken]
     for n in own: items.append({"id": n["id"], "group": "Your own", "title": n["title"], "run": n["run"], "keys": n["keys"], "default": n["keys"], "own": True})
     return items, changed, own
 
@@ -89,7 +89,7 @@ def labwc(items):
 
 def pretty(k):
     names = {"Return": "Enter", "Print": "Print Screen", "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "XF86AudioRaiseVolume": "Volume up", "XF86AudioLowerVolume": "Volume down", "XF86AudioMute": "Mute",
-             "XF86AudioMicMute": "Microphone key", "XF86MonBrightnessUp": "Brightness up", "XF86MonBrightnessDown": "Brightness down", "XF86AudioPlay": "Play key", "XF86AudioPause": "Pause key", "XF86AudioNext": "Next key", "XF86AudioPrev": "Previous key"}
+             "XF86AudioMicMute": "Microphone key", "XF86MonBrightnessUp": "Brightness up", "XF86MonBrightnessDown": "Brightness down", "XF86AudioPlay": "Play key", "XF86AudioPause": "Pause key", "XF86AudioNext": "Next key", "XF86AudioStop": "Stop key", "XF86Search": "Search key", "XF86ScreenSaver": "Lock key", "XF86Display": "Screen key", "XF86Calculator": "Calculator key", "XF86PowerOff": "Power button", "XF86AudioPrev": "Previous key"}
     return " + ".join(names.get(p, p) for p in k.split("+"))
 
 
