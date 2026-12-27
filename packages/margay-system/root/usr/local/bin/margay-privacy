@@ -1,0 +1,49 @@
+#!/usr/bin/python3 -I
+"""Which program uses the microphone, a camera or the screen right now, and a way to stop it. The signs in the bar open this.
+  margay-privacy                 the menu
+  margay-privacy list            only prints it
+  margay-privacy mic on|off      all microphones (Settings uses this too)
+"""
+import json, os, subprocess, sys
+
+
+def out(*cmd):
+    try: return subprocess.run(cmd, capture_output=True, text=True, timeout=6).stdout
+    except (OSError, subprocess.TimeoutExpired): return ""
+
+
+def data(*cmd):
+    try: return json.loads(out(*cmd) or "[]")
+    except ValueError: return []
+
+
+def mics(): return [s for s in data("pactl", "-f", "json", "list", "sources") if not s["name"].endswith(".monitor")]
+
+
+def uses():
+    """What margay-privacy-watch sees: names for mic, camera and screen, and the numbers of the screen's streams"""
+    return data("/usr/local/lib/margay-privacy-watch", "who") or {"mic": "", "camera": "", "screen": "", "streams": []}
+
+
+def mute(on):
+    for s in mics(): subprocess.run(["pactl", "set-source-mute", s["name"], "1" if on else "0"])
+
+
+def main(a):
+    if a[:1] == ["mic"] and a[1:] in (["on"], ["off"]): mute(a[1] == "off"); return 0
+    u = uses()
+    if a == ["list"]: print(json.dumps(u, ensure_ascii=False)); return 0
+    if a: print(__doc__); return 2
+    todo = {}
+    if u["mic"]: todo[f"Switch the microphone off ({u['mic']})"] = lambda: mute(True)
+    if u["camera"]: todo[f"Switch the camera off ({u['camera']})"] = lambda: subprocess.run(["pkexec", "/usr/local/bin/margay-guard", "camera-off"])
+    if u["screen"]: todo[f"Stop sharing the screen ({u['screen']})"] = lambda: [subprocess.run(["pw-cli", "destroy", str(i)], capture_output=True) for i in u["streams"]]
+    if any(s.get("mute") for s in mics()): todo["Switch the microphone on again"] = lambda: mute(False)
+    if os.path.exists("/var/lib/margay/camera-off"): todo["Switch the camera on again"] = lambda: subprocess.run(["pkexec", "/usr/local/bin/margay-guard", "camera-on"])
+    if not todo: todo["Nothing uses the microphone, the camera or the screen"] = lambda: None
+    r = subprocess.run(["fuzzel", "--dmenu", "--only-match", f"--lines={len(todo)}", "--width=58", "--prompt=privacy > "], input="\n".join(todo), capture_output=True, text=True).stdout.strip()
+    if r in todo: todo[r]()
+    return 0
+
+
+if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

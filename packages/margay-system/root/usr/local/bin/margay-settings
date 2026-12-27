@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """Margay Settings: everything the installer asks, and more, in one window."""
-import json, os, re, shutil, subprocess, sys, threading, traceback
+import glob, json, os, re, shutil, subprocess, sys, threading, traceback
 from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
@@ -661,7 +661,6 @@ def power_page():
     modes = {"power-saver": "Save power", "balanced": "Balanced", "performance": "Full speed"}; have = out("powerprofilesctl", "list")
     if have:
         p.group("Power"); p.choice("Power mode", "", {k: v for k, v in modes.items() if k in have}, out("powerprofilesctl", "get"), lambda v: subprocess.run(["powerprofilesctl", "set", v]).returncode == 0)
-    import glob
     f = (glob.glob("/sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode") + glob.glob("/sys/class/power_supply/BAT*/charge_control_end_threshold") + [None])[0]
     if f: p.switch("Protect the battery", "Stops charging early (about 60 to 80%), which makes it last for years longer", read(f) == "1" or (f.endswith("threshold") and read(f, "100") != "100"), lambda on: admin("battery-limit", "on" if on else "off"))
     if out("/usr/local/lib/margay-start-order", "others"):
@@ -690,7 +689,14 @@ def privacy_page():
     mac = (re.search(r"wifi\.cloned-mac-address=(\w+)", read("/etc/NetworkManager/conf.d/10-margay-privacy.conf")) or [0, "stable"])[1]
     p.choice("Network address (MAC)", "What other devices on a network see", {"stable": "Different on every network", "random": "New at every connection", "real": "The real one"}, "real" if mac == "permanent" else mac, lambda v: admin("mac", v))
     p.switch("Firewall", "Nobody can connect to this computer unless you allow it", "ENABLED=yes" in read("/etc/ufw/ufw.conf"), lambda on: admin("firewall", "on" if on else "off"))
+    mics = [m for m in json.loads(out("pactl", "-f", "json", "list", "sources") or "[]") if not m["name"].endswith(".monitor")]; dark = Path("/var/lib/margay/camera-off")
+    if mics or dark.exists() or glob.glob("/dev/video*"):
+        p.group("Microphone and camera", "A sign in the bar shows when a program uses one of them")
+        if mics: p.switch("Microphone", "", not all(m.get("mute") for m in mics), lambda on: subprocess.run(["margay-privacy", "mic", "on" if on else "off"]).returncode == 0)
+        if dark.exists() or glob.glob("/dev/video*"): p.switch("Camera", "Off: no program can use it, also after a restart", not dark.exists(), lambda on: subprocess.run(["pkexec", "/usr/local/bin/margay-guard", "camera-on" if on else "camera-off"], capture_output=True).returncode == 0)
     p.group("Protection")
+    loose = CFG / "no-usb-lock"
+    p.switch("USB lock", "While the screen is locked, a USB device this computer has never seen has to wait. Known ones keep working", not loose.exists(), lambda on: (CFG.mkdir(parents=True, exist_ok=True), loose.unlink(missing_ok=True) if on else loose.touch()) and True)
     zen = 'linux-zen"' in read("/etc/default/grub")
     p.choice("Kernel", "Used after a restart. The other one stays in the start menu", {"safer": "Safer: hardened", "faster": "Faster: zen, better for games"}, "faster" if zen else "safer", lambda v: admin("kernel", v))
     crypt = "crypt" in out("lsblk", "-rno", "TYPE")

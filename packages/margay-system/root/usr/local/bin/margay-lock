@@ -1,6 +1,10 @@
 #!/bin/sh
-# Lock the screen with whatever fits the running desktop.
+# Lock the screen with whatever fits the running desktop. USB devices this computer has never seen wait until it is open again
+# (Settings > Privacy and security).
 [ -d /run/archiso ] && exit 0  # the live USB has no password to unlock with
 pidof -q hyprlock swaylock && exit 0
-if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then exec hyprlock; fi
-exec swaylock -f
+guard() { [ -e "$HOME/.config/margay/no-usb-lock" ] || pkexec /usr/local/bin/margay-guard "$1" 2>/dev/null; }
+guard usb-lock &
+if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then hyprlock; else swaylock; fi || exit # not opened but broken: everything stays locked
+new=$(guard usb-unlock | paste -sd, | sed 's/,/, /g')
+[ -n "$new" ] && [ "$(notify-send -t 0 -A default=Allow "Plugged in while the screen was locked" "$new. Click here to allow it.")" = default ] && guard usb-allow

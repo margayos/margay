@@ -7,7 +7,7 @@
     "spacing": 4,
 
     "modules-center": ["clock"],
-    "modules-right": ["custom/install", "custom/record", "tray", "pulseaudio", "network", "bluetooth", "cpu", "memory", "backlight", "battery", "custom/settings", "custom/power"],
+    "modules-right": ["custom/install", "custom/record", "custom/privacy", "tray", "pulseaudio", "network", "bluetooth", "cpu", "memory", "backlight", "battery", "custom/settings", "custom/power"],
 
     "custom/margay": {
         "format": "\udb80\udd1b",
@@ -23,6 +23,8 @@
     },
     // Shown while the screen is being recorded: at once by margay-screen (the signal), within 15 seconds when another program does it
     "custom/record": { "exec": "echo rec", "exec-if": "pgrep -x wf-recorder", "interval": 15, "signal": 8, "on-click": "margay-screen record", "tooltip-format": "Recording. Click to stop" },
+    // A sign while a program uses the microphone, a camera or the screen. A click shows which program, and switches it off
+    "custom/privacy": { "exec": "/usr/local/lib/margay-privacy-watch", "return-type": "json", "restart-interval": 5, "on-click": "margay-privacy" },
     "custom/settings": { "format": "\uf013", "tooltip-format": "Settings", "on-click": "margay-settings" },
     "custom/power": { "format": "\uf011", "tooltip-format": "Lock, sleep, restart, shut down", "on-click": "margay-menu power" },
     "bluetooth": {

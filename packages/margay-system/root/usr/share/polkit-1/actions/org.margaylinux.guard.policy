@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <action id="org.margaylinux.guard.camera-off">
+    <description>Switch the camera off</description>
+    <message>Switch the camera off</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/margay-guard</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">camera-off</annotate>
+  </action>
+  <action id="org.margaylinux.guard.camera-on">
+    <description>Switch the camera on again</description>
+    <message>Switch the camera on again</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/margay-guard</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">camera-on</annotate>
+  </action>
+  <action id="org.margaylinux.guard.usb-lock">
+    <description>Make new USB devices wait while the screen is locked</description>
+    <message>Make new USB devices wait while the screen is locked</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/margay-guard</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">usb-lock</annotate>
+  </action>
+  <action id="org.margaylinux.guard.usb-unlock">
+    <description>Accept new USB devices again</description>
+    <message>Accept new USB devices again</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/margay-guard</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">usb-unlock</annotate>
+  </action>
+  <action id="org.margaylinux.guard.usb-allow">
+    <description>Allow the USB devices that were plugged in while the screen was locked</description>
+    <message>Allow the USB devices that were plugged in while the screen was locked</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/margay-guard</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">usb-allow</annotate>
+  </action>
+</policyconfig>

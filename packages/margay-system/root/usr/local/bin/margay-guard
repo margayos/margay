@@ -1,0 +1,40 @@
+#!/bin/bash
+# Quick protection that asks for no password (through pkexec, see org.margaylinux.guard.policy). Every request is fixed here.
+#   camera-off     no program can use a camera, also after a restart          camera-on     this one does ask for the password
+#   usb-lock       the screen is locked: USB devices this computer has never seen have to wait
+#   usb-unlock     it is open again: prints the names of those that are waiting       usb-allow     lets them in
+#   usb-new NAME   from udev, for every USB device that is plugged in
+set -euo pipefail
+PATH=/usr/bin; export LC_ALL=C.UTF-8
+[[ $EUID == 0 ]] || exec pkexec "$0" "$@"
+[[ ! ${PKEXEC_UID:-} ]] || unset MARGAY_USB MARGAY_STATE MARGAY_RUN # those are for tests
+usb=${MARGAY_USB:-/sys/bus/usb/devices} off=${MARGAY_STATE:-/var/lib/margay}/camera-off known=${MARGAY_STATE:-/var/lib/margay}/usb-known locked=${MARGAY_RUN:-/run}/margay-usb-locked waiting=${MARGAY_RUN:-/run}/margay-usb-waiting
+id() { echo "$(cat "$1/idVendor"):$(cat "$1/idProduct"):$(cat "$1/serial" 2>/dev/null || true)"; }
+label() { local n; n=$(cat "$1/product" 2>/dev/null || cat "$1/manufacturer" 2>/dev/null || echo "USB device"); tr -cd '[:alnum:] ._()-' <<< "$n" | cut -c1-60; }
+cameras() { # the USB devices that have a camera in them
+    local d i; for d in "$usb"/*; do [[ -e $d/idVendor ]] || continue; for i in "$d"/"${d##*/}":*/bInterfaceClass; do [[ ! -e $i || $(cat "$i") != 0e ]] || { echo "$d"; break; }; done; done
+}
+camera_off() { id "$1" >> "$off"; sort -u -o "$off" "$off"; echo 0 > "$1/authorized"; }
+mkdir -p "${off%/*}"
+case ${1:-} in
+    camera-off)
+        mapfile -t all < <(cameras); ((${#all[@]})) || [[ ! -e /dev/video0 ]] || { echo "This camera can't be switched off by MargayOS" >&2; exit 1; }
+        touch "$off"; for d in "${all[@]}"; do camera_off "$d"; done ;;
+    camera-on)
+        [[ -e $off ]] || exit 0; mapfile -t all < "$off"; rm "$off"
+        for d in "$usb"/*; do [[ -e $d/idVendor && $(cat "$d/authorized") == 0 ]] || continue; for i in "${all[@]}"; do [[ $(id "$d") != "$i" ]] || echo 1 > "$d/authorized"; done; done ;;
+    usb-lock) : > "$locked"; for h in "$usb"/usb*/authorized_default; do [[ ! -e $h ]] || echo 0 > "$h"; done ;;
+    usb-unlock)
+        for h in "$usb"/usb*/authorized_default; do [[ ! -e $h ]] || echo 1 > "$h"; done; rm -f "$locked"; [[ -e $waiting ]] || exit 0
+        while read -r n i; do [[ ! -e $usb/$n/idVendor || $(id "$usb/$n") != "$i" ]] || label "$usb/$n"; done < "$waiting" ;;
+    usb-allow)
+        [[ -e $waiting ]] || exit 0
+        while read -r n i; do [[ -e $usb/$n/idVendor && $(id "$usb/$n") == "$i" ]] || continue; echo "$i" >> "$known"; echo 1 > "$usb/$n/authorized"; done < "$waiting"; rm "$waiting" ;;
+    usb-new)
+        [[ ${2:-} =~ ^[0-9]+-[0-9.]+$ && -e $usb/$2/idVendor ]] || exit 0; d=$usb/$2; i=$(id "$d")
+        if [[ -e $locked && $(cat "$d/authorized") == 0 ]]; then
+            if grep -qxsF "$i" "$known"; then echo 1 > "$d/authorized"; else echo "$2 $i" >> "$waiting"; logger -t margay-guard "waits until the screen is open: $(label "$d")" || true; exit 0; fi
+        else grep -qxsF "$i" "$known" || echo "$i" >> "$known"; fi
+        [[ ! -e $off ]] || { sleep .3; for c in $(cameras); do [[ $c != "$d" ]] || camera_off "$d"; done; } ;;
+    *) echo "margay-guard: unknown request" >&2; exit 2 ;;
+esac

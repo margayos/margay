@@ -64,7 +64,7 @@ tooltip label { color: #F3E6CF; }
 #custom-settings,
 #custom-power { padding: 0 8px; }
 #custom-settings:hover, #custom-power:hover { color: #E5A63F; }
-#custom-record { color: #120F0C; background: #FF6154; border-radius: 10px; margin: 4px; padding: 0 10px; }
+#custom-record, #custom-privacy.on { color: #120F0C; background: #FF6154; border-radius: 10px; margin: 4px; padding: 0 10px; }
 
 #taskbar button { padding: 0 10px; margin: 4px 2px; color: #B8A78D; border-radius: 10px; }
 #taskbar button:hover { background: #33281f; box-shadow: none; }
