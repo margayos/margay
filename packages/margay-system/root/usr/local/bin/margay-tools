@@ -25,11 +25,16 @@ add() {
 case ${1:-} in
     list) for t in $(printf '%s\n' "${!CMD[@]}" | sort); do command -v "${CMD[$t]}" >/dev/null && echo "$t installed" || echo "$t -"; done ;;
     add) shift; r=0; for t in "$@"; do add "$t" || r=1; done; [[ ${MARGAY_NO_PAUSE:-} || ! -t 0 ]] || { echo; read -rp "Press Enter to close. " _; }; exit $r ;;
-    remove) shift; for t in "$@"; do [[ ${NPM[$t]:-} ]] && npm uninstall -g --prefix "$HOME/.local" "${NPM[$t]}"; [[ ${UV[$t]:-} ]] && uv tool uninstall "${UV[$t]##* }"; [[ $t != hermes ]] || hermes uninstall; done ;;
+    remove) shift; r=0; for t in "$@"; do
+        if [[ ${NPM[$t]:-} ]]; then npm uninstall -g --prefix "$HOME/.local" "${NPM[$t]}" || r=1
+        elif [[ ${UV[$t]:-} ]]; then uv tool uninstall "${UV[$t]##* }" || r=1
+        elif [[ $t == hermes ]]; then hermes uninstall || r=1
+        else echo "Unknown tool: $t. Known: ${!CMD[*]}" >&2; r=1; fi
+    done; exit $r ;;
     update)
         starts() { timeout 900 "$HOME/.local/bin/${CMD[$1]}" --version </dev/null >/dev/null 2>&1; }
         # one question to npm for everything; its answer is  folder:name@wanted:name@current:name@latest:global
-        r=0; declare -A new=(); while IFS=: read -r _ _ _ s _; do new[${s%@*}]=${s##*@}; done < <(npm outdated -g --prefix "$HOME/.local" --parseable 2>/dev/null)
+        r=0; declare -A new=(); while IFS=: read -r _ _ _ s _; do [[ $s == *@* ]] && new[${s%@*}]=${s##*@}; done < <(npm outdated -g --prefix "$HOME/.local" --parseable 2>/dev/null)
         for t in "${!NPM[@]}"; do
             p=${NPM[$t]}; f=$HOME/.local/lib/node_modules/$p/package.json; [[ -r $f ]] || continue
             have=$(sed -nE '0,/"version"/s/.*"version": *"([^"]+)".*/\1/p' "$f")
