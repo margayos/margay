@@ -1,21 +1,56 @@
 #!/bin/bash
-# Some networks (hotels, schools, offices) block outside DNS servers. If the private DNS can't be
-# reached there, use the network's own until the next connection.
-[[ $2 =~ ^(up|connectivity-change)$ && ${1:-lo} != lo ]] || exit 0
-grep -q '^DNS=.' /etc/systemd/resolved.conf.d/10-margay.conf 2>/dev/null || exit 0
-F=/run/systemd/resolved.conf.d/99-margay-network-dns.conf
-exec 9>/run/margay-dns.lock; flock -n 9 || exit 0
-works() { timeout 4 resolvectl query --cache=no archlinux.org >/dev/null 2>&1; }
-if [[ $2 == up && -e $F ]]; then rm -f "$F"; systemctl reload-or-restart systemd-resolved; sleep 1; fi
-works || { sleep 3; works; } && exit 0
-[[ ${IP4_NAMESERVERS:-}${IP6_NAMESERVERS:-} ]] || exit 0
-mkdir -p "${F%/*}"
-printf '[Resolve]\nDNS=\nFallbackDNS=\nDomains=\nDNSOverTLS=no\n' > "$F"
-systemctl reload-or-restart systemd-resolved
-logger -t margay-dns "private DNS unreachable: using the DNS of this network"
-shopt -s nullglob
-for bus in /run/user/*/bus; do
-    id=${bus#/run/user/}; id=${id%/bus}; ((id >= 1000)) || continue
-    runuser -u "$(id -nu "$id")" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$bus" notify-send "Private DNS is blocked here" \
-        "MargayOS uses this network's own DNS until you connect somewhere else." || true
-done
+# Some networks (hotels, schools, offices) block the private DNS. With "Only encrypted lookups" (Settings, on by default) no names
+# are looked up there, and a message asks whether this network's own DNS may do it. A yes is remembered for this network only.
+# With it switched off, the network's own DNS steps in by itself. Either way the private one comes back as soon as it works.
+#   50-margay-dns INTERFACE up|down|connectivity-change (from NetworkManager)|check (from margay-admin)
+i=${1:-} C=/etc/systemd/resolved.conf.d/10-margay.conf F=/run/systemd/resolved.conf.d/99-margay-network-dns.conf
+allowed=/var/lib/margay/dns-allowed unit=margay-dns-message
+lock() { exec 9>/run/margay-dns.lock; flock 9; }
+works() { timeout 4 resolvectl query --cache=no archlinux.org &>/dev/null; }
+reachable() { local a; a=$(sed -nE 's/^DNS=([^ #]+).*/\1/p' "$C"); timeout 3 bash -c "</dev/tcp/$a/853" 2>/dev/null; }
+private() { rm -f "$F"; systemctl reload-or-restart systemd-resolved; }
+fresh() { systemctl reset-failed systemd-resolved; systemctl restart systemd-resolved; } # new connections; without reset-failed the sixth start in 10 s is refused
+network() { mkdir -p "${F%/*}"; printf '# %s\n[Resolve]\nDNS=\nFallbackDNS=\nDomains=\nDNSOverTLS=no\n' "$i" > "$F"; systemctl reload-or-restart systemd-resolved; }
+later() { systemd-run --quiet --collect --unit=$unit --description="$i" -p KillSignal=SIGINT "$0" "$i" "$@"; }
+tell() { # a message for whoever sits at the screen; fails while nobody is logged in
+    local s u; s=$(loginctl show-seat seat0 -P ActiveSession) && [[ $s ]] && u=$(loginctl show-session "$s" -P User) && ((u >= 1000)) || return 1
+    runuser -u "$(id -nu "$u")" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$u/bus" notify-send "$@" 2>/dev/null
+}
+clock() { # certificates can't be checked with a very wrong clock (empty battery on the main board), and the time servers are found by name:
+    # ask the network's own DNS for them. Nothing new to it, time servers are always asked without encryption
+    local t=/run/systemd/timesync/synchronized d=/run/systemd/timesyncd.conf.d a
+    [[ ! -e $t ]] && systemctl -q is-active systemd-timesyncd || return 1
+    a=$(timeout 4 resolvectl query -t A -i "$i" --legend=no 2.arch.pool.ntp.org 2>/dev/null | awk '$3 == "A" { printf "%s ", $4 }'); [[ $a ]] || return 1
+    mkdir -p $d; printf '[Time]\nNTP=%s\n' "$a" > $d/99-margay.conf; systemctl restart systemd-timesyncd
+    for _ in {1..10}; do [[ -e $t ]] && break; sleep .5; done; rm -f $d/99-margay.conf
+}
+case ${2:-} in
+    up|check) [[ $i != lo ]] || exit 0; lock ;;
+    down) # the message and the exception were about this network
+        lock; [[ $(systemctl show -P Description $unit) != "$i" ]] || systemctl stop $unit
+        [[ $(head -n1 "$F" 2>/dev/null) != "# $i" ]] || private; exit 0 ;;
+    connectivity-change) # after a hotel's login page, for example
+        [[ ${CONNECTIVITY_STATE:-} == FULL ]] && reachable || exit 0
+        if [[ -e $F ]]; then lock; i=$(sed -n '1s/^# //p' "$F"); private; works || works || network
+        elif systemctl -q is-active $unit; then works || { fresh; works; } && systemctl stop $unit; fi; exit 0 ;;
+    ask) trap exit INT # stopping it takes the message off the screen
+        until a=$(tell -t 0 -A default=Allow "Private DNS is blocked here" "That's why websites don't load. Click here to look them up without encryption on this network, for example for a hotel's login page."); do sleep 3; done
+        [[ $a == default ]] || exit 0
+        lock; mkdir -p "${allowed%/*}"; [[ ! $3 ]] || grep -qxsF "$3" $allowed || echo "$3" >> $allowed; network
+        tell "Allowed on this network" "Its own DNS is used while the private one is blocked. You can take that back in Settings > Privacy and security."; exit 0 ;;
+    say) trap exit INT; until tell "Private DNS is blocked here" "This network's own DNS is used, without encryption, until the private one works again."; do sleep 3; done; exit 0 ;;
+    *) exit 0 ;;
+esac
+# connections without a DNS server (Docker, parts of a VPN) change nothing
+[[ $2 == up ]] && ns=${IP4_NAMESERVERS:-}${IP6_NAMESERVERS:-} || ns=$(resolvectl dns "$i" 2>/dev/null | sed 's/^[^:]*: *//')
+[[ $ns ]] || exit 0
+systemctl stop $unit 2>/dev/null; [[ ! -e $F ]] || private
+grep -q '^DNS=.' "$C" 2>/dev/null || exit 0
+id=${CONNECTION_UUID:-$(nmcli -g GENERAL.CON-UUID device show "$i" 2>/dev/null)}
+grep -q '^DNSOverTLS=yes' "$C" && ! grep -qxsF "${id:-none}" $allowed && ask=1 || ask=
+reachable 9>&- & works && exit 0
+if wait $! || [[ $ask ]]; then # blocked, or a wrong clock, weak Wi-Fi, or an encrypted connection that hangs since a sleep?
+    clock || sleep 3; fresh; works && exit 0
+fi
+if [[ $ask ]]; then logger -t margay-dns "private DNS is blocked on $i: asking"; later ask "$id"
+else network; logger -t margay-dns "private DNS is blocked on $i: using the DNS of this network"; later say; fi

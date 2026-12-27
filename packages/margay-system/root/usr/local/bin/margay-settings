@@ -636,8 +636,17 @@ def power_page():
 def privacy_page():
     p = Page("Privacy and security", "security-high-symbolic")
     p.group("Internet")
-    dns = (re.search(r"Margay: (\w+)", read("/etc/systemd/resolved.conf.d/10-margay.conf")) or [0, "quad9"])[1].lower()
-    p.choice("Private DNS", "Who looks up web addresses for you. Encrypted, except the last choice", {"quad9": "Quad9: blocks harmful sites", "mullvad": "Mullvad: keeps no logs", "cloudflare": "Cloudflare: fast", "network": "The network's own"}, dns if dns in ("quad9", "mullvad", "cloudflare", "network") else "quad9", lambda v: admin("dns", v))
+    t = read("/etc/systemd/resolved.conf.d/10-margay.conf"); dns = (re.search(r"Margay: (\w+)", t) or [0, "quad9"])[1].lower()
+    def who(v):
+        ok = admin("dns", v)
+        if ok: GLib.idle_add(only.set_sensitive, v != "network")
+        return ok
+    p.choice("Private DNS", "Looks up web addresses", {"quad9": "Quad9: blocks harmful sites", "cloudflare": "Cloudflare: fast", "network": "The network's own: not encrypted"}, dns if dns in ("quad9", "cloudflare", "network") else "quad9", who)
+    only = p.switch("Only encrypted lookups", "If a network blocks them, websites don't load there and a message asks you what to do. Off: they are then looked up without encryption", "DNSOverTLS=yes" in t, lambda on: admin("only-encrypted", "on" if on else "off"))
+    only.set_sensitive(dns != "network"); ids = read("/var/lib/margay/dns-allowed").split()
+    if ids:
+        nets = dict(l.split(":", 1) for l in out("nmcli", "-g", "UUID,NAME", "connection", "show").splitlines() if ":" in l); names = [nets[i].replace("\\:", ":") for i in ids if i in nets]
+        r = p.button("Networks you made an exception for", ", ".join(names) or "None that are still saved", "Take back", lambda: background(lambda: admin("only-encrypted", "forget"), lambda ok: ok and (r.set_subtitle("None"), r.set_sensitive(False))))
     mac = (re.search(r"wifi\.cloned-mac-address=(\w+)", read("/etc/NetworkManager/conf.d/10-margay-privacy.conf")) or [0, "stable"])[1]
     p.choice("Network address (MAC)", "What other devices on a network see", {"stable": "Different on every network", "random": "New at every connection", "real": "The real one"}, "real" if mac == "permanent" else mac, lambda v: admin("mac", v))
     p.switch("Firewall", "Nobody can connect to this computer unless you allow it", "ENABLED=yes" in read("/etc/ufw/ufw.conf"), lambda on: admin("firewall", "on" if on else "off"))

@@ -1,5 +1,12 @@
 post_install() { channel; }
-post_upgrade() { channel; }
+post_upgrade() { channel; [ "$(vercmp "$2" 2026.12.25-11)" -ge 0 ] || lookups; }
+# "Only encrypted lookups" came with -11: use it right away, without a restart. The networks' own servers first, they rarely know encryption
+lookups() {
+    [ -d /run/systemd/system ] || return 0
+    systemctl reload NetworkManager
+    for i in $(resolvectl dns 2>/dev/null | sed -nE 's/^Link [0-9]+ \((.*)\): .+/\1/p'); do resolvectl dnsovertls "$i" opportunistic; done
+    systemctl reload systemd-resolved
+} 2>/dev/null
 # The first version that knows its download address switches the MargayOS updates on, once. After that it is
 # your choice: `margay-admin channel off` stays off.
 channel() {

@@ -1,7 +1,8 @@
 #!/bin/bash
 # System-wide settings for the Settings app (started through pkexec). Every action and value is fixed here:
 # nothing the caller passes is ever run or written unchecked.
-#   dns quad9|mullvad|cloudflare|network      mac stable|random|real     kernel safer|faster
+#   dns quad9|cloudflare|network              only-encrypted on|off|forget
+#   mac stable|random|real                    kernel safer|faster
 #   autologin on|off                          firewall on|off            battery-limit on|off
 #   channel https://...|off                   snapshot                 trim on|off
 #   keyboard LAYOUT VARIANT OPTIONS           (names as in /usr/share/X11/xkb/rules/evdev.lst)
@@ -10,6 +11,11 @@ PATH=/usr/local/bin:/usr/bin; export LC_ALL=C.UTF-8
 [[ $EUID == 0 ]] || exec pkexec "$0" "$@"
 bad() { echo "margay-admin: unknown request" >&2; exit 2; }
 R=/etc/systemd/resolved.conf.d/10-margay.conf
+recheck() { # is the private DNS blocked where this computer is now?
+    rm -f /run/systemd/resolved.conf.d/99-margay-network-dns.conf; systemctl reload-or-restart systemd-resolved 2>/dev/null || return 0
+    local i; i=$(nmcli -g DEVICE,STATE device 2>/dev/null | sed -n 's/:connected$//p' | head -n1 || true)
+    [[ ! $i ]] || systemd-run --quiet --collect /etc/NetworkManager/dispatcher.d/50-margay-dns "$i" check || true
+}
 limit() { compgen -G '/sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode' || compgen -G '/sys/class/power_supply/BAT*/charge_control_end_threshold' || true; }
 channel() { # URL|off: the updates of MargayOS itself, as a block in pacman.conf
     # pacman refuses to run when an included file is missing, so no separate file
@@ -21,16 +27,21 @@ channel() { # URL|off: the updates of MargayOS itself, as a block in pacman.conf
     mkdir -p /etc/margay; echo "$1" > /etc/margay/channel
 }
 case "${1:-} ${2:-}" in
-    dns\ quad9|dns\ mullvad|dns\ cloudflare|dns\ network)
+    dns\ quad9|dns\ cloudflare|dns\ network)
         case $2 in
             quad9) d='9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net 2620:fe::9#dns.quad9.net' ;;
-            mullvad) d='194.242.2.2#dns.mullvad.net 2a07:e340::2#dns.mullvad.net' ;;
             cloudflare) d='1.1.1.1#cloudflare-dns.com 1.0.0.1#cloudflare-dns.com 2606:4700:4700::1111#cloudflare-dns.com' ;;
             network) d= ;;
         esac
-        if [[ $d ]]; then printf '# Margay: %s, encrypted when the network allows it. Change it in Settings.\n[Resolve]\nDNS=%s\nDNSOverTLS=opportunistic\nDNSSEC=no\nMulticastDNS=no\nLLMNR=no\nDomains=~.\n' "$2" "$d" > "$R"
-        else printf '# Margay: network. DNS of the network you are on. Change it in Settings.\n[Resolve]\nDNSOverTLS=opportunistic\nMulticastDNS=no\nLLMNR=no\n' > "$R"; fi
-        rm -f /run/systemd/resolved.conf.d/99-margay-network-dns.conf; systemctl restart systemd-resolved 2>/dev/null || true ;;
+        t=$(sed -nE 's/.*DNSOverTLS=(yes|opportunistic)$/\1/p' "$R" 2>/dev/null | tail -n1 || true); t=${t:-yes}
+        if [[ $d ]]; then printf '# Margay: %s. Change it in Settings.\n[Resolve]\nDNS=%s\nDNSOverTLS=%s\nDNSSEC=no\nMulticastDNS=no\nLLMNR=no\nDomains=~.\n' "$2" "$d" "$t" > "$R"
+        else printf '# Margay: network. DNS of the network you are on. Change it in Settings.\n[Resolve]\nMulticastDNS=no\nLLMNR=no\n# with a private DNS again: DNSOverTLS=%s\n' "$t" > "$R"; fi
+        recheck ;;
+    only-encrypted\ on|only-encrypted\ off)
+        t=yes; [[ $2 == on ]] || t=opportunistic
+        if grep -q 'DNSOverTLS=' "$R"; then sed -i -E "s/DNSOverTLS=.*/DNSOverTLS=$t/" "$R"; else echo "DNSOverTLS=$t" >> "$R"; fi
+        recheck ;;
+    only-encrypted\ forget) rm -f /var/lib/margay/dns-allowed; recheck ;;
     mac\ stable|mac\ random|mac\ real)
         m=stable; [[ $2 != real ]] || m=permanent; [[ $2 != random ]] || m=random
         sed -i -E "s/^(wifi|ethernet)\.cloned-mac-address=.*/\1.cloned-mac-address=$m/" /etc/NetworkManager/conf.d/10-margay-privacy.conf
