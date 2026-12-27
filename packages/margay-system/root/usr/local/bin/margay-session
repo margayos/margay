@@ -21,6 +21,7 @@ fi
 /usr/local/lib/margay-keyboard # Hyprland and Sway read the layout and your key repeat from the files it makes
 
 export QT_QPA_PLATFORMTHEME=gtk3 EDITOR="${EDITOR:-nano}"
+export GTK_MODULES="${GTK_MODULES:+$GTK_MODULES:}margay-busy" # ejecting a drive that is in use: a list of programs, not a crash
 choice=""
 for arg in $(cat /proc/cmdline); do
     case "$arg" in margay.session=*) choice="${arg#margay.session=}" ;; esac

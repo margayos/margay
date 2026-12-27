@@ -13,6 +13,7 @@ fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr/{print $10; 
 gpg --batch --export "$fpr" > /tmp/margay.gpg
 P=/margay/packages/margay-keyring
 if ! cmp -s /tmp/margay.gpg $P/margay.gpg; then cp /tmp/margay.gpg $P/margay.gpg; echo "$fpr:4:" > $P/margay-trusted; : > $P/margay-revoked; fi
+pacman -Q gtk3 > /dev/null 2>&1 || pacman -Sy --noconfirm --needed gtk3 > /dev/null # for the add-on in margay-system
 rm -rf /home/builder/own
 rm -f /home/builder/repo/margay-keyring-[0-9]* /home/builder/repo/margay-system-[0-9]* /home/builder/repo/margay.db* /home/builder/repo/margay.files*
 mkdir -p /home/builder/repo; cp -r /margay/packages /home/builder/own; chown -R builder: /home/builder/own /home/builder/repo

@@ -22,6 +22,7 @@ The first build makes `keys/`. It must never be published. Keep an encrypted cop
 ## Where things are
 
 - `packages/margay-system/root/`: everything an installed MargayOS adds to Arch. A change here reaches users as an update.
+  `busy.c` next to it is a small add-on that keeps GTK 3 programs from crashing when a busy drive is ejected.
 - `archiso/`: the live USB and the installer.
 - `tools/`: building and testing. `branding/`: artwork. `docs/site/`: the website.
 

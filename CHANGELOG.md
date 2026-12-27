@@ -37,6 +37,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
   wrong keys.
 - The installer's text stood still while apps were downloading. Now it counts them.
 - *Open Terminal Here* in the file manager did nothing.
+- The file manager crashed when you ejected a drive that a program was still using. Now it shows which programs these are.
+- Coding agents got no answer from `ls`, or waited for it forever.
 - Claude Code no longer started after `margay-update`.
 - *Install alongside* stopped with an error on some disks when encryption was ticked.
 - The login screen did not know every key of the chosen keyboard, so a password with a letter such as ß, or with Russian

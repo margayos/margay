@@ -29,8 +29,9 @@ zstyle ':completion:*' list-colors ''
 
 # Aliases
 if (( $+commands[eza] )); then
-    alias ls='eza --group-directories-first'
-    alias ll='eza -lah --group-directories-first --git'
+    # only where a person is looking: without a terminal (coding agents, pipes) eza prints nothing or waits forever
+    function ls { if [[ -t 0 && -t 1 ]]; then eza --group-directories-first "$@"; else command ls "$@"; fi }
+    function ll { if [[ -t 0 && -t 1 ]]; then eza -lah --group-directories-first --git "$@"; else command ls -lah "$@"; fi }
 else
     alias ls='ls --color=auto'
     alias ll='ls -lah'
