@@ -29,7 +29,7 @@ if [ "$1" = start ] || [ "$1" = plugged ]; then
           }
           print $1, best > (to ".first"); if (start) printf "output \"%s\" scale %s\n", $1, best > (to ".sway")
           printf "hl.monitor({ output = \"%s\", mode = \"preferred\", position = \"auto\", scale = %s })\n", $1, best > (to ".lua") }'
-    [ "$1" = start ] || hyprctl eval "$(cat "$now.lua")"
+    [ "$1" = start ] || [ ! -s "$now.lua" ] || hyprctl eval "$(cat "$now.lua")"
     exit
 fi
 if [ "$1" = note ]; then
@@ -43,7 +43,6 @@ for o in json.load(sys.stdin):
 ' > "$now.sway"
     exit
 fi
-if pgrep -x -U "$(id -u)" kanshi >/dev/null; then kanshictl reload; exit; fi
 if [ "$1" != try ]; then
     if [ -s "$saved" ]; then cp "$saved" "$now.conf"
     else # easy mode has no file for the size at the start
@@ -51,6 +50,7 @@ if [ "$1" != try ]; then
         exit 0
     fi
 fi
+if pgrep -x -U "$(id -u)" kanshi >/dev/null; then kanshictl reload; exit; fi
 setsid -f systemd-cat -t kanshi kanshi -c "$now.conf"
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
     sleep .2; kanshictl status 2>/dev/null | grep -q '^Current profile: [^(]' && exit 0
