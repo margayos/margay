@@ -355,6 +355,7 @@ def layouts():
     names = {}; part = ""
     for l in read("/usr/share/X11/xkb/rules/evdev.lst").splitlines():
         key, _, name = l.strip().partition(" "); name = name.strip()
+        if not key: continue
         if l.startswith("!"): part = name
         elif part == "layout" and key != "custom": names[key, ""] = name
         elif part == "variant": base, _, name = name.partition(": "); names[base, key] = name
