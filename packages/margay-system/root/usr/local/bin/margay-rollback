@@ -8,7 +8,7 @@ n=${1:-$(sed -nE 's#.*subvol=/?@snapshots/([0-9]+)/snapshot.*#\1#p' /proc/cmdlin
 if [[ -z $n ]]; then
     bus=(); ((EUID)) || bus=(--no-dbus) # the repair tool runs this without the installed system's services
     snapper "${bus[@]}" -c root --iso --machine-readable csv --separator $'\t' list --columns number,type,date,description |
-        awk -F'\t' -v w="$({ stty size </dev/tty || echo 24 80; } 2>/dev/null | cut -d' ' -f2)" 'NR > 1 && $1 > 0 {
+        awk -F'\t' -v w="$({ stty size </dev/tty || echo 24 80; } 2>/dev/null | cut -d' ' -f2)" 'BEGIN { if (w < 40) w = 80 } NR > 1 && $1 > 0 {
             t = $2 == "pre" ? "before  " : $2 == "post" ? "after   " : ""; printf "%5s   %s   %s\n", $1, substr($3, 1, 16), substr(t $4, 1, w - 30) }'
     read -rp $'\nNumber to go back to (empty: cancel): ' n; [[ $n ]] || exit 1
 fi
@@ -23,9 +23,11 @@ trap 'umount "$top"; rmdir "$top"' EXIT
 read -rp "Replace the main system with snapshot $n? /home stays as it is. [y/N] " a
 [[ $a == [yY]* ]] || exit 1
 old=@before-rollback-$(date +%Y%m%d-%H%M%S)
-btrfs subvolume snapshot "$top/@snapshots/$n/snapshot" "$top/@rollback-new" >/dev/null
+new=@rollback-new-$$
+[[ ! -e $top/$new ]] || { echo "$new already exists"; exit 1; }
+btrfs subvolume snapshot "$top/@snapshots/$n/snapshot" "$top/$new" >/dev/null
 mv "$top/@" "$top/$old"
-mv "$top/@rollback-new" "$top/@"
+mv "$top/$new" "$top/@"
 # the snapshot's boot menu is from its own time: keep today's, which lists every snapshot
 cp -a "$top/$old/boot/grub/." "$top/@/boot/grub/"
 # undo points are made while pacman works, so its lock is in them
