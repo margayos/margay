@@ -55,6 +55,7 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - Encrypted DNS went out unencrypted without a word when a network blocked it, and a network could pretend to be Quad9.
 - Mullvad is no longer a choice for private DNS. It closed that service in November 2026, so lookups went out unencrypted.
 - `margay-rollback` could bring back the wrong state when an earlier try had been cut off.
+- In Hyprland, the lower edge of the bar flickered at 125% and some other sizes whenever a pop-up came or went.
 - After a visit to light mode, the desktop no longer got the improvements that come with updates.
 - Answering *no* when an app was about to be removed left its service switched off, for example a VPN.
 - *Private DNS is blocked here* was shown even if you had chosen the DNS of the network yourself.
@@ -71,7 +72,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
 On a real laptop with a 14 inch screen and Intel graphics:
 
 - An installation from the USB stick, with Secure Boot and an encrypted disk, next to a Windows locked with BitLocker.
-- Wi-Fi, Bluetooth, sound, the camera, the touchpad, sleep, the battery display, and the size of everything on the screen.
+- Wi-Fi, Bluetooth, sound, the camera, the touchpad, the brightness buttons, sleep, the battery display, and the size of
+  everything on the screen.
 - Twelve hours without a restart, with coding agents at work, and not a single failed service.
 
 In virtual machines:
