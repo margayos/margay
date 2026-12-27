@@ -21,10 +21,13 @@ tooltip {
 tooltip label { color: #F3E6CF; }
 
 #custom-margay {
+    font-family: "Margay Moods";
     color: #E5A63F;
-    font-size: 17px;
-    padding: 0 12px;
+    font-size: 23px;
+    padding: 0 4px 0 10px;
 }
+#custom-margay.asleep { opacity: .8; }
+#custom-margay.worried { color: #FF6154; }
 
 #custom-margay:hover { background: #33281f; }
 

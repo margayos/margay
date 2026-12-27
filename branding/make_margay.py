@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 H = Path(__file__).resolve().parent; OUT = H/"out"; SVG = H/"svg"; SRC = next(p for p in (H/"margay-b.jpg", H.parent/"nano-banana/margay-b.jpg") if p.exists())
 NIGHT, BARK, RUST, OCHRE, BONE = "#0E0D0C", "#43301F", "#B4472A", "#E5A63F", "#F3E6CF"
-INTER = H.parents[1]/"root.x86_64/usr/share/fonts/inter/Inter.ttc"
+INTER = Path("/usr/share/fonts/inter/Inter.ttc")
 
 # ---------- the cat, on a 200 x 200 grid ----------
 HEAD = "M36 148C28 128 28 108 36 92C24 70 22 48 32 36C44 28 64 40 78 60C92 55 108 55 122 60C136 40 156 28 168 36C178 48 176 70 164 92C172 108 172 128 164 148Z"
@@ -18,8 +18,15 @@ SHUT = "M43 114C50 140 86 144 95 119L87 115C80 131 59 128 52 110Z"
 GLAD = "M43 131C48 100 88 98 95 129L86 132C80 113 58 114 52 134Z"
 def flip(d): return re.sub(r"(-?[\d.]+) (-?[\d.]+)", lambda m: f"{200-float(m[1]):g} {m[2]}", d)
 def oval(x, y, a, b): k=.5523; return f"M{x} {y-b}C{x+a*k:g} {y-b} {x+a} {y-b*k:g} {x+a} {y}C{x+a} {y+b*k:g} {x+a*k:g} {y+b} {x} {y+b}C{x-a*k:g} {y+b} {x-a} {y+b*k:g} {x-a} {y}C{x-a} {y-b*k:g} {x-a*k:g} {y-b} {x} {y-b}Z"
+def both(d): return [d, flip(d)]
+# worried: ears laid back, inner brows up, a drop of sweat
+FLAT = "M36 148C27 134 27 122 34 110C18 114 2 106 -8 90C10 72 36 63 60 66C72 54 86 50 100 50C114 50 128 54 140 66C164 63 190 72 208 90C198 106 182 114 166 110C173 122 173 134 164 148Z"
+BENT = "M13 90C24 79 38 75 53 76C47 88 32 97 13 90Z"
+SAD = "M41 131C45 112 62 99 87 95C95 106 96 120 92 131C82 142 66 144 54 141C47 139 42 136 41 131Z"
+DROP = "M206 6C216 22 222 30 222 39C222 49 215 55 206 55C197 55 190 49 190 39C190 30 196 22 206 6Z"
 def cat(mood="awake", small=False):
     """Returns (add, cut, add again) lists of paths. small = fewer details, for 32 px and below."""
+    if mood == "worried": return [FLAT, EDGE], ([] if small else both(BENT)+["M97 46L103 46L102 84L98 84Z"]+[x.replace("56L", "54L") for x in STRIPES[1:]])+both(SAD), both(oval(72, 121, 11, 13))
     cut = [] if small else EARS + [flip(e) for e in EARS] + STRIPES
     if mood == "asleep": return [HEAD, EDGE], cut+[SHUT, flip(SHUT)], []
     if mood == "happy": return [HEAD, EDGE], cut+[GLAD, flip(GLAD)], []
@@ -56,6 +63,34 @@ def svg(color, mood="awake", tile=None, small=False):
             f'<rect width="200" height="200" fill="{color}" mask="url(#m)"/>')
     tr = 'translate(24 27) scale(.76)' if tile else 'translate(0 3.5)'
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Margay logo">{t}<g transform="{tr}">{body}</g></svg>\n'
+# ---------- the cat in the bar: very small, and one letter of a font for each mood, so that it takes on any colour ----------
+UP = "M36 148C28 128 28 110 35 94C22 66 20 30 32 12C50 14 68 36 79 59C92 54 108 54 121 59C132 36 150 14 168 12C180 30 178 66 165 94C172 110 172 128 164 148Z"
+Z = "M184 2L226 2L226 13L201 39L227 39L227 51L182 51L182 40L207 14L184 14Z"
+DOZE = "M41 112C48 144 88 148 96 118L84 113C78 131 60 128 54 108Z"; JOY = "M41 133C46 97 90 95 96 131L83 135C78 114 60 115 54 138Z"
+BAR = {"awake": ([HEAD, EDGE], both(EYE), both(oval(70, 120, 9, 18))), "asleep": ([HEAD, EDGE, Z], both(DOZE), []), "happy": ([HEAD, EDGE], both(JOY), []),
+       "curious": ([UP, EDGE], both(oval(69, 118, 25, 25)), both(oval(70, 116, 13, 14))), "worried": ([FLAT, EDGE, DROP], both(SAD), both(oval(72, 121, 11, 13)))}
+def font(path):
+    """The letters U+10CA70 and following, in the order of BAR"""
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.pens.recordingPen import RecordingPen
+    from fontTools.pens.reverseContourPen import ReverseContourPen
+    from fontTools.pens.t2CharStringPen import T2CharStringPen
+    WIDE, k = 1190, 5; glyphs = {}
+    def outline(d, pen, solid):
+        area = sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(points(d), points(d)[1:]+points(d)[:1])); rec = RecordingPen() # solid one way round, holes the other
+        for c, a in re.findall(r"([MLCZ])([^MLCZ]*)", d):
+            n = [float(v) for v in re.findall(r"-?[\d.]+", a)]; p = [((x+9)*k, (155-y)*k) for x, y in zip(n[::2], n[1::2])]
+            if c == "M": rec.moveTo(p[0])
+            elif c == "L": rec.lineTo(p[0])
+            elif c == "C": [rec.curveTo(*p[i:i+3]) for i in range(0, len(p), 3)]
+            else: rec.closePath()
+        rec.replay(pen if (area > 0) == solid else ReverseContourPen(pen))
+    for m, (add, cut, again) in {".notdef": ([], [], []), **BAR}.items():
+        pen = T2CharStringPen(WIDE, None); [outline(d, pen, True) for d in add]; [outline(d, pen, False) for d in cut]; [outline(d, pen, True) for d in again]; glyphs[m] = pen.getCharString()
+    fb = FontBuilder(1000, isTTF=False); fb.setupGlyphOrder(list(glyphs)); fb.setupCharacterMap({0x10CA70+i: m for i, m in enumerate(BAR)})
+    fb.setupCFF("MargayMoods", {"FullName": "Margay Moods"}, glyphs, {}); fb.setupHorizontalMetrics({g: (WIDE, 0) for g in glyphs}); fb.setupHorizontalHeader(ascent=780, descent=-60)
+    fb.setupNameTable({"familyName": "Margay Moods", "styleName": "Regular", "psName": "MargayMoods", "copyright": "MargayOS"}); fb.setupOS2(sTypoAscender=780, sTypoDescender=-60, usWinAscent=780, usWinDescent=60, achVendID="MRGY"); fb.setupPost()
+    fb.font["head"].created = fb.font["head"].modified = 0; fb.font.recalcTimestamp = False; fb.save(path)
 def name(size): return ImageFont.truetype(str(H/"font/DelaGothicOne-Regular.ttf"), size)
 def inter(size, style="Medium"):
     for i in range(40):
@@ -95,6 +130,7 @@ FACE = """
 """.split()
 PIX = {"awake": ("#.....#", "...#...", "...#...", "#.....#"), "looking": ("#.....#", "....##.", "....##.", "#.....#"),
        "curious": ("#.....#", "..###..", "..###..", "#.....#"), "happy": ("##...##", "#.###.#", ".#####.", "#######"), "asleep": ("#######", ".#####.", "#.###.#", "##...##")}
+MOODS = ("asleep", "looking", "happy", "curious", "worried")
 def blocks(mood):
     g = []
     for row in FACE:
@@ -108,14 +144,15 @@ def main():
     for s in (256, 128, 64, 48, 32, 16): mark(s).save(OUT/f"logo-{s}.png")
     for n, c in (("ochre", OCHRE), ("night", NIGHT), ("bone", BONE)): (SVG/f"logo-{n}.svg").write_text(svg(c))
     (SVG/"logo-small.svg").write_text(svg(OCHRE, small=True)); (SVG/"app-icon.svg").write_text(svg(NIGHT, tile=RUST))
-    for m in ("asleep", "looking", "happy", "curious"): (SVG/f"mood-{m}.svg").write_text(svg(OCHRE, m)); mark(512, mood=m).save(OUT/f"mood-{m}.png")
+    for m in MOODS: (SVG/f"mood-{m}.svg").write_text(svg(OCHRE, m)); mark(512, mood=m).save(OUT/f"mood-{m}.png")
     wm = wordmark(400, OCHRE); wm.resize((round(wm.width*102/wm.height), 102), Image.LANCZOS).save(OUT/"wordmark.png")
     wordmark(400, NIGHT).save(OUT/"wordmark-dark-large.png"); wm.save(OUT/"wordmark-large.png")
     # wallpapers
     art = Image.open(SRC).convert("RGB"); art.resize((2560, 1440), Image.LANCZOS).save(OUT/"wallpaper-default.png")
     scene("awake").save(OUT/"wallpaper-minimal.png"); scene("asleep", zzz=True).save(OUT/"lock.png")
     # moods: notification icons, and cats for the terminal (plain text; colour is up to the caller)
-    for m in ("asleep", "looking", "happy", "curious"): mark(128, mood=m, small=False).save(OUT/f"mood-{m}-128.png")
+    for m in MOODS: mark(128, mood=m, small=False).save(OUT/f"mood-{m}-128.png")
+    font(OUT/"MargayMoods.otf")
     for m in PIX: (OUT/f"cat-{m}.txt").write_text(blocks(m))
     # start menu and USB menu backgrounds: dark in the middle, where the menu sits
     g = Image.blend(Image.new("RGB", (1920, 1080), NIGHT), art.resize((1920, 1080), Image.LANCZOS), .5)

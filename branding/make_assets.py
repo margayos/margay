@@ -82,7 +82,8 @@ def main():
     jpg("wallpaper-default.png", walls / "default.jpg", quality=90); put("wallpaper-minimal.png", walls / "minimal.png")
     share = SYSTEM / "usr/share"; put("lock.png", share / "margay/lock.png")
     for m in ("looking", "happy"): put(f"cat-{m}.txt", share / f"margay/cats/{m}.txt")
-    put("mood-curious-128.png", share / "margay/cats/curious.png")
+    for m in ("curious", "worried"): put(f"mood-{m}-128.png", share / f"margay/cats/{m}.png")
+    put("MargayMoods.otf", share / "fonts/margay/MargayMoods.otf") # the cat in the bar
     (SYSTEM / "etc/xdg/fastfetch/margay.txt").write_text("".join("$1" + l + "\n" for l in (OUT / "cat-awake.txt").read_text().splitlines()))
     put("logo.png", share / "pixmaps/margay-logo.png"); put("wordmark.png", share / "pixmaps/margay-wordmark.png")
     for s in (256, 128, 64, 48, 32, 16): put(f"logo-{s}.png", share / f"icons/hicolor/{s}x{s}/apps/margay.png")

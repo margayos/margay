@@ -9,11 +9,8 @@
     "modules-center": ["clock"],
     "modules-right": ["custom/install", "custom/record", "custom/privacy", "tray", "pulseaudio", "network", "bluetooth", "cpu", "memory", "backlight", "battery", "custom/settings", "custom/power"],
 
-    "custom/margay": {
-        "format": "\udb80\udd1b",
-        "tooltip-format": "Applications",
-        "on-click": "margay-menu start"
-    },
+    // The cat: opens the applications, and its face shows how your computer is doing
+    "custom/margay": { "exec": "/usr/local/lib/margay-mood", "return-type": "json", "interval": 120, "signal": 9, "on-click": "margay-menu start", "on-click-right": "/usr/local/lib/margay-mood open" },
     // Shown only on the live ISO
     "custom/install": {
         "exec": "echo Install MargayOS",
@@ -65,8 +62,8 @@
         "interval": 30,
         "states": { "warning": 20, "critical": 8 },
         "events": {
-            "on-discharging-warning": "notify-send -i battery-low 'Battery is low' 'About 20% left.'",
-            "on-discharging-critical": "notify-send -u critical -i battery-caution 'Battery is almost empty' 'Plug in now, or save your work.'"
+            "on-discharging-warning": "notify-send -i /usr/share/margay/cats/worried.png 'Battery is low' 'About 20% left.'; pkill -RTMIN+9 -x waybar",
+            "on-discharging-critical": "notify-send -u critical -i /usr/share/margay/cats/worried.png 'Battery is almost empty' 'Plug in now, or save your work.'"
         },
         "format": "{icon} {capacity}%",
         "format-charging": "\uf0e7 {capacity}%",

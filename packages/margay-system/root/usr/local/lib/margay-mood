@@ -1,0 +1,36 @@
+#!/bin/bash
+# The cat in the bar knows how your computer is doing. The bar asks every two minutes, and at once after `pkill -RTMIN+9 waybar`.
+#   margay-mood          one line for the bar        margay-mood open     opens what the cat is thinking of
+# worried: battery almost empty, disk full, old backup    curious: updates, or a restart is due    happy: just updated or backed up    asleep: all is well
+S=${XDG_STATE_HOME:-$HOME/.local/state}/margay P=/sys/class/power_supply mood= page=; printf -v now '%(%s)T'
+says=(); feel() { [[ $mood ]] || { mood=$1 page=$2; }; [[ $1 == happy && $mood != happy ]] || says+=("$3"); } # the first one decides, the others are only told
+days() { local d=$(((now - $1) / 86400)); case $d in 0) echo today ;; 1) echo yesterday ;; *) echo "$d days ago" ;; esac; }
+if [[ -e $HOME/.config/margay/no-moods && ${1:-} != open ]]; then echo '{"text": "\udbf2\ude70", "class": "awake", "tooltip": "Applications"}'; exit; fi
+
+for b in "$P"/BAT*; do
+    [[ -r $b/capacity ]] || continue; read -r left < "$b/capacity"; read -r does < "$b/status"
+    [[ $does != Discharging ]] || ((left > 20)) || feel worried power "Only $left% of battery left"
+done
+free=$(df --output=avail,pcent / 2>/dev/null | tail -n1); read -r free full <<< "$free"
+[[ ! $free ]] || ((free > 3000000 && ${full%\%} < 97)) || feel worried updates "Only $((free / 1000000)) GB of space left"
+# Pika Backup, as a package or from Flathub, notes when it last got through
+last=0; for f in "$HOME/.config/pika-backup/history.json" "$HOME/.var/app/org.gnome.World.PikaBackup/config/pika-backup/history.json"; do
+    [[ -r $f ]] || continue
+    while read -r t; do t=$(date -d "$t" +%s 2>/dev/null) && ((t > last)) && last=$t; done < <(tr -d '\n' < "$f" | grep -oE '"last_completed": *\{[^}]*"end": *"[^"]+' | grep -oE '[0-9]{4}-[^"]+$')
+done
+((last == 0 || now - last < 30 * 86400)) || feel worried updates "The last backup was $(days "$last")"
+if [[ -s $S/updates ]]; then read -r n < "$S/updates"; [[ $n == 1\ * ]] && n+=" is ready" || n+=" are ready"; feel curious updates "$n"; fi
+read -r kernel < /proc/sys/kernel/osrelease; [[ -d /usr/lib/modules/$kernel || -d /run/archiso ]] || feel curious updates "Restart soon, so that the new versions are used"
+updated=$(stat -c %Y "$S/updated" 2>/dev/null || echo 0)
+((now - updated >= 3600)) || feel happy updates "Freshly updated"
+((now - last >= 3600)) || feel happy updates "Freshly backed up"
+[[ $mood ]] || feel asleep updates "All is well"
+
+if [[ ${1:-} == open ]]; then # a click with the right button
+    [[ $mood != curious || ! -s $S/updates ]] || exec foot -a margay-terminal -W 100x30 -T "Margay update" margay-update
+    exec margay-settings "$page"
+fi
+((updated == 0 || now - updated < 3600)) || says+=("Updated $(days "$updated")"); ((last == 0 || now - last < 3600 || now - last >= 30 * 86400)) || says+=("Backed up $(days "$last")")
+case $mood in asleep) g=71 ;; happy) g=72 ;; curious) g=73 ;; worried) g=74 ;; esac
+case $mood in curious) says+=("Click: apps. Right click: see to it") ;; worried) says+=("Click: apps. Right click: Settings") ;; esac
+printf -v tip '%s\\n' "${says[@]}"; printf '{"text": "\\udbf2\\ude%s", "class": "%s", "tooltip": "%s"}\n' "$g" "$mood" "${tip%\\n}"
