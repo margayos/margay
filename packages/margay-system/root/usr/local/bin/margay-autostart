@@ -9,6 +9,7 @@ xdg-user-dirs-update # Downloads, Documents, ...
 margay-look login    # first login: apply the look picked in the installer
 margay-look follow   # then: settings and shortcuts that came with an update
 margay-keys apply
+[ ! -e /etc/margay/lite ] || gsettings set org.gnome.desktop.interface enable-animations false # old computer mode
 if [ -x "$HOME/.local/bin/margay-gsettings" ]; then sh "$HOME/.local/bin/margay-gsettings"; fi
 
 [ "$session" = sway ] || margay-look wallpaper-start

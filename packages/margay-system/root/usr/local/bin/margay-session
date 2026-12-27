@@ -3,6 +3,7 @@
 #   Hyprland on GPUs with GLES 3 acceleration, otherwise Sway
 #   (Sway also has the pixman software renderer, so it runs on almost anything).
 #   Easy mode (labwc): overlapping windows, title bars, taskbar
+#   In old computer mode (Settings > Desktop) always the lighter Sway
 # Choose: Settings > Desktop, or write auto|hyprland|sway|easy to ~/.config/margay/session;
 # kernel parameter margay.session=... wins over both
 
@@ -29,6 +30,7 @@ done
 [ -z "$choice" ] && [ -r "$HOME/.config/margay/session" ] && choice="$(head -n1 "$HOME/.config/margay/session")"
 [ -z "$choice" ] && [ -r /etc/margay/session ] && choice="$(head -n1 /etc/margay/session)"
 [ "$choice" = auto ] && choice=""
+[ -z "$choice" ] && [ -e /etc/margay/lite ] && choice=sway # old computer mode
 
 render=no
 if [ -z "$choice" ]; then

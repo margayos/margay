@@ -6,6 +6,7 @@
   margay-look wallpaper default|minimal|/path/to/picture
   margay-look night on|off              warmer colours in the evening
   margay-look desktop auto|hyprland|sway|easy    (from the next login)
+  margay-look lite on|off                        (old computer mode: asks for your password, complete after a restart)
   margay-look follow                    settings files you never changed follow the updates (runs at login)
   margay-look show
 """
@@ -174,13 +175,17 @@ def save(s):
 
 
 def main(a):
-    if not a or a[0] not in ("accent", "mode", "wallpaper", "night", "desktop", "show", "login", "follow", "wallpaper-start"):
+    if not a or a[0] not in ("accent", "mode", "wallpaper", "night", "desktop", "lite", "show", "login", "follow", "wallpaper-start"):
         print(__doc__); return 2
     old = load(); new = dict(old); what, value = a[0], a[1] if len(a) > 1 else ""
     if what == "show": print(json.dumps(old | {"accent_now": colours(old)["accent"]}, indent=1)); return 0
     if what == "follow": follow(); return 0
     if what == "wallpaper-start": wallpaper(old); return 0
     if what == "night": night(value == "on"); return 0
+    if what == "lite":
+        if value not in ("on", "off") or subprocess.run(["pkexec", "/usr/local/bin/margay-admin", "lite", value]).returncode: return 1
+        g = ("org.gnome.desktop.interface", "enable-animations"); run("gsettings", "set", *g, "false") if value == "on" else run("gsettings", "reset", *g)
+        run("/usr/local/lib/margay-keyboard", "live"); reload(); run("/usr/local/lib/margay-bar", "adapt", wait=False); return 0
     if what == "desktop":
         if value not in ("auto", "hyprland", "sway", "easy"): return 2
         (CFG / "margay").mkdir(parents=True, exist_ok=True); (CFG / "margay/session").write_text(value + "\n"); return 0

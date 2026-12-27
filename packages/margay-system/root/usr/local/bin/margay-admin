@@ -6,6 +6,7 @@
 #   autologin on|off                          firewall on|off            battery-limit on|off
 #   channel https://...|off                   snapshot                 trim on|off
 #   start-first                               keep-first on|off         (MargayOS before the other systems in the start order: now, always)
+#   lite on|off                               (old computer mode)
 #   keyboard LAYOUT VARIANT OPTIONS           (names as in /usr/share/X11/xkb/rules/evdev.lst)
 set -euo pipefail
 PATH=/usr/local/bin:/usr/bin; export LC_ALL=C.UTF-8
@@ -77,6 +78,19 @@ case "${1:-} ${2:-}" in
         [[ $2 =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*$ ]] || bad
         curl -sfL -m 20 -o /dev/null "$2/margay.db" || { echo "No MargayOS packages at that address" >&2; exit 1; }
         channel "$2" ;;
+    lite\ on) # Old computer mode. The desktop's part of it looks for /etc/margay/lite (margay-session, margay-look, margay-bar, margay-keyboard)
+        mkdir -p /etc/margay /etc/systemd/zram-generator.conf.d /etc/sysctl.d /etc/firefox/defaults/pref; touch /etc/margay/lite
+        n='# Old computer mode (Settings > Desktop) made this and takes it away again'
+        printf '%s\n[zram0]\nzram-size = min(ram, 8192)\n' "$n" > /etc/systemd/zram-generator.conf.d/90-margay-lite.conf # packed memory: as much as there is, not half
+        printf '%s\nvm.swappiness = 180\nvm.watermark_boost_factor = 0\nvm.watermark_scale_factor = 125\n' "$n" > /etc/sysctl.d/99-margay-lite.conf
+        # browsers: tabs you don't look at go to sleep sooner, and no spare processes
+        printf '%s\npref("browser.low_commit_space_threshold_percent", 20);\npref("dom.ipc.processPrelaunch.fission.number", 0);\n' "${n/\#///}" > /etc/firefox/defaults/pref/zz-margay-lite.js
+        for d in chromium brave opt/chrome; do mkdir -p /etc/$d/policies/recommended; echo '{ "HighEfficiencyModeEnabled": true, "MemorySaverModeSavings": 2 }' > /etc/$d/policies/recommended/margay-lite.json; done
+        [[ ${MARGAY_INSTALLING:-} ]] || sysctl -q -p /etc/sysctl.d/99-margay-lite.conf 2>/dev/null || true ;;
+    lite\ off)
+        rm -f /etc/margay/lite /etc/systemd/zram-generator.conf.d/90-margay-lite.conf /etc/sysctl.d/99-margay-lite.conf /etc/firefox/defaults/pref/zz-margay-lite.js /etc/{chromium,brave,opt/chrome}/policies/recommended/margay-lite.json
+        rmdir -p --ignore-fail-on-non-empty /etc/{chromium,brave,opt/chrome}/policies/recommended 2>/dev/null || true
+        { sysctl -q -p /etc/sysctl.d/99-margay.conf; sysctl -q vm.watermark_boost_factor=15000 vm.watermark_scale_factor=10; } 2>/dev/null || true ;;
     keyboard\ ?*) # for the desktops and the login screen. localectl refuses what the keyboard lists do not have
         [[ $# == 4 && $2 =~ ^[a-z0-9_]+(,[a-z0-9_]+)?$ && $3$4 =~ ^[A-Za-z0-9_,:+-]*$ && $3 != -* && $4 != -* ]] || bad
         localectl --no-convert set-x11-keymap -- "$2" pc105 "$3" "$4"

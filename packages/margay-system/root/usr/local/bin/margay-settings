@@ -135,6 +135,7 @@ def desktop_page():
     p.group("Windows", "Used from the next login")
     now = read(CFG / "session") or read("/etc/margay/session") or "auto"
     p.choice("Style", "Tiling arranges windows for you. Easy mode has title bars and a taskbar", {"auto": "Tiling (picks the best for this PC)", "easy": "Easy mode", "hyprland": "Tiling: Hyprland", "sway": "Tiling: Sway, lighter"}, now, lambda v: look("desktop", v))
+    p.switch("Old computer mode", "For little memory or a slow processor: the lightest tiling desktop, no animations, and browsers put tabs you don't look at to sleep sooner. Complete after a restart", Path("/etc/margay/lite").exists(), lambda on: look("lite", "on" if on else "off"))
     p.button("Log out now", "Save your work first", "Log out", lambda: start("margay-menu", "power"))
     p.group("Everyday")
     p.switch("Clipboard history", "SUPER + Shift + V. Kept in memory only, gone after a restart. Used from the next login", not (CFG / "no-clipboard-history").exists(),

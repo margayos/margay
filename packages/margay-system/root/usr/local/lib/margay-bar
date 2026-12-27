@@ -35,6 +35,8 @@ done 2>/dev/null
     $1 == "scale:" { # in steps of 1/120, but shown with two digits: 1.67 is 200/120. The right one gives the screen a whole width and height
         k[++n] = z = int($2 * 120 + .5); for (i = z - 1; i <= z + 1; i++) if (px[1] * 120 % i == 0 && px[2] * 120 % i == 0) k[n] = i }
     END { for (h = want; h <= want + 6; h++) { bad = 0; for (i = 1; i <= n; i++) if (h * k[i] % 120) bad++; if (h == want || bad < least) { best = h; least = bad } } print best }')
+# old computer mode: look less often
+[ ! -e /etc/margay/lite ] || new="$new\"cpu\": { \"interval\": 30 }, \"memory\": { \"interval\": 30 }, \"network\": { \"interval\": 30 }, \"custom/margay\": { \"interval\": 600 }, "
 new="{ $new\"height\": $high, \"include\": [\"~/.config/waybar/config-$d.jsonc\"] }"
 if [ "$1" = adapt ] && pid=$(pgrep -o -u "$(id -u)" -f "^waybar -c $f"); then
     [ "$new" != "$(cat "$f" 2>/dev/null)" ] || exit 0
