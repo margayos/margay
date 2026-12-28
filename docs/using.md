@@ -17,8 +17,8 @@
 
 ## Updating, and going back
 
-`margay-update` makes an undo point, updates everything and cleans up. A reminder comes every week; Settings changes
-that.
+`margay-update` makes an undo point, updates everything and cleans up. A reminder comes every week. *Settings > Updates and
+undo* changes that and shows whether something new is there: it looks when you open the page, unless reminders are off.
 
 Something broke? Pick an earlier snapshot in the start menu. To keep it, run `sudo margay-rollback` and restart. Your
 files in `/home` are not touched.

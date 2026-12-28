@@ -4,7 +4,7 @@ services it needs and its opening in the firewall.
   margay-app list             margay-app add NAME...             margay-app remove NAME...
   margay-app get PACKAGE...   only packages from Arch, for the other margay-* tools
 """
-import json, os, subprocess, sys, time
+import json, os, subprocess, sys, tempfile, time
 
 SYNC = "/var/lib/pacman/sync"
 
@@ -24,12 +24,11 @@ def yes(question):
 
 
 def install(packages):
-    """(it worked, there was an error). No error and not worked: you answered no."""
-    p = subprocess.Popen(["sudo", "pacman", "-S", "--needed", *packages], stderr=subprocess.PIPE); said = b""
-    while part := os.read(p.stderr.fileno(), 4096):  # pacman's questions come this way too: show them at once
-        sys.stderr.buffer.write(part); sys.stderr.buffer.flush(); said += part
-    ok = p.wait() == 0  # an error is a full line, a question that got a "no" is not
-    return ok, not ok and said.endswith(b"\n") and b"sudo: " not in said
+    """(it worked, there was an error). No error and not worked: you answered no, or stopped it."""
+    with tempfile.TemporaryDirectory() as tmp:  # errors and questions are shown and kept. The pipe is inside of sudo, or a question would come before the sizes
+        ok = run("sudo", "bash", "-o", "pipefail", "-c", '{ pacman -S --needed "$@" 2>&1 >&3 | tee -i "$0" >&2; } 3>&1', tmp + "/said", *packages)
+        said = open(tmp + "/said", "rb").read() if os.path.exists(tmp + "/said") else b""  # an error is a full line, a question that got a "no" is not
+    return ok, not ok and said.endswith(b"\n") and b"Interrupt signal received" not in said
 
 
 def get(packages):

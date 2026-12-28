@@ -60,7 +60,7 @@ class Page(Adw.PreferencesPage):
         self.box.add(r); return r
 
     def button(self, title, note, label, action):
-        b = Gtk.Button(label=label, valign=Gtk.Align.CENTER); b.connect("clicked", lambda *_: action()); return self.row(title, note, suffix=b)
+        b = Gtk.Button(label=label, valign=Gtk.Align.CENTER); b.connect("clicked", lambda *_: action()); r = self.row(title, note, suffix=b); r.button = b; return r
 
     def switch(self, title, note, value, action):
         """action(on) returns False if it did not work, and the switch goes back."""
@@ -822,12 +822,24 @@ def apps_page():
 def updates_page():
     p = Page("Updates and undo", "software-update-available-symbolic")
     p.group("Updates"); last = HOME / ".local/state/margay/updated"
-    note = "Never updated yet" if not last.exists() else "Last: " + GLib.DateTime.new_from_unix_local(int(last.stat().st_mtime)).format("%e %B %Y, %H:%M")
-    p.button("Update everything", note + ". An undo point is made first", "Update", lambda: terminal("Margay update", "margay-update"))
-    days = read(CFG / "update-days", "7")
-    p.choice("Remind me", "", {"1": "Every day", "7": "Every week", "30": "Every month", "0": "Never"}, days, lambda v: (CFG.mkdir(parents=True, exist_ok=True), (CFG / "update-days").write_text(v)) and True)
+    row = p.button("Update everything", "", "Update", lambda: terminal("Margay update", "margay-update"))
+    def look(*event):  # now, when an update is done, and after a change below
+        at = int(last.stat().st_mtime) if last.exists() else 0
+        if event and at == p.at: return
+        p.at = at; p.turn = turn = object(); date = "Last update: " + GLib.DateTime.new_from_unix_local(at).format("%-d %B %Y, %H:%M") if at else "Never updated yet"
+        def say(news):
+            if turn is not p.turn: return
+            fine = news.startswith("Everything"); row.button.set_label("Check again" if fine else "Update")
+            row.set_subtitle(news + f". {date}" * bool(at) if fine else f"{news or date}. An undo point is made first")
+        if read(CFG / "update-days", "7") == "0": say("")  # no reminders: then nothing is asked on the internet either
+        else: row.set_subtitle("Looking for updates …"); background(lambda: out("margay-update", "--look", timeout=180), say)
+    last.parent.mkdir(parents=True, exist_ok=True); p.watch = Gio.File.new_for_path(str(last)).monitor_file(Gio.FileMonitorFlags.NONE, None); p.watch.connect("changed", look); look()
+    def remind(v):
+        CFG.mkdir(parents=True, exist_ok=True); (CFG / "update-days").write_text(v); GLib.idle_add(look)
+        if v == "0": (last.parent / "updates").unlink(missing_ok=True)  # and the cat in the bar stops telling
+    p.choice("Remind me", "", {"1": "Every day", "7": "Every week", "30": "Every month", "0": "Never"}, read(CFG / "update-days", "7"), remind)
     now = read("/etc/margay/channel", "off"); kinds = {"stable": "On", "test": "Test versions", "off": "Off"}; kinds.setdefault(now, "Own address")
-    p.choice("MargayOS updates", "Fixes and new features for the settings, tools and look. Test versions come earlier and may contain mistakes", kinds, now, lambda v: admin("channel", v))
+    p.choice("MargayOS updates", "Fixes and new features for the settings, tools and look. Test versions come earlier and may contain mistakes", kinds, now, lambda v: admin("channel", v) and bool(GLib.idle_add(look)))
     p.group("Undo points", "Made before and after every update. Your own files are not part of them")
     p.button("Make one now", "", "Make", lambda: background(lambda: admin("snapshot"), lambda ok: APP.toast("Undo point made" if ok else "That did not work")))
     p.button("Go back to one", "Shows the list and asks for a number. Works after a restart", "Choose", lambda: terminal("Undo points", "sh", "-c", 'margay-rollback; printf "\\nPress Enter to close. "; read -r _'))

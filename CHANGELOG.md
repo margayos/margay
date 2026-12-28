@@ -47,6 +47,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
   and old computer mode, before the first start.
 - MargayOS's own fixes come with `margay-update` too, signed by us. *Settings > Updates and undo* offers test versions, or
   switches them off.
+- *Settings > Updates and undo* says whether everything is up to date or how many updates are ready, also right after an
+  update. Before, it only showed the date of the last one, and that date stayed old until you opened Settings again.
 - `margay-rollback` shows a short, readable list of undo points.
 - `tools/write-usb.sh` writes the USB stick on Linux. It offers USB drives only, and checks the stick by reading it back.
 
@@ -97,6 +99,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - The first start after an update is about a second faster on an SSD, and more on old hard disks.
 - After a visit to light mode, the desktop no longer got the improvements that come with updates.
 - Ctrl+C now stops the whole update. Before, it only stopped the step that was running.
+- When you add an app, the question whether to go on could appear before the list of what gets installed.
+- With update reminders switched off, the cat in the bar could go on telling you about updates.
 - Answering *no* when an app was about to be removed left its service switched off, for example a VPN.
 - *Private DNS is blocked here* was shown even if you had chosen the DNS of the network yourself.
 - SUPER + B did not open the web browser chosen in Settings.
