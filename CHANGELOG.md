@@ -68,6 +68,11 @@ An installed MargayOS gets every update as it comes. A release is a new download
   both work, also on old screens with only a few steps, and the screen never goes completely black.
 - Claude Code no longer started after `margay-update`.
 - *Install alongside* stopped with an error on some disks when encryption was ticked.
+- A USB stick could stand first in the installer's list of disks, and was offered for erasing even when it was too small.
+  Now the disks inside the computer come first, and a disk that is too small can't be erased.
+- The installer did not find your setup file on a USB stick on computers that don't describe their USB ports, often older
+  ones.
+- A computer with a 16 GB disk was turned away, although the 15 GB that MargayOS needs are there.
 - The login screen did not know every key of the chosen keyboard, so a password with a letter such as ß, or with Russian
   letters, was refused. Now it types the same as the desktop, and Alt+Shift switches there too.
 - On older computers, the installer could not switch to a second keyboard layout, such as Russian next to English.

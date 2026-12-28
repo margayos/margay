@@ -34,7 +34,8 @@ Open the installer and follow the pages.
 
 ![The first page of the installer, with the list of steps on the left and a choice of language.](site/img/shots/install-welcome.webp)
 
-On *Partitions*, choose one:
+On *Partitions*, look at the disk at the top first. The disks inside your computer come first in that list; USB drives and
+memory cards say what they are. Then choose one:
 
 | Choice | What happens |
 |---|---|
