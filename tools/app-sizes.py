@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Fill in `size:` for every app in apps.conf and check that each one can still be downloaded.
-   app-sizes.py [--check]     needs PyYAML, internet and the chroot's pacman databases
+   app-sizes.py [--check]     needs PyYAML, internet and pacman's databases
 Size = what the app adds to the packages in packages.x86_64, dependencies included."""
 import json, os, re, sys, tarfile, urllib.request
 import yaml
 HERE = os.path.dirname(os.path.realpath(__file__))
 CONF = os.environ.get('APPS_CONF', HERE + '/../archiso/airootfs/etc/calamares/modules/apps.conf')
-SYNC = HERE + '/../../root.x86_64/var/lib/pacman/sync/'
-SYNC = os.environ.get('SYNC', SYNC)
+SYNC = HERE + '/../../root.x86_64/var/lib/pacman/sync/'  # of the build box, or of this computer when the box has no multilib
+SYNC = os.environ.get('SYNC') or (SYNC if os.path.exists(SYNC + 'multilib.db') else '/var/lib/pacman/sync/')
 LIST = os.environ.get('PKGLIST', HERE + '/../archiso/packages.x86_64')
 name = lambda s: re.split('[<>=:]', s)[0]
 db, prov = {}, {}

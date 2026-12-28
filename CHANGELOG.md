@@ -68,6 +68,7 @@ An installed MargayOS gets every update as it comes. A release is a new download
   both work, also on old screens with only a few steps, and the screen never goes completely black.
 - Claude Code no longer started after `margay-update`.
 - *Install alongside* stopped with an error on some disks when encryption was ticked.
+- Now and then two bars stood on top of each other after the login.
 - A USB stick could stand first in the installer's list of disks, and was offered for erasing even when it was too small.
   Now the disks inside the computer come first, and a disk that is too small can't be erased.
 - The installer did not find your setup file on a USB stick on computers that don't describe their USB ports, often older
