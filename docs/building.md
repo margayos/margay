@@ -2,15 +2,15 @@
 
 ## Build
 
-You need about 15 GB of free space, KVM for testing, and an extracted
-[Arch bootstrap](https://archlinux.org/download/) in `../root.x86_64`. Building needs root for the chroot; for now the
-scripts read your sudo password from a file. Make that file readable only by you, keep it outside this folder, and
-delete it afterwards.
+You need [podman](https://podman.io), git, about 25 GB of free space, and KVM for testing. Any distro will do. Everything happens
+in a closed box, a small Arch Linux in `../root.x86_64` that podman runs without root. So nothing asks for `sudo`, and the box
+sees nothing of your computer but a copy of what is committed here, the scratch folder `../work` and the finished ISOs.
 
 ```sh
-./build.sh <password-file>                         # the finished ISO lands in ../out
-tools/chroot-run.sh <password-file> env MARGAY_ZSTD=3 bash /margay/tools/make-iso.sh   # quick test build
-tools/chroot-run.sh <password-file> bash /margay/tools/check-packages.sh               # package names and size
+./build.sh                                                       # the finished ISO lands in ../out
+MARGAY_ZSTD=3 KEY=1 tools/box.sh bash /margay/tools/make-iso.sh   # quick test build, once build.sh has run
+tools/box.sh bash /margay/tools/check-packages.sh                # package names and size
+podman unshare rm -rf ../root.x86_64 ../work                     # throw the box away; the next build makes a new one
 ```
 
 The first build makes `keys/iso.key`, which signs the ISO's boot files for Secure Boot. With a new key, everyone has to enroll
@@ -118,4 +118,6 @@ tools/vmctl.py demo wait 40 shot desktop          # screenshot in ../out/vm/demo
 tools/vmctl.py demo quit
 ```
 
-`tools/mock-windows.sh` makes Windows-like disks, to test installing next to Windows.
+`tools/mock-windows.sh demo.img gpt plain` makes a Windows-like disk, to test installing next to Windows, and
+`tools/mock-windows.sh demo.img check` tells afterwards whether "Windows" is unharmed. The part that needs root runs in a throwaway
+machine started from the ISO: `tools/vm-root.sh`.

@@ -1,23 +1,19 @@
 #!/bin/bash
-# Runs INSIDE the Arch chroot as root (see build.sh). Builds /out/margayos-*.iso
+# Runs INSIDE the build box as root (see build.sh). Builds /out/margayos-*.iso
 #   make-iso.sh [--resume]
 set -euo pipefail
 shopt -s extglob
 cd /margay
 W=/work/build
-KEYS=/margay/keys
 # MARGAY_ZSTD=3 gives quick test builds
 [[ ${1:-} == --resume ]] || rm -rf "$W"
 mkdir -p "$W"
 
-# ISO signing key: private half stays on the build machine
-if [[ ! -f $KEYS/iso.key ]]; then
-    install -d -m 0700 "$KEYS"
-    openssl req -newkey rsa:2048 -nodes -new -x509 -sha256 -days 7300 \
-        -subj "/CN=MargayOS ISO Signing Key/" -keyout "$KEYS/iso.key" -out "$KEYS/iso.crt"
-    openssl x509 -outform DER -in "$KEYS/iso.crt" -out "$KEYS/iso.cer"
-fi
+[[ -r keys/iso.key ]] || { echo "The key that signs the ISO is missing: KEY=1 tools/box.sh ..."; exit 1; }
 pacman -Sy >/dev/null
+# The box is not allowed to set up new device files, so the new system borrows those of the box
+sed -i 's|chroot_add_mount udev "$1/dev" -t devtmpfs -o mode=0755,nosuid|chroot_add_mount_lazy /dev "$1/dev" --rbind|' /usr/bin/pacstrap
+grep -q 'lazy /dev "$1/dev" --rbind' /usr/bin/pacstrap
 # pacstrap runs pacman as PID 1 of a new namespace, where nobody reaps gpg: two zombies per signature,
 # until fork fails with "GPGME error". Bash as PID 1 reaps them.
 mkdir -p /tmp/reap
@@ -75,14 +71,13 @@ sub('    install -d -m 0755 -- "${isofs_dir}/${install_dir}/boot/${arch}"\n',
         sbsign --key /margay/keys/iso.key --cert /margay/keys/iso.crt --output "$_k" "$_k"
     done
 ''')
-# free the scratch disk as soon as the squashfs exists
-# the package cache (3 GB) is not needed once everything is installed
+# the package cache (3 GB) is not needed once everything is installed, and the installed system not once the squashfs exists
 sub('    _run_mksquashfs "${pacstrap_dir}"\n',
-    '    rm -rf /var/cache/pacman/pkg/*\n    _run_mksquashfs "${pacstrap_dir}"\n    du -sxm --apparent-size "${pacstrap_dir}" | cut -f1 > /out/rootfs-size-mib.txt\n    [[ -n "${KEEP_ROOTFS:-}" ]] || { rm -rf --one-file-system -- "${pacstrap_dir}"; btrfs filesystem sync /work; fstrim /work; }\n')
+    '    rm -rf /var/cache/pacman/pkg/*\n    _run_mksquashfs "${pacstrap_dir}"\n    du -sxm --apparent-size "${pacstrap_dir}" | cut -f1 > /out/rootfs-size-mib.txt\n    [[ -n "${KEEP_ROOTFS:-}" ]] || rm -rf --one-file-system -- "${pacstrap_dir}"\n')
 open('/tmp/mkarchiso-margay', 'w').write(s)
 P
 grep -n 'uefi_arch=' -A6 /usr/bin/mkarchiso | head -8
 bash -O extglob -n /tmp/mkarchiso-margay
 time bash /tmp/mkarchiso-margay -v -w "$W" -o /out /margay/archiso
-rm -rf "$W"; btrfs filesystem sync /work; fstrim /work
+rm -rf "$W"
 cd /out && sha256sum margayos-*.iso > SHA256SUMS && ls -lh && echo ISO_OK

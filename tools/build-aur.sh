@@ -1,7 +1,9 @@
 #!/bin/bash
-# Runs INSIDE the Arch chroot as root: build the installer (from the AUR, with our patches) for the ISO. build-packages.sh does the rest.
+# Runs INSIDE the build box as root: brings its tools up to date and builds the installer (from the AUR, with our patches) for the ISO.
+# build-packages.sh does the rest.
 set -euo pipefail
-pacman -S --noconfirm --needed grub mtools dosfstools libisoburn squashfs-tools sbsigntools edk2-ovmf qemu-img git
+pacman -Syu --noconfirm --needed archiso grub mtools dosfstools libisoburn squashfs-tools sbsigntools git edk2-ovmf qemu-base qemu-ui-egl-headless mesa # from edk2 on: for tools/vm.sh
+id builder > /dev/null 2>&1 || { useradd -m builder; echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder; } # makepkg refuses to run as root
 install -d -o builder /home/builder/aur /home/builder/repo
 cd /home/builder/aur
 for p in calamares; do

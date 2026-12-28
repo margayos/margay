@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Boot an ISO or installed disk with the QEMU from the build chroot. Needs no root, only access to /dev/kvm.
+# Boot an ISO or installed disk with the QEMU from the build box. Needs no root, only access to /dev/kvm.
 #   tools/vm.sh <name> [--iso file] [--disk file] [--fw bios|uefi|sb] [--mem MB] [--boot d|c] [--gpu gl]   (gl: 3D, needed by Hyprland)
 #   SIZE=2560x1600 tools/vm.sh ...   another screen size (standard: 1280x800; clicks keep using that scale)
 #   RTC=localtime tools/vm.sh ...    hardware clock in local time, like a PC with Windows (standard: utc)
@@ -34,9 +34,7 @@ fi
 [[ -z ${STICK:-} ]] || A+=(-device qemu-xhci,id=x2 -drive "if=none,id=stick,format=raw,file=$B/out/$STICK" -device "usb-storage,bus=x2.0,drive=stick,removable=on,serial=margay-stick")
 if [[ -n $DISK ]]; then
     [[ -f $B/out/$DISK ]] || truncate -s 25G "$B/out/$DISK"
-    A+=(-drive "if=none,id=hd,format=raw,discard=unmap,detect-zeroes=unmap,file=$B/out/$DISK" -device "$([[ ${NVME:-} ]] && echo nvme,serial=margay-test || echo virtio-blk-pci),drive=hd${ISO:+,bootindex=2}")
+    A+=(-drive "if=none,id=hd,format=raw,discard=unmap,detect-zeroes=unmap,cache=unsafe,file=$B/out/$DISK" -device "$([[ ${NVME:-} ]] && echo nvme,serial=margay-test || echo virtio-blk-pci),drive=hd${ISO:+,bootindex=2}")
 fi
-Q="$R/usr/lib" # the chroot's QEMU with the chroot's own libraries
-export __EGL_VENDOR_LIBRARY_DIRS="$R/usr/share/glvnd/egl_vendor.d" GBM_BACKENDS_PATH="$Q/gbm" LIBGL_DRIVERS_PATH="$Q/dri" QEMU_MODULE_DIR="$Q/qemu"
-"$Q/ld-linux-x86-64.so.2" --library-path "$Q:$Q/pulseaudio" "$R/usr/bin/qemu-system-x86_64" -L "$R/usr/share/qemu" "${A[@]}"
+"$REPO/tools/qemu.sh" "${A[@]}"
 echo "VM $NAME up ($FW, ${MEM} MB)"
