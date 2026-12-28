@@ -5,8 +5,10 @@
 #include "utils/Gui.h"
 #include "utils/Variant.h"
 
+#include <QApplication>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
@@ -67,6 +69,19 @@ protected:
     void wheelEvent( QWheelEvent* e ) override { e->ignore(); }
 };
 
+/// With the GTK look, Qt lets Enter open a list. The Enter that closes an open list then opened it again at once.
+/// The space bar and the arrow keys still open a list.
+class NoEnterOnLists : public QObject
+{
+protected:
+    bool eventFilter( QObject* o, QEvent* e ) override
+    {
+        const auto* box = e->type() == QEvent::KeyPress ? qobject_cast< QComboBox* >( o ) : nullptr;
+        const int key = box && !box->isEditable() ? static_cast< QKeyEvent* >( e )->key() : 0;
+        return key == Qt::Key_Return || key == Qt::Key_Enter;
+    }
+};
+
 /// The whole Line works, not just the switch at its end
 class Row : public QFrame
 {
@@ -115,6 +130,10 @@ option( const QVariantMap& field, int index )
 FormViewStep::FormViewStep( QObject* parent )
     : Calamares::ViewStep( parent )
 {
+    // once, for the lists on all pages of the installer
+    static QObject* const filter = new NoEnterOnLists;
+    qApp->removeEventFilter( filter );
+    qApp->installEventFilter( filter );
 }
 
 FormViewStep::~FormViewStep()

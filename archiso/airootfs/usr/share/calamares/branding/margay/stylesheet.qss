@@ -1,5 +1,6 @@
 QWidget { background-color: #0E0D0C; color: #F3E6CF; font-family: Inter; }
 QLineEdit, QTextEdit, QComboBox, QListView, QTreeView { background-color: #1E1713; border: 1px solid #33281f; padding: 5px; selection-background-color: #B4472A; }
+QComboBox QAbstractItemView { padding: 5px 0; }
 QPushButton { background-color: #33281f; border: 1px solid #B4472A; border-radius: 5px; padding: 7px 14px; }
 QPushButton:hover { background-color: #B4472A; }
 QPushButton:disabled { color: #8A7A63; border-color: #33281f; }
