@@ -115,7 +115,16 @@ Now the disks inside the computer come first, drives from outside say how they a
   *
 --- a/src/modules/partition/gui/ChoicePage.cpp
 +++ b/src/modules/partition/gui/ChoicePage.cpp
-@@ -1344,6 +1344,7 @@
+@@ -159,6 +159,8 @@
+ setModelToComboBox( QComboBox* box, QAbstractItemModel* model )
+ {
+     box->setModel( model );
++    // As wide as the longest text: otherwise the open list leaves out the middle, and that is where the size stands
++    box->view()->setMinimumWidth( box->view()->sizeHintForColumn( 0 ) + 40 );
+     if ( model->rowCount() > 0 )
+     {
+         QStyleOptionViewItem options;
+@@ -1344,6 +1346,7 @@
      bool hasSuspendedWindows = false;
      bool hasWindows = false;
      bool hasRoomyFreeSpace = false;
@@ -123,7 +132,7 @@ Now the disks inside the computer come first, drives from outside say how they a
      m_messageLabel->hide();
  
      if ( currentDevice->type() == Device::Type::SoftwareRAID_Device
-@@ -1440,7 +1441,7 @@
+@@ -1440,7 +1443,7 @@
          force_uncheck( m_grp, m_alongsideButton );
      }
  
@@ -132,7 +141,7 @@ Now the disks inside the computer come first, drives from outside say how they a
      {
          m_eraseButton->show();  // None mounted
      }
-@@ -1474,7 +1475,7 @@
+@@ -1474,7 +1477,7 @@
          cWarning() << "Partition table" << PartitionTable::tableTypeToName( tableType )
                     << "does not match the requirement " << m_config->partitionTableTypes().join( ',' )
                     << ", ENABLING erase feature and DISABLING alongside, replace and manual features.";
@@ -141,7 +150,7 @@ Now the disks inside the computer come first, drives from outside say how they a
          m_alongsideButton->hide();
          m_replaceButton->hide();
          m_somethingElseButton->hide();
-@@ -1482,6 +1483,18 @@
+@@ -1482,6 +1485,18 @@
          force_uncheck( m_grp, m_replaceButton );
      }
  
@@ -160,7 +169,7 @@ Now the disks inside the computer come first, drives from outside say how they a
      // Say why Windows can't be shrunk and what to do about it, instead of just leaving out the choice
      if ( !atLeastOneCanBeResized && m_messageLabel->isHidden()
           && ( hasBitLocker || hasSuspendedWindows || hasWindows ) )
-@@ -1523,7 +1536,7 @@
+@@ -1523,7 +1538,7 @@
              m_messageLabel->setText(
                  tr( "This storage device has one of its partitions <strong>mounted</strong>.", "@info" ) );
          }

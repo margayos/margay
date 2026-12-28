@@ -23,12 +23,12 @@ if [[ ${1:-} == --check ]]; then
     count; ((e != 1)) || ! curl -sfI -m 10 -o /dev/null https://archlinux.org || c=1 n="Updates are" # an error, not "nothing new": still remind, if the internet works
     ((c)) || exit 0; echo "${n% *}" > "$S/updates"; cat_mood # the cat in the bar pricks up its ears
     [[ $(notify-send -t 0 -A default="Update now" -i /usr/share/margay/cats/curious.png "$n ready" "Click to update. An undo point is made first.") == default ]] &&
-        exec foot -a margay-terminal -W 100x30 -T "Margay update" "$0"
+        exec foot -a margay-terminal -W 100x30 -T "MargayOS update" "$0"
     exit 0
 fi
 ((EUID)) || { echo "Run it as your normal user, without sudo."; exit 1; }
 stop() { say "Stopped. Run it again soon."; exit 130; }; trap stop INT # Ctrl+C stops everything, not just the step that is running
-cat_ looking; say "Margay update"
+cat_ looking; say "MargayOS update"
 getent ahosts archlinux.org >/dev/null || getent ahosts wikipedia.org >/dev/null || { say "No internet connection. Nothing was changed."; pause; exit 1; }
 # Arch announces updates that need a hand. Show what is new since the last update.
 since=$(stat -c %Y "$S/updated" 2>/dev/null || stat -c %Y /etc/machine-id)

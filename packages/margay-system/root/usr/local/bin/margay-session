@@ -19,6 +19,7 @@ if [ -r "$kbd" ]; then
 fi
 
 /usr/local/lib/margay-screens start
+rm -f "$XDG_RUNTIME_DIR"/margay-bar.jsonc* # from the last login: margay-bar would take the old bar for the new one
 /usr/local/lib/margay-keyboard # Hyprland and Sway read the layout and your key repeat from the files it makes
 
 export QT_QPA_PLATFORMTHEME=gtk3 EDITOR="${EDITOR:-nano}"

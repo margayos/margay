@@ -822,7 +822,7 @@ def apps_page():
 def updates_page():
     p = Page("Updates and undo", "software-update-available-symbolic")
     p.group("Updates"); last = HOME / ".local/state/margay/updated"
-    row = p.button("Update everything", "", "Update", lambda: terminal("Margay update", "margay-update"))
+    row = p.button("Update everything", "", "Update", lambda: terminal("MargayOS update", "margay-update"))
     def look(*event):  # now, when an update is done, and after a change below
         at = int(last.stat().st_mtime) if last.exists() else 0
         if event and at == p.at: return

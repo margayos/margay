@@ -5,6 +5,11 @@
 # A bar that ends in the middle of a pixel flickers in Hyprland, because it draws that half row only now and then: 30 pixels at 125% are
 # 37.5. So there the height is raised to the next one that comes out whole on your screens, 32 here.
 c="$HOME/.config/waybar" f="${XDG_RUNTIME_DIR:?}/margay-bar.jsonc" own="$HOME/.config/margay/bar"
+# One at a time: at login the start of the desktop and the news about its screens come at almost the same moment, and that gave two bars.
+# $f.pid is the number of the bar, also while it is still being started. margay-session takes both files away before a desktop starts.
+if [ "$1" = adapt ] && [ ! -e "$f" ]; then exit 0; fi # no bar yet: the desktop starts it in a moment, in the right size
+exec 9> "$f.lock"; flock 9; read -r pid 2>/dev/null < "$f.pid"
+case $(cat "/proc/${pid:-none}/comm" 2>/dev/null) in waybar | margay-bar) ;; *) pid= ;; esac
 case $XDG_CURRENT_DESKTOP in Hyprland*) d=hyprland ;; sway*) d=sway ;; *) d=easy own="$own-easy" ;; esac
 parts() { # the names in Settings, and what Waybar calls them on this desktop. Anything else is a part you made yourself
     sep=; for n; do
@@ -38,9 +43,9 @@ done 2>/dev/null
 # old computer mode: look less often
 [ ! -e /etc/margay/lite ] || new="$new\"cpu\": { \"interval\": 30 }, \"memory\": { \"interval\": 30 }, \"network\": { \"interval\": 30 }, \"custom/margay\": { \"interval\": 600 }, "
 new="{ $new\"height\": $high, \"include\": [\"~/.config/waybar/config-$d.jsonc\"] }"
-if [ "$1" = adapt ] && pid=$(pgrep -o -u "$(id -u)" -f "^waybar -c $f"); then
+if [ "$1" = adapt ] && [ "$pid" ]; then
     [ "$new" != "$(cat "$f" 2>/dev/null)" ] || exit 0
     echo "$new" > "$f"; [ "$(ps -o etimes= -p "$pid")" -gt 2 ] || sleep 1.5 # a bar that is just starting would not survive the signal
     kill -USR2 "$pid"; exit 0
 fi
-echo "$new" > "$f"; pkill -u "$(id -u)" -x waybar; exec waybar -c "$f"
+echo "$new" > "$f"; [ -z "$pid" ] || kill "$pid"; pkill -u "$(id -u)" -x waybar; echo $$ > "$f.pid"; exec waybar -c "$f" 9>&-
