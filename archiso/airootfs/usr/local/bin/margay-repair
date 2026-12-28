@@ -38,7 +38,7 @@ beside() { # this window floats: let it make room, or the file manager opens beh
     elif hyprctl activewindow -j | grep -q '"floating": true'; then hyprctl dispatch 'hl.dsp.window.float({ action = "toggle" })'; fi >/dev/null 2>&1
 }
 inside() { chroot "$T" /usr/bin/env PATH=/usr/local/bin:/usr/bin "$@"; }
-echo "${b}Margay repair${n}   Nothing is changed until you choose something below."
+echo "${b}MargayOS repair${n}   Nothing is changed until you choose something below."
 open_system || { read -rp "Press Enter to close. " _; exit 1; }
 while :; do
     cat <<M
