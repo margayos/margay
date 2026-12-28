@@ -121,6 +121,7 @@ On a real laptop with a 14 inch screen and Intel graphics:
   everything on the screen.
 - A whole day without a restart, with coding agents at work, and not a single failed service.
 - Two updates over the public update server, started from Settings, one of them with a new kernel.
+- The USB lock with a device it had never seen, and the switch that turns the camera off.
 
 In virtual machines:
 
