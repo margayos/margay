@@ -96,6 +96,7 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - On systems in other languages, screenshots and recordings went into an extra folder with an English name.
 - The first start after an update is about a second faster on an SSD, and more on old hard disks.
 - After a visit to light mode, the desktop no longer got the improvements that come with updates.
+- Ctrl+C now stops the whole update. Before, it only stopped the step that was running.
 - Answering *no* when an app was about to be removed left its service switched off, for example a VPN.
 - *Private DNS is blocked here* was shown even if you had chosen the DNS of the network yourself.
 - SUPER + B did not open the web browser chosen in Settings.

@@ -4,7 +4,7 @@
 #   dns quad9|adguard|cloudflare|network      only-encrypted on|off|forget
 #   mac stable|random|real                    kernel safer|faster
 #   autologin on|off                          firewall on|off            battery-limit on|off
-#   channel stable|test|off|https://...|same|pause   (updates of MargayOS itself)
+#   channel stable|test|off|https://...       (updates of MargayOS itself; use, pause, same: for our own scripts)
 #   snapshot                                  trim on|off
 #   start-first                               keep-first on|off         (MargayOS before the other systems in the start order: now, always)
 #   lite on|off                               (old computer mode)
@@ -21,19 +21,19 @@ recheck() { # is the private DNS blocked where this computer is now?
     [[ ! $i ]] || systemd-run --quiet --collect /etc/NetworkManager/dispatcher.d/50-margay-dns "$i" check || true
 }
 limit() { compgen -G '/sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode' || compgen -G '/sys/class/power_supply/BAT*/charge_control_end_threshold' || true; }
-address() { awk -v c="$1" '$1 == c { print $2 }' /usr/share/margay/channel 2>/dev/null; } # stable|test: comes with the package, so an update can move it
-channel() { # stable|test|off|URL: the updates of MargayOS itself, as a block in pacman.conf. pause: takes the block out, "same" puts it back
+address() { case $1 in https://*) echo "$1" ;; ?*) awk -v c="$1" '$1 == c { print $2 }' /usr/share/margay/channel 2>/dev/null || true ;; esac; } # stable|test: comes with the package, so an update can move it
+entry() { # [URL]: the entry for the updates of MargayOS itself in pacman.conf. Without URL: none
     # pacman refuses to run when an included file is missing, so no separate file
-    local new url=$1; [[ $1 != stable && $1 != test ]] || url=$(address "$1")
-    [[ $url ]] || { echo "MargayOS has no address for updates yet" >&2; return 1; }
-    new=$(mktemp /etc/pacman.conf.XXXXXX); chmod 644 "$new"
+    local new; new=$(mktemp /etc/pacman.conf.XXXXXX); chmod 644 "$new"
     sed '/^# margay-channel begin/,/^# margay-channel end/d' /etc/pacman.conf | awk '/^\[/ { mine = $0 == "[margay]" } !mine' > "$new"
-    [[ $1 == off || $1 == pause ]] || sed -i "0,/^\\[core\\]/s||# margay-channel begin (Settings > Updates and undo changes this)\n[margay]\nSigLevel = Required\nServer = $url\n# margay-channel end\n&|" "$new"
+    [[ ! ${1:-} ]] || sed -i "0,/^\\[core\\]/s||# margay-channel begin (Settings > Updates and undo changes this)\n[margay]\nSigLevel = Required\nServer = $1\n# margay-channel end\n&|" "$new"
     if pacman-conf --config "$new" >/dev/null && [[ $(pacman-conf --config "$new" --repo-list) == *core* ]]; then mv "$new" /etc/pacman.conf
     else rm -f "$new"; echo "pacman.conf was left as it is" >&2; return 1; fi
-    [[ $1 == pause ]] || { mkdir -p /etc/margay; echo "$1" > /etc/margay/channel; }
-    rm -f /var/lib/pacman/sync/margay.* # pacman only asks for something newer than this list, and the new address may have an older one
+    rm -f /var/lib/pacman/sync/margay.* # pacman only asks for something newer than this list, and another address may have an older one
 }
+# Without a list for it pacman refuses all work, also single apps from Arch. So the entry is only there while its list is: every change takes it out,
+# and margay-update puts it in right before it fetches the list.
+choose() { entry; mkdir -p /etc/margay; echo "$1" > /etc/margay/channel; }
 case "${1:-} ${2:-}" in
     dns\ quad9|dns\ adguard|dns\ cloudflare|dns\ network)
         case $2 in
@@ -78,15 +78,20 @@ case "${1:-} ${2:-}" in
         [[ $d == /dev/mapper/* && -f /crypto_keyfile.bin ]] || { echo "Only for an encrypted disk" >&2; exit 1; }
         o=(--allow-discards); [[ $2 == on ]] || o=()
         cryptsetup refresh "${o[@]}" --persistent --key-file /crypto_keyfile.bin "${d#/dev/mapper/}" ;;
-    channel\ stable|channel\ test|channel\ off|channel\ pause) channel "$2" ;;
-    channel\ same) # after an update, or when it was left out for a while: switched on the first time, later your own choice, with the address it has now
-        [[ -f /etc/margay/installed ]] || exit 0 # not on the USB stick or while installing: the apps you choose there come from Arch and must not depend on our server
-        c=$(cat /etc/margay/channel 2>/dev/null || echo stable); u=$c; [[ $c != stable && $c != test ]] || u=$(address "$c"); [[ ! $u || $u == https://* ]] || exit 0
-        [[ $(pacman-conf --repo margay Server 2>/dev/null) == "$u" ]] || channel "$c" ;;
+    channel\ off) choose off ;;
+    channel\ stable|channel\ test) [[ $(address "$2") ]] || { echo "MargayOS has no address for updates yet" >&2; exit 1; }; choose "$2" ;;
+    channel\ use) # margay-update starts
+        u=$(address "$(cat /etc/margay/channel 2>/dev/null || true)"); [[ ! $u || $(pacman-conf --repo margay Server 2>/dev/null) == "$u" ]] || entry "$u" ;;
+    channel\ pause) entry ;; # and could not reach or trust it: until the next time
+    channel\ same) # after an update of this package: switched on the first time, later your own choice. When we have moved, the next update starts at the new address
+        # not on the USB stick or while installing: the apps you choose there come from Arch and must not depend on our server
+        [[ -f /etc/margay/installed && $(address stable) ]] || exit 0
+        [[ -e /etc/margay/channel ]] || choose stable
+        u=$(pacman-conf --repo margay Server 2>/dev/null || true); [[ ! $u || $u == "$(address "$(cat /etc/margay/channel)")" ]] || entry ;;
     channel\ https://*) # a wrong or hostile address can't do harm: only packages with the MargayOS signature are accepted
         [[ $2 =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~-]+)*$ ]] || bad
         curl -sfL -m 20 -o /dev/null "$2/margay.db" || { echo "No MargayOS packages at that address" >&2; exit 1; }
-        channel "$2" ;;
+        choose "$2" ;;
     lite\ on) # Old computer mode. The desktop's part of it looks for /etc/margay/lite (margay-session, margay-look, margay-bar, margay-keyboard)
         mkdir -p /etc/margay /etc/systemd/zram-generator.conf.d /etc/sysctl.d /etc/firefox/defaults/pref; touch /etc/margay/lite
         n='# Old computer mode (Settings > Desktop) made this and takes it away again'

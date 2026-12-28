@@ -8,6 +8,7 @@
 # First raise pkgrel or pkgver of every package you changed, or nobody gets it. Only what is committed goes in.
 # The signing key's password is asked for, or read from the file named in MARGAY_PASSWORD_FILE. MARGAY_YES=1: don't ask before going online.
 # MARGAY_TO=OWNER/REPOSITORY: put it there instead, for the last update at an old address after a move.
+# GitHub shows a neutral helper as the one who did it, see docs/building.md. MARGAY_OWN_NAME=1: your own account instead.
 set -euo pipefail; export LC_ALL=C.UTF-8
 cd "$(dirname "$0")/.."
 home=$(dirname "$(realpath "$(git rev-parse --git-common-dir)")") # the main checkout has the keys and the output, also for other worktrees
@@ -22,6 +23,16 @@ signed() { gpgv -q --keyring "$PWD/packages/margay-keyring/margay.gpg" "$1.sig" 
 sums() { (cd "$1"; sha256sum -- * | sed 's/ [ *]/ /') | sort; }
 online() { gh release view ${2:+"$2"} -R "$1" --json assets --jq '.assets[] | (.digest | ltrimstr("sha256:")) + " " + .name' | sort; }
 newest() { gh release view -R "$1" --json tagName --jq .tagName 2>/dev/null || true; }
+b64() { openssl base64 -A | tr +/ -_ | tr -d =; }
+helper() { # REPOSITORY: from here on `gh` works as the helper (a "GitHub App" of the organisation). It proves with its key who it is, and gets a pass for one hour
+    local k=${MARGAY_KEYS:-$home/keys}/github-app a=https://api.github.com now j i; [[ ! ${MARGAY_OWN_NAME:-} ]] || return 0
+    [[ -s $k.pem && -s $k.id ]] || die "$k.pem is missing. Without the helper your own GitHub name would be on the update, for good. See docs/building.md"
+    now=$(date +%s); j=$(printf '{"alg":"RS256","typ":"JWT"}' | b64).$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' $((now - 60)) $((now + 300)) "$(< "$k.id")" | b64)
+    j="Authorization: Bearer $j.$(printf %s "$j" | openssl dgst -sha256 -sign "$k.pem" | b64)"
+    i=$(curl -sfL -m 20 -H @- "$a/repos/$1/installation" <<< "$j" | jq -re .id) || die "GitHub does not let the helper into $1. Is it installed there, and does its key still count?"
+    GH_TOKEN=$(curl -sfL -m 20 -X POST -H @- "$a/app/installations/$i/access_tokens" <<< "$j" | jq -re .token) || die "GitHub gave the helper no pass. Try again later."
+    export GH_TOKEN
+}
 
 box() { # FOLDER COMMAND...: sees the programs of this computer and FOLDER, nothing else. So no build can touch your files or keys, and no package tells about this computer
     local dir=$1; shift
@@ -79,14 +90,14 @@ publish() { # CHANNEL TAG FOLDER NOTES
 case "${1:-} ${2:-}" in
     build\ ) build ;;
     test\ )
-        [[ -e $out/files/margay.db.sig ]] || die "First: tools/release.sh build"; c=$(< "$out/commit")
+        [[ -e $out/files/margay.db.sig ]] || die "First: tools/release.sh build"; c=$(< "$out/commit"); r=${MARGAY_TO:-$(repo test)}; helper "$r"
         publish test "$(date -u +%Y.%m.%d-%H%M%S)" "$out/files" "Updates for installed MargayOS systems, made from [margayos/margay@${c:0:7}](https://github.com/margayos/margay/tree/$c). \`margay-update\` fetches them; there is nothing to download by hand." ;;
     stable\ )
-        r=$(repo test); t=$(newest "$r"); [[ $t ]] || die "The test channel is empty."; echo "Fetching $t from the test channel"
+        r=${MARGAY_TO:-$(repo stable)}; helper "$r"; r=$(repo test); t=$(newest "$r"); [[ $t ]] || die "The test channel is empty."; echo "Fetching $t from the test channel"
         gh release download "$t" -R "$r" -D "$tmp/files"; [[ $(sums "$tmp/files") == "$(online "$r" "$t")" ]] || die "The download is not complete."
         publish stable "$t" "$tmp/files" "$(gh release view "$t" -R "$r" --json body --jq .body)" ;;
     back\ test|back\ stable)
-        r=$(repo "$2"); bad=$(newest "$r"); good=$(gh release list -R "$r" --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' | sort | awk -v b="$bad" '$0 < b' | tail -n1)
+        r=$(repo "$2"); helper "$r"; bad=$(newest "$r"); good=$(gh release list -R "$r" --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' | sort | awk -v b="$bad" '$0 < b' | tail -n1)
         [[ $bad && $good ]] || die "There is no update before ${bad:-this one}."; ask "Take back $bad and offer $good again on $r?"
         gh release edit "$good" -R "$r" --latest > /dev/null; gh release edit "$bad" -R "$r" --prerelease --title "$bad (taken back)" > /dev/null # at once ...
         # ... and then as a new one: computers that know the list of the bad one ask only for a newer list
@@ -99,5 +110,5 @@ case "${1:-} ${2:-}" in
             have=$(. "packages/${p%:*}/PKGBUILD"; echo "$pkgver-$pkgrel"); new=$(curl -sf -m 20 "https://aur.archlinux.org/rpc/v5/info?arg[]=${p#*:}" | sed -nE 's/.*"Version":"([^"]+)".*/\1/p') || true
             [[ ! $new ]] || (($(vercmp "$new" "$have") <= 0)) || echo "There is a newer ${p%:*}: $new, we have $have. Compare with https://aur.archlinux.org/packages/${p#*:}"
         done ;;
-    *) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2 ;;
+    *) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

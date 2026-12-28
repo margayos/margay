@@ -51,6 +51,16 @@ If GitHub is down, or something there is broken or not signed by us, `margay-upd
 opens with its password. The spare is written to `<folder>`, a USB stick, and is never kept on the computer. Copy its text into
 a password manager as well. `tools/keys.sh check <file>` tells whether a spare still works; try that once a year.
 
+### Whose name is on an update
+
+GitHub shows for good who brought out a release. So that is nobody's own account, but a small helper of the organisation: a
+*GitHub App* called *MargayOS updates*. Its key is `keys/github-app.pem`, and its *client ID* is in `keys/github-app.id`.
+It needs the rights *Contents: read and write* and *Administration: read-only*, no webhook, and must be installed in the two
+update repositories and nowhere else.
+
+Is its key lost or stolen? The app's page (*organization > Settings > Developer settings > GitHub Apps*) makes a new one and
+deletes the old one. Somebody who has it can put files online, but no MargayOS accepts them without the signing key.
+
 ### If the signing key is lost or stolen
 
 1. `tools/keys.sh use-spare <spare file> <folder>`: the spare becomes the signing key, the old key is blocked, and a new spare
@@ -65,13 +75,14 @@ go on.
 ### Moving to another address
 
 The addresses are in `packages/margay-system/root/usr/share/margay/channel`. Any web server will do, but `tools/release.sh` only
-uploads to GitHub releases. A new repository there needs one commit, and *Settings > General > Releases > Enable release
-immutability*.
+uploads to GitHub releases. A new repository there needs one commit, *Settings > General > Releases > Enable release
+immutability*, and the helper. For another owner, make a new helper.
 
 1. Change the addresses, raise the version, commit, and bring the update out at the new address.
 2. Bring out the same update at the old addresses too. Every computer that gets it uses the new address from then on:
    `MARGAY_TO=<owner>/<old test repository> tools/release.sh test`, then
-   `MARGAY_TO=<owner>/<old repository> tools/release.sh stable`.
+   `MARGAY_TO=<owner>/<old repository> tools/release.sh stable`. An old address of another owner needs their helper:
+   set `MARGAY_KEYS` to a folder with its two files.
 3. Leave the old address online for as long as you can.
 
 ## The list of optional apps
