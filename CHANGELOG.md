@@ -120,6 +120,7 @@ On a real laptop with a 14 inch screen and Intel graphics:
 - Wi-Fi, Bluetooth, sound, the camera, the touchpad, the brightness buttons, sleep, the battery display, and the size of
   everything on the screen.
 - A whole day without a restart, with coding agents at work, and not a single failed service.
+- Two updates over the public update server, started from Settings, one of them with a new kernel.
 
 In virtual machines:
 
@@ -133,10 +134,6 @@ In virtual machines:
 - The repair tool on the USB stick: starting again after the start files were deleted, a new login password, and copying
   files off.
 - `tools/write-usb.sh` with a good stick, a bad one, one that is too small, and a damaged image.
-
-### Before it goes public
-
-- A first update over the public update server.
 
 ## 25 December 2026
 
