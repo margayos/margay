@@ -1,0 +1,171 @@
+The first disk by name was picked from the start, and that can be a USB stick: the one with your setup file, for example. It was
+offered for erasing even when the system can't fit on it, and the installation then failed after the stick had lost its files.
+Now the disks inside the computer come first, drives from outside say how they are connected, and a disk that is too small says so.
+--- a/src/modules/partition/core/DeviceModel.cpp
++++ b/src/modules/partition/core/DeviceModel.cpp
+@@ -10,6 +10,7 @@
+  */
+ #include "DeviceModel.h"
+ 
++#include "core/PartUtils.h"
+ #include "core/PartitionModel.h"
+ #include "core/SizeUtils.h"
+ 
+@@ -19,18 +20,46 @@
+ // KPMcore
+ #include <kpmcore/core/device.h>
+ 
++#include <QFile>
++#include <QFileInfo>
+ #include <QIcon>
+ #include <QStandardItemModel>
+ 
+ // STL
+ #include <algorithm>
++#include <tuple>
++
++/// USB sticks and drives, memory cards and the like: how they are connected. Empty for the disks inside the computer
++static QString
++externalKind( const Device* device )
++{
++    const QString sys = QStringLiteral( "/sys/class/block/" ) + device->deviceNode().section( '/', -1 );
++    const auto says = [ &sys ]( const char* file, const char* text )
++    {
++        QFile f( sys + QLatin1String( file ) );
++        return f.open( QIODevice::ReadOnly ) && f.readAll().trimmed() == text;
++    };
++    if ( QFileInfo( sys ).canonicalFilePath().contains( QStringLiteral( "/usb" ) ) )
++    {
++        return QStringLiteral( "USB" );
++    }
++    if ( says( "/device/type", "SD" ) )
++    {
++        return DeviceModel::tr( "memory card" );
++    }
++    return says( "/removable", "1" ) ? DeviceModel::tr( "removable" ) : QString();
++}
+ 
+ static void
+ sortDevices( DeviceModel::DeviceList& l )
+ {
++    // The first one is picked from the start. So the disks inside the computer that are big enough come first, not
++    // somebody's USB stick that happens to be /dev/sda
++    const auto order = []( const Device* d )
++    { return std::make_tuple( PartUtils::isTooSmall( d ), !externalKind( d ).isEmpty(), d->deviceNode() ); };
+     std::sort( l.begin(),
+                l.end(),
+-               []( const Device* dev1, const Device* dev2 ) { return dev1->deviceNode() < dev2->deviceNode(); } );
++               [ &order ]( const Device* dev1, const Device* dev2 ) { return order( dev1 ) < order( dev2 ); } );
+ }
+ 
+ DeviceModel::DeviceModel( QObject* parent )
+@@ -79,10 +108,12 @@
+             if ( device->logicalSize() >= 0 && device->totalLogical() >= 0 )
+             {
+                 //: device[name] - size[number] (device-node[name])
++                const QString kind = externalKind( device );
+                 return tr( "%1 - %2 (%3)" )
+-                    .arg( device->name() )
+-                    .arg( formatByteSize( device->capacity() ) )
+-                    .arg( device->deviceNode() );
++                           .arg( device->name() )
++                           .arg( formatByteSize( device->capacity() ) )
++                           .arg( device->deviceNode() )
++                    + ( kind.isEmpty() ? QString() : QStringLiteral( ", " ) + kind );
+             }
+             else
+             {
+--- a/src/modules/partition/core/PartUtils.cpp
++++ b/src/modules/partition/core/PartUtils.cpp
+@@ -77,6 +77,15 @@
+ }
+ 
+ bool
++isTooSmall( const Device* device )
++{
++    bool ok = false;
++    const double requiredStorageGiB = getRequiredStorageGiB( ok );
++    // LVM groups that were just made say 1 byte
++    return ok && device->capacity() > 1 && device->capacity() < Calamares::GiBtoBytes( requiredStorageGiB );
++}
++
++bool
+ canBeReplaced( Partition* candidate, const Logger::Once& o )
+ {
+     if ( !candidate )
+--- a/src/modules/partition/core/PartUtils.h
++++ b/src/modules/partition/core/PartUtils.h
+@@ -22,6 +22,7 @@
+ // Qt
+ #include <QString>
+ 
++class Device;
+ class DeviceModel;
+ class Partition;
+ namespace Logger
+@@ -50,6 +51,9 @@
+  */
+ bool canBeReplaced( Partition* candidate, const Logger::Once& o );
+ 
++/** @brief A disk with less space than the welcome page asks for (requiredStorage): a USB stick with files on it, for example */
++bool isTooSmall( const Device* device );
++
+ /**
+  * @brief Is this a Windows partition that was not completely shut down?
+  *
+--- a/src/modules/partition/gui/ChoicePage.cpp
++++ b/src/modules/partition/gui/ChoicePage.cpp
+@@ -1344,6 +1344,7 @@
+     bool hasSuspendedWindows = false;
+     bool hasWindows = false;
+     bool hasRoomyFreeSpace = false;
++    const bool tooSmall = PartUtils::isTooSmall( currentDevice );
+     m_messageLabel->hide();
+ 
+     if ( currentDevice->type() == Device::Type::SoftwareRAID_Device
+@@ -1440,7 +1441,7 @@
+         force_uncheck( m_grp, m_alongsideButton );
+     }
+ 
+-    if ( !atLeastOneIsMounted && !isInactiveRAID )
++    if ( !atLeastOneIsMounted && !isInactiveRAID && !tooSmall )
+     {
+         m_eraseButton->show();  // None mounted
+     }
+@@ -1474,7 +1475,7 @@
+         cWarning() << "Partition table" << PartitionTable::tableTypeToName( tableType )
+                    << "does not match the requirement " << m_config->partitionTableTypes().join( ',' )
+                    << ", ENABLING erase feature and DISABLING alongside, replace and manual features.";
+-        m_eraseButton->show();
++        m_eraseButton->setVisible( !tooSmall );
+         m_alongsideButton->hide();
+         m_replaceButton->hide();
+         m_somethingElseButton->hide();
+@@ -1482,6 +1483,18 @@
+         force_uncheck( m_grp, m_replaceButton );
+     }
+ 
++    if ( tooSmall )
++    {
++        m_messageLabel->setText( tr( "<strong>This disk is too small.</strong> The system needs at least %1 GB. "
++                                     "Pick another disk at the top." )
++                                     .arg( qRound( Calamares::GiBtoBytes( Calamares::JobQueue::instance()
++                                                                              ->globalStorage()
++                                                                              ->value( "requiredStorageGiB" )
++                                                                              .toDouble() )
++                                                   / 1e9 ) ) );
++        m_messageLabel->show();
++    }
++
+     // Say why Windows can't be shrunk and what to do about it, instead of just leaving out the choice
+     if ( !atLeastOneCanBeResized && m_messageLabel->isHidden()
+          && ( hasBitLocker || hasSuspendedWindows || hasWindows ) )
+@@ -1523,7 +1536,7 @@
+             m_messageLabel->setText(
+                 tr( "This storage device has one of its partitions <strong>mounted</strong>.", "@info" ) );
+         }
+-        else
++        else if ( !tooSmall )
+         {
+             m_messageLabel->setText(
+                 tr( "This storage device is a part of an <strong>inactive RAID</strong> device.", "@info" ) );

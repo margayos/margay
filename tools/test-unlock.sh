@@ -13,8 +13,8 @@ grep -q "^GRUB_ENABLE_CRYPTODISK=y" /etc/default/grub || echo "GRUB_ENABLE_CRYPT
 printf 'label: dos\nstart=2048,size=131072,type=ef\ntype=83\n' | sfdisk -q "$L"; udevadm settle; sleep 1
 mkfs.fat -F32 "${L}p1" >/dev/null; echo -n 'margay test"1$' | cryptsetup luksFormat -q --type luks2 --pbkdf argon2id --pbkdf-memory 65536 --iter-time 500 "${L}p2" -
 echo -n 'margay test"1$' | cryptsetup open "${L}p2" unl -
-mkfs.btrfs -q /dev/mapper/unl; mkdir -p /mnt/t; mount /dev/mapper/unl /mnt/t; btrfs subvolume create /mnt/t/@; umount /mnt/t; mount -o subvol=@ /dev/mapper/unl /mnt/t
-mkdir -p /mnt/t/boot/grub /mnt/t/boot/efi; mount "${L}p1" /mnt/t/boot/efi
+mkfs.btrfs -q /dev/mapper/unl; mkdir -p /mnt/t; mount -t btrfs /dev/mapper/unl /mnt/t; btrfs subvolume create /mnt/t/@; umount /mnt/t; mount -t btrfs -o subvol=@ /dev/mapper/unl /mnt/t
+mkdir -p /mnt/t/boot/grub /mnt/t/boot/efi; mount -t vfat "${L}p1" /mnt/t/boot/efi
 echo "menuentry 'IT WORKS: real boot menu' { echo hi; sleep 5; }" > /mnt/t/boot/grub/grub.cfg
 sed 's/^case "${1:-}" in/[[ ${T:-} ]] \&\& return 0\n&/' /usr/local/bin/margay-secureboot > /tmp/sb.sh
 unshare -m bash -euxc 'mount --bind /mnt/t/boot /boot; mount --bind /mnt/t/boot/efi /boot/efi; T=1; . /tmp/sb.sh; sbat_csv /tmp/s.csv; mkdir -p /boot/efi/EFI/BOOT; start_image efi /boot/efi/EFI/BOOT/BOOTX64.EFI /tmp/s.csv; ls -l /boot/efi/EFI/BOOT; bios $L; ls -l /boot/grub/i386-pc/*.img; df -h /boot/efi'

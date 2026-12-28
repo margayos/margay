@@ -2,7 +2,7 @@
 # Runs INSIDE the build box as root: brings its tools up to date and builds the installer (from the AUR, with our patches) for the ISO.
 # build-packages.sh does the rest.
 set -euo pipefail
-pacman -Syu --noconfirm --needed archiso grub mtools dosfstools libisoburn squashfs-tools sbsigntools git edk2-ovmf qemu-base qemu-ui-egl-headless mesa # from edk2 on: for tools/vm.sh
+pacman -Syu --noconfirm --needed archiso grub mtools dosfstools libisoburn squashfs-tools sbsigntools git edk2-ovmf qemu-base qemu-ui-egl-headless qemu-hw-display-virtio-{vga,gpu}{,-gl} mesa # from edk2 on: for tools/vm.sh
 id builder > /dev/null 2>&1 || { useradd -m builder; echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder; } # makepkg refuses to run as root
 install -d -o builder /home/builder/aur /home/builder/repo
 cd /home/builder/aur
@@ -21,8 +21,9 @@ done
 #  - progress text: show what a step is doing (long downloads looked frozen), in words people understand
 #  - keyboards with a second layout (Russian, Greek...): set the key that switches between the two
 #  - encrypted partitions: round the size, cryptsetup refuses some sizes otherwise
+#  - disks: the ones inside the computer come first, and one that is too small can't be erased for nothing
 # Raise REL after changing any of this.
-REL=106
+REL=107
 if ! grep -q "^pkgrel=$REL$" calamares/PKGBUILD; then
     git -c safe.directory='*' -C calamares checkout -q PKGBUILD
     # we need packagechooser for the browser page and netinstall for the apps page
@@ -40,6 +41,7 @@ prepare() { # margay-fixes
   patch -p1 -i /margay/patches/calamares-keyboard.patch
   patch -p1 -i /margay/patches/calamares-luks-size.patch
   patch -p1 -i /margay/patches/calamares-apps-selected.patch
+  patch -p1 -i /margay/patches/calamares-disks.patch
   cp -r /margay/patches/margayform src/modules/
   cd src/modules
   sed -i 's/setPen( Qt::black )/setPen( QColor( "#F3E6CF" ) )/' partition/gui/PartitionLabelsView.cpp
