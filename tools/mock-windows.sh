@@ -40,7 +40,7 @@ for p in "$L"p*; do
         ntfs) ntfs-3g -o ro "$p" "$M"
               [[ ! -f $M/sums.txt ]] || (cd "$M" && sha256sum --quiet -c sums.txt && echo "$p: every Windows file is unchanged")
               umount "$M" ;;
-        vfat) mount -o ro "$p" "$M"; (cd "$M" && find . -type f | sort; [[ ! -f esp-sums.txt ]] || sha256sum --quiet -c esp-sums.txt && echo "$p: Windows boot files unchanged"); umount "$M" ;;
+        vfat) mount -t vfat -o ro "$p" "$M"; (cd "$M" && find . -type f | sort; [[ ! -f esp-sums.txt ]] || sha256sum --quiet -c esp-sums.txt && echo "$p: Windows boot files unchanged"); umount "$M" ;;
     esac
 done
 IN
@@ -85,14 +85,14 @@ with open(sys.argv[1],'r+b') as f:
 PY
 }
 if [[ $KIND == laptop ]]; then
-    mkfs.vfat -F32 -s1 -n $EFI "${L}p1" >/dev/null; mount "${L}p1" "$M"; mkdir -p "$M"/EFI/{Microsoft/Boot,Boot,ubuntu}
+    mkfs.vfat -F32 -s1 -n $EFI "${L}p1" >/dev/null; mount -t vfat "${L}p1" "$M"; mkdir -p "$M"/EFI/{Microsoft/Boot,Boot,ubuntu}
     for f in Microsoft/Boot/bootmgfw.efi Boot/bootx64.efi ubuntu/shimx64.efi ubuntu/grubx64.efi; do head -c 1M /dev/urandom > "$M/EFI/$f"; done
     bcd > "$M/EFI/Microsoft/Boot/BCD"; head -c 25M /dev/urandom > "$M/EFI/Microsoft/Boot/fonts.bin"
     root=$(cat /proc/sys/kernel/random/uuid) # the way Ubuntu writes it: the start menu must leave a replaced Ubuntu out
     printf 'search.fs_uuid %s root \nset prefix=($root)%s\nconfigfile $prefix/grub.cfg\n' "$root" "'/boot/grub'" > "$M/EFI/ubuntu/grub.cfg"
     (cd "$M" && find EFI -type f -exec sha256sum {} + > esp-sums.txt); umount "$M"
     for p in 3 4; do head -c 64M /dev/urandom | dd of="${L}p$p" bs=1M iflag=fullblock status=none; bitlocker "${L}p$p"; done
-    mkfs.ext4 -q -F -U "$root" "${L}p5"; mount "${L}p5" "$M"; mkdir -p "$M"/{etc,boot/grub,usr/lib,home/me,bin,lib}
+    mkfs.ext4 -q -F -U "$root" "${L}p5"; mount -t ext4 "${L}p5" "$M"; mkdir -p "$M"/{etc,boot/grub,usr/lib,home/me,bin,lib}
     printf 'NAME="Ubuntu"\nID=ubuntu\nPRETTY_NAME="Ubuntu %s LTS"\nVERSION_ID="%s"\n' $UBUNTU ${UBUNTU%.?} | tee "$M/etc/os-release" > "$M/usr/lib/os-release"
     printf 'DISTRIB_ID=Ubuntu\nDISTRIB_RELEASE=%s\nDISTRIB_DESCRIPTION="Ubuntu %s LTS"\n' ${UBUNTU%.?} $UBUNTU > "$M/etc/lsb-release"
     touch "$M/boot/grub/grub.cfg" "$M/boot/vmlinuz-6.14.0-28-generic" "$M/lib/ld-linux.so.2" "$M/bin/sh"; umount "$M"
@@ -100,7 +100,7 @@ if [[ $KIND == laptop ]]; then
 fi
 C=3 R=4; [[ $TABLE == gpt ]] || C=2 R=3
 if [[ $TABLE == gpt ]]; then
-    mkfs.vfat -F32 -s1 -n SYSTEM "${L}p1" >/dev/null; mount "${L}p1" "$M"
+    mkfs.vfat -F32 -s1 -n SYSTEM "${L}p1" >/dev/null; mount -t vfat "${L}p1" "$M"
     mkdir -p "$M"/EFI/{Microsoft/Boot,Boot}
     for f in Microsoft/Boot/bootmgfw.efi Boot/bootx64.efi; do cp /usr/share/edk2-shell/x64/Shell_Full.efi "$M/EFI/$f"; done
     bcd > "$M/EFI/Microsoft/Boot/BCD"; head -c 25M /dev/urandom > "$M/EFI/Microsoft/Boot/fonts.bin"
