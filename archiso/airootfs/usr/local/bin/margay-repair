@@ -63,7 +63,7 @@ M
         2) awk -F: '$3>=1000 && $3<60000{print "  "$1}' "$T/etc/passwd"; read -rp "User name: " u; inside passwd "$u" && inside faillock --user "$u" --reset; sync ;;
         3) inside margay-rollback && {
                echo "${b}Restart without the USB stick.${n} Login passwords are the ones from that day too."; read -rp "Press Enter to close. " _; break; } ;; # what is open here is now the old system
-        4) echo "Close the file manager to come back here."; beside; dbus-run-session thunar "$T/home" >/dev/null 2>&1 || ls "$T/home" ;;
+        4) echo "Close the file manager to come back here."; beside; GTK_THEME=Adwaita:dark dbus-run-session thunar "$T/home" >/dev/null 2>&1 || ls "$T/home" ;;
         5) echo "Type exit to come back."; inside zsh -l ;;
         6|q) break ;;
     esac
