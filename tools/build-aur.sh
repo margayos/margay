@@ -23,7 +23,7 @@ done
 #  - encrypted partitions: round the size, cryptsetup refuses some sizes otherwise
 #  - disks: the ones inside the computer come first, and one that is too small can't be erased for nothing
 # Raise REL after changing any of this.
-REL=108
+REL=109
 if ! grep -q "^pkgrel=$REL$" calamares/PKGBUILD; then
     git -c safe.directory='*' -C calamares checkout -q PKGBUILD
     # we need packagechooser for the browser page and netinstall for the apps page
