@@ -1,8 +1,8 @@
-# The public half of the key that signs the MargayOS packages (made by tools/build-packages.sh).
+# The public halves of the two keys that may sign MargayOS packages: the signing key and its spare (made by tools/keys.sh).
 pkgname=margay-keyring
-pkgver=20261225
-pkgrel=2
-pkgdesc="MargayOS package signing key"
+pkgver=20261228
+pkgrel=1
+pkgdesc="MargayOS package signing keys"
 arch=(any)
 url=https://github.com/margayos/margay
 license=(MIT)

@@ -486,7 +486,6 @@ def keyboard_page():
     fill(); return p
 
 
-
 def shortcuts_page():
     p = Page("Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic"); groups = []
 
@@ -820,9 +819,6 @@ def apps_page():
     return p
 
 
-CHANNEL = Path("/usr/share/margay/channel")
-
-
 def updates_page():
     p = Page("Updates and undo", "software-update-available-symbolic")
     p.group("Updates"); last = HOME / ".local/state/margay/updated"
@@ -830,13 +826,8 @@ def updates_page():
     p.button("Update everything", note + ". An undo point is made first", "Update", lambda: terminal("Margay update", "margay-update"))
     days = read(CFG / "update-days", "7")
     p.choice("Remind me", "", {"1": "Every day", "7": "Every week", "30": "Every month", "0": "Never"}, days, lambda v: (CFG.mkdir(parents=True, exist_ok=True), (CFG / "update-days").write_text(v)) and True)
-    if CHANNEL.exists():
-        now = read("/etc/margay/channel", "off"); kinds = {"stable": "On", "test": "Test versions", "off": "Off"}; kinds.setdefault(now, "Own address")
-        p.choice("MargayOS updates", "Fixes and new features for the settings, tools and look. Test versions come earlier and may contain mistakes", kinds, now, lambda v: admin("channel", v))
-    else:
-        p.group("MargayOS updates", "Fixes for the settings, tools and look. Paste the address once it is online; empty: off. Only packages with the MargayOS signature are accepted")
-        now = read("/etc/margay/channel"); r = Adw.EntryRow(title="Address, starting with https://", text=now if now.startswith("http") else "", show_apply_button=True); p.box.add(r)
-        r.connect("apply", lambda r: background(lambda u=r.get_text().strip().rstrip("/"): admin("channel", u or "off"), lambda ok: APP.toast("Saved" if ok else "No MargayOS packages at that address")))
+    now = read("/etc/margay/channel", "off"); kinds = {"stable": "On", "test": "Test versions", "off": "Off"}; kinds.setdefault(now, "Own address")
+    p.choice("MargayOS updates", "Fixes and new features for the settings, tools and look. Test versions come earlier and may contain mistakes", kinds, now, lambda v: admin("channel", v))
     p.group("Undo points", "Made before and after every update. Your own files are not part of them")
     p.button("Make one now", "", "Make", lambda: background(lambda: admin("snapshot"), lambda ok: APP.toast("Undo point made" if ok else "That did not work")))
     p.button("Go back to one", "Shows the list and asks for a number. Works after a restart", "Choose", lambda: terminal("Undo points", "sh", "-c", 'margay-rollback; printf "\\nPress Enter to close. "; read -r _'))
