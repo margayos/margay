@@ -37,8 +37,10 @@ everybody else. Each update is a release there. It appears in one go, and afterw
 3. `tools/release.sh test` puts it online for the test channel. Run `margay-update` on a computer that uses it, and try it.
 4. `tools/release.sh stable` gives everybody exactly the same files.
 
-**An update is bad?** `tools/release.sh back stable` offers the one before it again, within a minute. Computers that already
-have the bad one keep it until something newer comes, so bring out a repaired one soon.
+**An update is bad?** `tools/release.sh back stable` offers the one before it again. Computers that already have the bad one
+keep it until something newer comes, so bring out a repaired one soon.
+
+GitHub's address needs about two minutes until it leads to a new update, or back to the one before. The tool waits for that.
 
 **Once a month:** `tools/release.sh status` says what is online, and whether there is something newer of the three packages we
 take from others: shim (Secure Boot), the cursor theme and ckbcomp. Then change the version and checksum in their `PKGBUILD`.

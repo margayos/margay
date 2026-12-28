@@ -66,12 +66,12 @@ build() {
     fi
     chmod -R a+rX "$out/files"; ls -sh1 "$out/files"; echo "Ready in $out/files. Nothing was uploaded."
 }
-publish() { # CHANNEL TAG FOLDER NOTES
+publish() { # CHANNEL TAG FOLDER NOTES. $bad: the update that is taken back with it
     local r url f i old; r=${MARGAY_TO:-$(repo "$1")}; url=https://github.com/$r/releases/latest/download; old=$(newest "$r")
     [[ $(gh release view "$2" -R "$r" --json isDraft --jq .isDraft 2>/dev/null) != false ]] || die "$r already has $2. If it was taken back: bring out a repaired one."
     for f in "$3"/*; do [[ $f == *.sig ]] || signed "$f" || die "Wrong signature: ${f##*/}"; done
     [[ $(gh api "repos/$r/immutable-releases" --jq .enabled) == true ]] || die "First switch on immutable releases in the settings of $r: then nobody can change an update after it is out."
-    if [[ $old && ! ${again:-} ]]; then
+    if [[ $old && ! ${bad:-} ]]; then
         [[ $(online "$r" "$old" | grep 'zst$') != "$(sums "$3" | grep 'zst$')" ]] || die "$r already has exactly these packages ($old)."
         f=$(join -j 2 -o 0,1.1,2.1 <(online "$r" "$old" | sort -k2) <(sums "$3" | sort -k2) | awk '/zst / && $2 != $3 { print $1 }')
         [[ -z $f ]] || die "Online with the same version but other content. Raise pkgrel, or nobody gets it: $f"
@@ -79,10 +79,12 @@ publish() { # CHANNEL TAG FOLDER NOTES
     echo "For $r, $2:"; (cd "$3"; ls -sh1 -- *.pkg.tar.zst); ask "Put this online for $([[ $1 == test ]] && echo "the test channel" || echo "everybody")?"
     for i in $(gh api "repos/$r/releases" --jq '.[] | select(.draft) | .id'); do gh api -X DELETE "repos/$r/releases/$i"; done # drafts, left behind by an upload that was cut off
     gh release create "$2" -R "$r" --draft --title "$2" --notes "$4" "$3"/* > /dev/null # as a draft that nobody sees ...
-    [[ $(online "$r" "$2") == "$(sums "$3")" ]] || die "The upload is not complete. Nobody has seen it; just start again."
+    [[ $(online "$r" "$2") == "$(sums "$3")" ]] || die "The upload is not complete. Nothing was changed; just start again."
     gh release edit "$2" -R "$r" --draft=false --latest > /dev/null # ... and then the whole set in one go
-    for i in {1..12}; do
-        for f in "$3"/*; do [[ $(curl -sfL -m 60 "$url/${f##*/}" | sha256sum) == "$(sha256sum < "$f")" ]] || { sleep 5; continue 2; }; done
+    [[ ! ${bad:-} ]] || gh release edit "$bad" -R "$r" --prerelease --title "$bad (taken back)" > /dev/null || echo "$bad is not marked as taken back. Do it by hand, as a pre-release: https://github.com/$r/releases/edit/$bad"
+    echo "It is out. GitHub's address needs about two minutes to lead there. Waiting for that"
+    for i in {1..180}; do
+        for f in "$3"/{margay.db,*}; do [[ $(curl -sfL -m 60 "$url/${f##*/}" | sha256sum) == "$(sha256sum < "$f")" ]] || { sleep 5; continue 2; }; done
         echo "Online and checked: $url"; return
     done
     die "It is out, but $url does not give the new files. Look at https://github.com/$r/releases"
@@ -97,12 +99,13 @@ case "${1:-} ${2:-}" in
         gh release download "$t" -R "$r" -D "$tmp/files"; [[ $(sums "$tmp/files") == "$(online "$r" "$t")" ]] || die "The download is not complete."
         publish stable "$t" "$tmp/files" "$(gh release view "$t" -R "$r" --json body --jq .body)" ;;
     back\ test|back\ stable)
-        r=$(repo "$2"); helper "$r"; bad=$(newest "$r"); good=$(gh release list -R "$r" --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' | sort | awk -v b="$bad" '$0 < b' | tail -n1)
-        [[ $bad && $good ]] || die "There is no update before ${bad:-this one}."; ask "Take back $bad and offer $good again on $r?"
-        gh release edit "$good" -R "$r" --latest > /dev/null; gh release edit "$bad" -R "$r" --prerelease --title "$bad (taken back)" > /dev/null # at once ...
-        # ... and then as a new one: computers that know the list of the bad one ask only for a newer list
-        gh release download "$good" -R "$r" -D "$tmp/files"; [[ $(sums "$tmp/files") == "$(online "$r" "$good")" ]] || die "The download is not complete. $good counts, but start again."
-        again=1 MARGAY_YES=1 MARGAY_TO=$r publish "$2" "$(date -u +%Y.%m.%d-%H%M%S)" "$tmp/files" "$(gh release view "$good" -R "$r" --json body --jq .body) The same files as $good."
+        r=$(repo "$2"); helper "$r"; bad=$(newest "$r"); [[ $bad ]] || die "There is nothing at $r."; packages() { online "$r" "$1" | grep 'zst$' | sha256sum; }
+        not=$(for x in "$bad" $(gh release list -R "$r" --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName'); do packages "$x"; done) # not the same files under another date, and none that were taken back before
+        for good in $(gh release list -R "$r" --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' | sort -r | awk -v b="$bad" '$0 < b') ""; do [[ $good && $not == *$(packages "$good")* ]] || break; done
+        [[ $good ]] || die "There is no update before $bad."; ask "Take back $bad and offer $good again on $r?"
+        gh release download "$good" -R "$r" -D "$tmp/files"; [[ $(sums "$tmp/files") == "$(online "$r" "$good")" ]] || die "The download is not complete. Nothing was changed; just start again."
+        # as a new one: computers that know the list of the bad one ask only for a newer list
+        MARGAY_YES=1 MARGAY_TO=$r publish "$2" "$(date -u +%Y.%m.%d-%H%M%S)" "$tmp/files" "$(gh release view "$good" -R "$r" --json body --jq .body) The same files as $good. $bad was taken back."
         echo "$good counts again. Computers that already have $bad keep it until something newer comes, so bring out a repaired update with a higher version." ;;
     status\ )
         for c in test stable; do r=$(repo $c); t=$(newest "$r"); echo "$c: ${t:-nothing yet} (https://github.com/$r/releases)"; [[ ! $t ]] || online "$r" "$t" | sed -n 's/.* \(.*\)-[a-z0-9_]*\.pkg\.tar\.zst$/    \1/p'; done
