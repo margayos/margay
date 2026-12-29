@@ -129,7 +129,7 @@ class Slider(Gtk.Box):
 
 def ago(t):
     if not t: return ""
-    s = time.time() - t; return "now" if s < 60 else f"{s / 60:.0f} min" if s < 3600 else f"{s / 3600:.0f} h" if s < 43200 else time.strftime("%a %H:%M", time.localtime(t))
+    s = time.time() - t; return "now" if s < 60 else f"{s / 60:.0f} min" if s < 3600 else f"{s / 3600:.0f} h" if s < 43200 else (lambda d: f"{d:%a} {tune.hm(d)}")(tune.dt.datetime.fromtimestamp(t))
 
 
 class Panel(Gtk.Window):
@@ -160,7 +160,7 @@ class Panel(Gtk.Window):
         def blue_flip(on): tune.set_bluetooth(on); return tune.bluetooth() or (False, "")
         if w: all_.append(Tile("\uf1eb", "Wi-Fi", (w[0], w[1] or ("Not connected" if w[0] else "")), wifi_flip, ("margay-settings", "network")))
         if b: all_.append(Tile("\uf293", "Bluetooth", b, blue_flip, ("blueman-manager",)))
-        words = lambda name, on: (lambda until: (on, (f"Until {until:%H:%M}" if on else f"From {until:%H:%M}") if until else ""))(tune.phase(name)[2])
+        words = lambda name, on: (lambda until: (on, (f"Until {tune.hm(until)}" if on else f"From {tune.hm(until)}") if until else ""))(tune.phase(name)[2])
         all_.append(Tile("\uf186", "Night light", words("night", tune.phase("night")[0]), lambda on: (tune.night("on" if on else "off"), words("night", on))[1], ("margay-settings", "screens")))
         all_.append(Tile("\uf1f6", "Do not disturb", words("quiet", tune.phase("quiet")[0]), lambda on: (tune.quiet("on" if on else "off"), words("quiet", on))[1], ("margay-settings", "notifications")))
         for i, t in enumerate(all_): grid.attach(t, i % 2, i // 2, 1, 1)

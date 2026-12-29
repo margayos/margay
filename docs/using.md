@@ -18,6 +18,8 @@
   change, wait 15 seconds: it goes back by itself.
 - *Settings > Power*: when the screen locks, goes dark, and the computer sleeps; what the lid and the power button do. Sleep
   is off at first. It waits while sound plays or something is at work in a terminal, such as a coding agent.
+- *Settings > Time and language*: time zone, 12 or 24 hours, the date in the bar, and the language of the computer.
+- *Settings > Apps and coding*: more apps, and which app opens what (*Default apps*).
 - *Settings > Keyboard*: the layout, also for the login screen, a second one, and how fast a held key repeats.
 
 ## Updating, and going back

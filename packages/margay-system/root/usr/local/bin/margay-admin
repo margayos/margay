@@ -4,6 +4,7 @@
 #   dns quad9|adguard|cloudflare|network      only-encrypted on|off|forget
 #   mac stable|random|real                    kernel safer|faster
 #   autologin on|off                          firewall on|off            battery-limit on|off|50 to 95
+#   timezone AREA/CITY                       language LOCALE [LOCALE for dates, numbers, paper]
 #   lid suspend|lock|poweroff|ignore [the same with the charger in]
 #   channel stable|test|off|https://...       (updates of MargayOS itself; use, pause, same: for our own scripts)
 #   snapshot                                  trim on|off
@@ -117,6 +118,15 @@ case "${1:-} ${2:-}" in
         localectl --no-convert set-x11-keymap -- "$2" pc105 "$3" "$4"
         /usr/local/lib/margay-console-keys || true
         systemctl restart systemd-vconsole-setup 2>/dev/null || true ;;
+    timezone\ ?*) [[ $2 =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ && -f /usr/share/zoneinfo/$2 ]] || bad; timedatectl set-timezone "$2" ;;
+    language\ ?*) # of the whole computer, after a restart. The second one: how dates, numbers and money are written, and the size of paper
+        for l in "$2" "${3:-$2}"; do
+            grep -qxF -- "$l UTF-8" /usr/share/i18n/SUPPORTED || bad
+            grep -qxF -- "$l UTF-8" /etc/locale.gen || { sed -i "s/^#\s*$l UTF-8\s*$/$l UTF-8/" /etc/locale.gen; grep -qxF -- "$l UTF-8" /etc/locale.gen || echo "$l UTF-8" >> /etc/locale.gen; }
+        done
+        locale-gen > /dev/null; set -- "$2" "${3:-$2}"; new=(LANG="$1")
+        for l in TIME NUMERIC MONETARY PAPER MEASUREMENT ADDRESS TELEPHONE NAME IDENTIFICATION; do new+=("LC_$l=$2"); done
+        localectl set-locale "${new[@]}" ;;
     keep-first\ on) "$0" start-first; mkdir -p /etc/margay; touch /etc/margay/keep-first ;;
     keep-first\ off) rm -f /etc/margay/keep-first ;;
     start-first\ *)

@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """Margay Settings: everything the installer asks, and more, in one window."""
-import datetime, glob, importlib.machinery, importlib.util, json, os, re, shutil, subprocess, sys, threading, traceback
+import datetime, glob, importlib.machinery, importlib.util, json, os, re, shutil, subprocess, sys, threading, traceback, types
 from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
@@ -202,13 +202,6 @@ def desktop_page():
     p.group("Everyday")
     p.switch("Clipboard history", "SUPER + Shift + V. Kept in memory only, gone after a restart. Used from the next login", not (CFG / "no-clipboard-history").exists(),
              lambda on: (CFG.mkdir(parents=True, exist_ok=True), (CFG / "no-clipboard-history").unlink(missing_ok=True) if on else (CFG / "no-clipboard-history").touch()) and True)
-    apps = sorted((a for a in Gio.AppInfo.get_all_for_type("x-scheme-handler/https")), key=lambda a: a.get_name())
-    if apps:
-        d = Gio.AppInfo.get_default_for_type("x-scheme-handler/https", False)
-        def browser(v):
-            a = next(a for a in apps if a.get_id() == v)
-            return all([a.set_as_default_for_type(t) for t in ("x-scheme-handler/http", "x-scheme-handler/https", "text/html")])
-        p.choice("Web browser", "Opens your links", {a.get_id(): a.get_name() for a in apps}, d.get_id() if d else None, browser)
     p.group("Start at login")
     auto = HOME / ".config/autostart"; files = sorted(auto.glob("*.desktop")) if auto.is_dir() else []
     for f in files:
@@ -382,7 +375,7 @@ def profiles(sets):
     return text
 
 
-def hours(now): return {t: t for t in sorted({f"{h:02}:{m:02}" for h in range(24) for m in (0, 30)} | {now})}
+def hours(now): return {t: tune.hm(datetime.time(*map(int, t.split(":")))) for t in sorted({f"{h:02}:{m:02}" for h in range(24) for m in (0, 30)} | {now})}
 def city(zone): a = zone.replace("_", " ").split("/"); return a[-1] + f" ({', '.join(reversed(a[:-1]))})" * (len(a) > 1)
 
 
@@ -396,8 +389,8 @@ def schedule(p, key, choices, note="", now=None, more=None, then=None):
     def show(*_):
         """And the times of today"""
         v = tune.everything(); s = tune.sun(datetime.date.today()) if v[key] == "sun" else None; fit(v[key])
-        if "sun" in choices: rows["city"].set_subtitle(f"Sunset today at {s[1]:%H:%M}, sunrise at {s[0]:%H:%M}" if s else ("Choose one near you. Until then " if not v["place"] and tune.zone() not in tune.places() else "The sun does not rise or set there today, so ") + f"from {v[key + '_from']} to {v[key + '_to']}")
-        if now: r = rows["now"]; on, _, until = tune.phase(key); r.set_subtitle(f"Until {until:%H:%M}" if until and on else "Until you switch it off" if v[key] == "off" else "Until the next of these times"); r.quiet = True; r.set_active(on); r.quiet = False
+        if "sun" in choices: rows["city"].set_subtitle(f"Sunset today at {tune.hm(s[1])}, sunrise at {tune.hm(s[0])}" if s else ("Choose one near you. Until then " if not v["place"] and tune.zone() not in tune.places() else "The sun does not rise or set there today, so ") + f"from {v[key + '_from']} to {v[key + '_to']}")
+        if now: r = rows["now"]; on, _, until = tune.phase(key); r.set_subtitle(f"Until {tune.hm(until)}" if until and on else "Until you switch it off" if v[key] == "off" else "Until the next of these times"); r.quiet = True; r.set_active(on); r.quiet = False
         if then: then()
     def change(k): return lambda x: (k == key and GLib.idle_add(fit, x), tune.put(**{k: x}), GLib.idle_add(show))[1] is None
     p.choice("When", "", choices, v[key], change(key))
@@ -921,6 +914,62 @@ def power_page():
     return p
 
 
+def locales():
+    """{locale: its name}, from the files of the C library. UTF-8 only"""
+    names = {}
+    for l in read("/usr/share/i18n/SUPPORTED").splitlines():
+        n, _, kind = l.partition(" ")
+        if kind != "UTF-8" or n.startswith("C."): continue
+        t = read("/usr/share/i18n/locales/" + n.replace(".UTF-8", "")); word = lambda k: (re.search(rf'(?m)^{k}\s+"([^"]*)"', t) or [0, ""])[1]
+        own, where = word("lang_name"), ", ".join(x for x in (word("territory"), n.partition("@")[2]) if x)
+        names[n] = word("language") + f" ({where})" * bool(where) + f": {own}" * (own.isascii() and own.lower() not in word("language").lower())  # there may be no letters for the others
+    return dict(sorted(names.items(), key=lambda x: x[1]))
+
+
+LANGS = {"firefox-i18n": "Firefox", "thunderbird-i18n": "Thunderbird", "libreoffice-fresh": "LibreOffice", "libreoffice-still": "LibreOffice", "hunspell": "spelling", "man-pages": "manuals of commands"}
+
+
+def translations(locale):
+    """{package: what it is for} with that language for the apps that are here, as far as Arch has some and they are missing"""
+    have = set(out("pacman", "-Qq").split()); every = {}
+    for n in out("pacman", "-Slq", "extra").split():
+        for app in LANGS:
+            if n.startswith(app + "-"): every.setdefault(app, {})[n[len(app) + 1:].replace("_", "-")] = n
+    full = locale.split(".")[0].split("@")[0].replace("_", "-").lower(); short = full.split("-")[0]; full = {"zh-hk": "zh-tw", "zh-sg": "zh-cn"}.get(full, full); found = {}
+    for app, langs in every.items():
+        if app.removesuffix("-i18n") not in have and app not in ("hunspell", "man-pages") or full == "en-us": continue
+        n = langs.get(f"{short}-{locale.partition('@')[2]}") or langs.get(full) or langs.get(short) or langs.get(f"{short}-{short}") or langs.get(short + "-comprehensive") or next((langs[k] for k in sorted(langs) if k.startswith(short + "-")), None)
+        if n: found[n] = LANGS[app]
+    if short in ("zh", "ja", "ko"): found["noto-fonts-cjk"] = "the letters"
+    return {n: what for n, what in found.items() if n not in have}
+
+
+def time_page():
+    import zoneinfo
+    p = Page("Time and language", "preferences-system-time-symbolic"); v = tune.everything(); today = datetime.datetime.now()
+    def off(z):
+        m = int(today.astimezone(zoneinfo.ZoneInfo(z)).utcoffset().total_seconds() // 60); return "UTC" + (f"{'+' if m > 0 else '−'}{abs(m) // 60}" + f":{abs(m) % 60:02}" * (m % 60 > 0) if m else "")
+    def move(z):
+        if not admin("timezone", z): return False
+        start("/usr/local/lib/margay-bar", "adapt"); tune.clock(); return True
+    here = tune.zone(); p.group("Clock"); p.choice("Time zone", "The nearest large city", {z: city(z) + ", " * (z != "UTC") + off(z) * (z != "UTC") for z in sorted({*tune.places(), "UTC", here}, key=lambda z: z.split("/")[-1])}, here, move, search=True)
+    p.choice("Hours", "", {"24": "24 hours: 18:30", "12": "12 hours: 6:30 pm"}, v["hours"], keep("hours")); p.choice("Date in the bar", "", {d: "None" if d == "none" else f"{today:{d}}" for d in tune.VALUES["date"][1:]}, v["date"], keep("date"))
+    p.switch("Seconds in the bar", "", v["seconds"], keep("seconds"))
+    t = read("/etc/locale.conf"); names = locales(); now = {}
+    for k in ("LANG", "LC_TIME"): m = re.search(rf'(?m)^{k}="?([^"\n]+)', t); now[k] = next((n for n in names if m and n.lower().replace("-", "") == re.sub(r"\.utf-?8", ".utf8", m[1].lower())), now.get("LANG", "en_US.UTF-8"))
+    p.group("Language", "Used after a restart. MargayOS's own programs, such as this one, are in English"); more = []
+    def speak(key):
+        def change(v):
+            v = v or now["LANG"]; new = {**now, key: v} if key == "LC_TIME" or now["LC_TIME"] != now["LANG"] else dict.fromkeys(now, v)
+            GLib.idle_add(rows[key].set_subtitle, "This takes a moment…"); ok = admin("language", new["LANG"], new["LC_TIME"]); now.update(new if ok else {}); GLib.idle_add(rows[key].set_subtitle, "From the next start" if ok else ""); GLib.idle_add(offer); return ok
+        return change
+    rows = {"LANG": p.choice("Language", "Of menus and apps, as far as they are translated", names, now["LANG"], speak("LANG"), search=True),
+            "LC_TIME": p.choice("Dates, numbers, paper size", "", {"": "As the language"} | names, "" if now["LC_TIME"] == now["LANG"] else now["LC_TIME"], speak("LC_TIME"), search=True)}
+    get = p.button("Translations", "", "Get", lambda: terminal("margay-app", "get", *more)); get.set_visible(False)
+    def offer(): background(lambda: translations(now["LANG"]), lambda some: (more.__setitem__(slice(None), some or {}), get.set_subtitle("For " + ", ".join((some or {}).values())), get.set_visible(bool(some))))
+    offer(); p.connect("map", lambda _: offer()); return p
+
+
 def privacy_page():
     p = Page("Privacy and security", "security-high-symbolic")
     p.group("Internet")
@@ -984,9 +1033,26 @@ def app_button(a, have):
     b.connect("clicked", lambda *_: (b.set_sensitive(False), background(work, show))); show(have); return b
 
 
+OPENS = {  # what opens a file or a link. The first kind says which apps are offered
+    "Web browser": "x-scheme-handler/https x-scheme-handler/http text/html application/xhtml+xml", "E-mail": "x-scheme-handler/mailto", "Folders": "inode/directory", "PDF": "application/pdf",
+    "Pictures": "image/jpeg image/png image/gif image/webp image/bmp image/tiff image/svg+xml image/avif image/heif image/heic image/jxl",
+    "Videos": "video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo video/mpeg video/ogg video/3gpp video/mp2t video/x-flv video/x-ms-wmv",
+    "Music": "audio/mpeg audio/flac audio/ogg audio/x-vorbis+ogg audio/x-opus+ogg audio/mp4 audio/aac audio/x-wav audio/vnd.wave audio/x-ms-wma",
+    "Text": "text/plain text/markdown text/x-log text/csv text/css text/x-python text/x-csrc text/x-c++src text/rust application/json application/xml application/yaml application/toml application/x-shellscript text/javascript",
+    "Archives": "application/zip application/x-tar application/x-compressed-tar application/x-xz-compressed-tar application/x-zstd-compressed-tar application/x-bzip2-compressed-tar application/x-7z-compressed application/vnd.rar application/gzip"}
+
+
+def opens(p):
+    e = Adw.ExpanderRow(title="Default apps", subtitle="What opens your links and files"); p.group().add(e); p.box = types.SimpleNamespace(add=e.add_row)
+    for title, kinds in OPENS.items():
+        kinds = kinds.split(); now = Gio.AppInfo.get_default_for_type(kinds[0], False); some = {a.get_id(): a for a in [*([now] if now else []), *Gio.AppInfo.get_recommended_for_type(kinds[0])] if a.get_id() and (a.should_show() or a is now)}
+        if some: p.choice(title, "", {i: a.get_name() for i, a in sorted(some.items(), key=lambda x: x[1].get_name().lower())}, now.get_id() if now else None,
+                          lambda v, some=some, kinds=kinds: all([some[v].set_as_default_for_type(k) for k in kinds if k == kinds[0] or k in some[v].get_supported_types()]))
+
+
 def apps_page():
-    p = Page("Apps and coding", "applications-engineering-symbolic"); have = installed()
-    p.group(None, "The same list as in the installer. Adding or removing opens a terminal, so you see what happens")
+    p = Page("Apps and coding", "applications-engineering-symbolic"); have = installed(); opens(p)
+    p.group("More apps", "The same list as in the installer. Adding or removing opens a terminal, so you see what happens")
     for g in installer_apps():
         e = Adw.ExpanderRow(title=g["name"].replace(" (included)", ""), subtitle=g.get("description", ""), use_markup=False); p.box.add(e)
         for a in g["packages"]:
@@ -1007,7 +1073,7 @@ def updates_page():
     def look(*event):  # now, when an update is done, and after a change below
         at = int(last.stat().st_mtime) if last.exists() else 0
         if event and at == p.at: return
-        p.at = at; p.turn = turn = object(); date = "Last update: " + GLib.DateTime.new_from_unix_local(at).format("%-d %B %Y, %H:%M") if at else "Never updated yet"
+        p.at = at; p.turn = turn = object(); date = "Last update: " + GLib.DateTime.new_from_unix_local(at).format("%-d %B %Y, ") + tune.hm(datetime.datetime.fromtimestamp(at)) if at else "Never updated yet"
         def say(news):
             if turn is not p.turn: return
             fine = news.startswith("Everything"); row.button.set_label("Check again" if fine else "Update")
@@ -1054,9 +1120,9 @@ def about_page():
     return p
 
 
-PAGES = [("look", look_page), ("desktop", desktop_page), ("bar", bar_page), ("screens", screens_page), ("keyboard", keyboard_page), ("mouse", mouse_page), ("shortcuts", shortcuts_page), ("network", network_page), ("sound", sound_page), ("notifications", notifications_page), ("power", power_page), ("privacy", privacy_page), ("apps", apps_page), ("updates", updates_page), ("about", about_page)]
+PAGES = [("look", look_page), ("desktop", desktop_page), ("bar", bar_page), ("screens", screens_page), ("keyboard", keyboard_page), ("mouse", mouse_page), ("shortcuts", shortcuts_page), ("network", network_page), ("sound", sound_page), ("notifications", notifications_page), ("power", power_page), ("time", time_page), ("privacy", privacy_page), ("apps", apps_page), ("updates", updates_page), ("about", about_page)]
 TITLES = {"look": ("Look", "preferences-desktop-appearance-symbolic"), "desktop": ("Desktop", "view-grid-symbolic"), "bar": ("Bar", "focus-top-bar-symbolic"), "screens": ("Screens", "video-display-symbolic"), "keyboard": ("Keyboard", "input-keyboard-symbolic"), "mouse": ("Mouse and touchpad", "input-mouse-symbolic"),
-          "shortcuts": ("Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic"), "network": ("Network and Bluetooth", "network-wireless-symbolic"), "sound": ("Sound", "audio-volume-high-symbolic"), "notifications": ("Notifications", "preferences-system-notifications-symbolic"), "power": ("Power", "battery-good-symbolic"),
+          "shortcuts": ("Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic"), "network": ("Network and Bluetooth", "network-wireless-symbolic"), "sound": ("Sound", "audio-volume-high-symbolic"), "notifications": ("Notifications", "preferences-system-notifications-symbolic"), "power": ("Power", "battery-good-symbolic"), "time": ("Time and language", "preferences-system-time-symbolic"),
           "privacy": ("Privacy and security", "security-high-symbolic"), "apps": ("Apps and coding", "applications-engineering-symbolic"), "updates": ("Updates and undo", "software-update-available-symbolic"), "about": ("About", "help-about-symbolic")}
 
 

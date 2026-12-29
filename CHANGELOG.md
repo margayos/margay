@@ -38,6 +38,10 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - *Settings > Power*: separate times for the lock, a dark screen and sleep, what closing the lid and the power button do,
   and where charging stops, if your laptop has steps for that. Sleep waits while sound plays, or while a coding agent, an
   update or a build is at work in a terminal.
+- *Settings > Time and language*: time zone, 12 or 24 hours, the date in the bar in the form you like, and seconds. Another
+  language for the whole computer, and separately how dates and numbers are written. It offers the translations for
+  Firefox, LibreOffice and others that the language needs.
+- *Settings > Apps and coding > Default apps*: what opens links, folders, PDFs, pictures, videos, music, text and archives.
 - Everything comes up at a size that fits the screen, for example 125% on a 14 inch laptop. Before, Hyprland made most
   laptops too big and some projectors huge, and Sway and easy mode left everything tiny on very fine screens.
 - Hyprland: X11 programs such as Steam are sharp at 125% and 150%, and full-screen games get the screen's real resolution.

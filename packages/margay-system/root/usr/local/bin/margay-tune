@@ -24,6 +24,7 @@ VALUES = {  # name: (as MargayOS comes, smallest, largest) or (as it comes, ever
     "dark": ("off", "off", "times", "sun"), "dark_from": ("19:00", "time"), "dark_to": ("07:00", "time"), "quiet": ("off", "off", "times"), "quiet_from": ("22:00", "time"), "quiet_to": ("07:00", "time"),
     "popup_seconds": (5, 0, 120), "popup_place": ("top-right", "top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"), "muted": ([], "names"),
     "slides": ("", "folder"), "slides_every": (30, 1, 1440), "slides_mix": (True,),
+    "hours": ("24", "24", "12"), "seconds": (False,), "date": ("%a %d %b", "%a %d %b", "%a %b %d", "%A, %d %B", "%d %B", "%a %d %b, week %V", "%d.%m.%Y", "%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d", "none"),
 }
 GLIDE = 1800  # seconds from normal to warm on the schedule
 SESSION = ("WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP", "HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "LABWC_PID")
@@ -100,6 +101,7 @@ def put(**new):
     if what == {"night_kelvin"}: night() if phase("night")[0] else None
     times = {name for name in PHASES if what & {name, name + "_from", name + "_to"} or ("place" in what and after.get(name) == "sun")}
     if "slides" in what: slide(True)
+    if what & {"hours", "seconds", "date"}: face(); run("/usr/local/lib/margay-bar", "adapt", wait=False)
     if times: now(**dict.fromkeys(times | {"dark at"}))
     if times or what & {"slides", "slides_every"}: clock()
 
@@ -484,6 +486,19 @@ def glow(kelvin, seconds=0, start=None):
     if not works("systemd-run", "--user", "--quiet", "--collect", "--unit=margay-night", "-E", "WAYLAND_DISPLAY", program, *order): run(program, *order, wait=False)
 
 
+# ---------- clocks ----------
+def hm(t):
+    """18:30 or 6:30 pm"""
+    return f"{t:%H:%M}" if get("hours") == "24" else f"{t.hour % 12 or 12}:{t:%M} {'pm' if t.hour > 11 else 'am'}"
+
+
+def face():
+    """The lock screen and the apps. The bar reads tune.json itself"""
+    f = CFG / "hypr/hyprlock.conf"; twelve = get("hours") == "12"
+    if f.exists(): write(f, re.sub(r"\$TIME(12)?\b", "$TIME12" if twelve else "$TIME", f.read_text()))
+    run("gsettings", "set", "org.gnome.desktop.interface", "clock-format", "12h" if twelve else "24h")
+
+
 # ---------- when nobody is there ----------
 IDLE = CFG / "hypr/hypridle.conf"; NEVER = 10**7; LISTENER = r"\n?listener\s*\{[^}]*\}\n?"
 AWAY = {"lock": r"lock-session|margay-lock|hyprlock|swaylock", "screen": r"wlopm --off|dpms", "sleep": r"margay-away sleep|systemctl (suspend|sleep)"}  # how to tell what a listener is for
@@ -532,7 +547,7 @@ def start():
         if "night" not in read(STATE): write(STATE, json.dumps(changed() | {"night": "times"}, indent=1) + "\n")
     if pieces(): desktop({k for k in changed() if k in DESKTOP})
     if popups(): run("makoctl", "reload")
-    clock()
+    face(); clock()
 
 
 def main(a):

@@ -34,7 +34,7 @@ SIZES = {  # where letters have a size: before it, the number, after it. The las
 FITS = ("fill", "fit", "center", "stretch", "tile"); SLIDE = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "margay-slide"  # the picture of the slideshow that is on the screen
 PARTS = {  # what Settings itself writes into your files
     "labwc/rc.xml": r"<!-- margay-keys: .*?<!-- margay-keys end -->|<repeatRate>.*?</repeatDelay>|<libinput>.*?</libinput>|<gap>\d+</gap>|<cornerRadius>\d+</cornerRadius>",
-    "labwc/themerc-override": r"border\.width: \d+", "hypr/hypridle.conf": r"(?:listener \{.*?\n\}\s*)+",
+    "labwc/themerc-override": r"border\.width: \d+", "hypr/hypridle.conf": r"(?:listener \{.*?\n\}\s*)+", "hypr/hyprlock.conf": r"\$TIME(?:12)?",
 }
 
 
