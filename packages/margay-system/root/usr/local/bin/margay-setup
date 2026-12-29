@@ -13,7 +13,9 @@ import base64, datetime, glob, importlib.machinery, importlib.util, json, os, re
 from pathlib import Path
 
 HOME = Path.home(); CFG = HOME / ".config"; MINE = CFG / "margay"; SKEL = Path("/etc/skel"); VERSION = 1
-SWITCHES = {"no-moods": "the cat has no moods", "no-usb-lock": "USB lock off", "no-clipboard-history": "no clipboard history", "no-agent-undo": "no undo copies for coding agents", "night-light": "warmer colours in the evening"}
+SWITCHES = {"no-moods": "the cat has no moods", "no-usb-lock": "USB lock off", "no-clipboard-history": "no clipboard history", "no-agent-undo": "no undo copies for coding agents"}
+TUNE = {"mouse_speed mouse_scroll mouse_natural left_handed pad_speed pad_scroll pad_natural pad_tap pad_typing swipe pointer": "mouse and touchpad", "gap rounding border animations blur shadow clear": "windows",
+        "night night_from night_to night_kelvin place": "night light"}
 SMALL = {"key-repeat": "[0-9]{2,4} [0-9]{1,3}", "update-days": "[0-9]{1,3}", "session": "auto|hyprland|sway|easy"}
 DNS = ("quad9", "adguard", "cloudflare", "network"); MAC = ("stable", "random", "real"); PICTURE = 8_000_000
 SECRET = re.compile(r"""(?im)^.*(key|token|secret|passw(or)?d|passphrase|credentials?|auth)(["']?\s*[=:]\s*["']?|["']\s*,\s*["'])[^\s"'$(){}<>]{12,}.*\n?""")  # export SOMETHING_API_KEY=...
@@ -57,13 +59,6 @@ def apps():
     return {"list": names, "without": without, "packages": sorted(more - foreign), "flatpak": sorted(flat - known), "aur": sorted(more & foreign)}
 
 
-def plain(name, text):
-    """A settings file without the parts that MargayOS itself writes into it"""
-    if name.endswith("labwc/rc.xml"): text = re.sub(r"<!-- margay-keys: .*?<!-- margay-keys end -->|<repeatRate>.*?</repeatDelay>", "", text, flags=re.S)
-    if name.endswith("hypridle.conf"): text = re.sub(r"timeout = \d+", "", text)
-    return text.lower().strip()  # painting writes colours in capitals
-
-
 def files(look):
     """Settings files you changed by hand: they differ from what came with MargayOS, in your colours"""
     paint = look.painter(look.SHIPPED, look.load()); found, secret = {}, []
@@ -74,7 +69,7 @@ def files(look):
         except UnicodeDecodeError: continue
         kept = HOME / ".local/state/margay/skel" / name; shipped = [old] + ([kept.read_text()] if kept.is_file() else [])  # or an older version that was never updated
         if name.removeprefix(".config/") in look.FILES: shipped = [paint(t, name) for t in shipped]
-        if plain(name, new) in [plain(name, t) for t in shipped]: continue
+        if look.plain(new, name) in [look.plain(t, name) for t in shipped]: continue
         new, n = SECRET.subn("", new); found[name] = new.replace(str(HOME), "@HOME@"); secret += [f"{n} in {name}"] if n else []
     return found, secret
 
@@ -86,7 +81,7 @@ def collect():
     except ValueError: keys = {}
     changed, secret = files(look)
     return {"margay-setup": VERSION, "made": datetime.date.today().isoformat(), "look": {"accent": s["accent"], "accent_hex": s["accent_hex"], "mode": s["mode"], "wallpaper": Path(wall).stem if ours else "own", "path": wall.replace(str(HOME), "@HOME@"), "picture": picture},
-            "switches": [n for n in SWITCHES if (MINE / n).exists()], **{n: v for n, w in SMALL.items() if re.fullmatch(w, v := read(MINE / n))}, "bar": {n: read(MINE / n) for n in ("bar", "bar-easy") if (MINE / n).exists()}, "keys": keys,
+            "switches": [n for n in SWITCHES if (MINE / n).exists()], **{n: v for n, w in SMALL.items() if re.fullmatch(w, v := read(MINE / n))}, "bar": {n: read(MINE / n) for n in ("bar", "bar-easy") if (MINE / n).exists()}, "keys": keys, "tune": tool("tune").changed(),
             "browser": out("xdg-settings", "get", "default-web-browser").removesuffix(".desktop"), "system": system(), "apps": apps(), "files": changed}, secret
 
 
@@ -103,7 +98,9 @@ def check(d):
     if re.fullmatch(r"(@HOME@)?/[^\x00-\x1f]{1,300}", got(l, "path", str)): c["look"]["path"] = l["path"]
     p = got(l, "picture", dict)
     if re.search(r"\.(png|jpe?g|webp|avif|jxl)$", got(p, "name", str), re.I) and len(got(p, "data", str)) < PICTURE * 1.4: c["look"]["picture"] = {"name": re.sub(r"[^\w. -]", "_", p["name"]).lstrip("."), "data": p["data"]}
-    c["switches"] = [n for n in words(d, "switches", "[a-z-]+") if n in SWITCHES]; c |= {n: d[n] for n, w in SMALL.items() if re.fullmatch(w, got(d, n, str))}
+    c["switches"] = [n for n in words(d, "switches", "[a-z-]+") if n in SWITCHES]; T = tool("tune"); c["tune"] = {k: T.check(k, v) for k, v in got(d, "tune", dict).items() if k in T.VALUES and T.check(k, v) is not None}
+    if "night-light" in words(d, "switches", "[a-z-]+"): c["tune"].setdefault("night", "times")  # setups from before it had settings
+    c |= {n: d[n] for n, w in SMALL.items() if re.fullmatch(w, got(d, n, str))}
     c["bar"] = {n: "\n".join(x for x in t.splitlines() if re.fullmatch(r"(position|height|left|center|right)( [\w/#.-]+)*", x)) for n, t in got(d, "bar", dict).items() if n in ("bar", "bar-easy") and isinstance(t, str)}
     valid = tool("keys").clean; k = got(d, "keys", dict)
     def combos(v):
@@ -133,7 +130,7 @@ def load_file(path):
 def show(c):
     l, s, a = c["look"], c["system"], c["apps"]; say = lambda t, v: v and print(f"  {t + ':':<18} {v}")
     say("Look", ", ".join(x for x in (l.get("accent"), l.get("mode"), ("your own picture" if "picture" in l else "" if l.get("wallpaper") == "own" else l.get("wallpaper", ""))) if x)); say("Desktop", ", ".join(x for x in ({"auto": "tiling", "easy": "easy mode"}.get(c.get("session"), c.get("session")), "old computer mode" if s.get("lite") else "", "own bar" if c["bar"] else "") if x))
-    say("Settings", ", ".join([SWITCHES[n] for n in c["switches"]] + ([f"locks after {s['lock']} minutes"] if 0 < s.get("lock", 0) < 1440 else []) + ([f"keyboard {s['keyboard'][0]}"] if "keyboard" in s else [])))
+    say("Settings", ", ".join([SWITCHES[n] for n in c["switches"]] + [what for keys, what in TUNE.items() if set(keys.split()) & set(c["tune"])] + ([f"locks after {s['lock']} minutes"] if 0 < s.get("lock", 0) < 1440 else []) + ([f"keyboard {s['keyboard'][0]}"] if "keyboard" in s else [])))
     say("Privacy", ", ".join(x for x in ({"network": "DNS of the network"}.get(s.get("dns"), "private DNS: " + s.get("dns", "")) if "dns" in s else "", "only encrypted lookups" if s.get("only-encrypted") else "", {"stable": "another address on every network", "random": "a new address every time", "real": "the real address"}.get(s.get("mac"), ""), "firewall" if s.get("firewall") else "", {"safer": "hardened kernel", "faster": "fast kernel"}.get(s.get("kernel"), "")) if x))
     k = c["keys"]; say("Shortcuts", ", ".join(([f"{len(k['keys'])} changed"] if k and k["keys"] else []) + [f"{o['title']} ({' '.join(o['keys'])}) runs: {o['run']}" for o in (k["own"] if k else [])])); say("Settings files", ", ".join(c["files"])); say("Apps", ", ".join(a["list"] + a["packages"] + a["flatpak"]))
     say("Not from Arch", ", ".join(a["aur"]) + " (add these yourself)" if a["aur"] else "")
@@ -156,12 +153,13 @@ def personal(c, accent=True):
     elif l.get("wallpaper", "own") != "own": do("margay-look", "wallpaper", l["wallpaper"]) or bad.append("wallpaper")
     for n in SWITCHES: (MINE / n).touch() if n in c["switches"] else (MINE / n).unlink(missing_ok=True)
     for n in SMALL: n in c and put(MINE / n, c[n] + "\n")
+    put(MINE / "tune.json", json.dumps(c["tune"], indent=1) + "\n")
     for n in ("bar", "bar-easy"): put(MINE / n, c["bar"][n] + "\n") if c["bar"].get(n) else (MINE / n).unlink(missing_ok=True)
     if c["keys"]: put(MINE / "keys.json", json.dumps(c["keys"], indent=1, ensure_ascii=False))
     do("margay-keys", "apply") or bad.append("shortcuts"); idle = CFG / "hypr/hypridle.conf"; n = c["system"].get("lock")
     if n is not None and idle.is_file(): it = iter([n * 60, n * 60 + 60] if n and n < 1440 else [10**7] * 2); put(idle, re.sub(r"timeout = \d+", lambda _: f"timeout = {next(it, 10**7)}", idle.read_text()))
     if os.environ.get("WAYLAND_DISPLAY"):
-        subprocess.run(["pkill", "-x", "hypridle"]); quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); subprocess.Popen(["hypridle"], **quiet); do("/usr/local/lib/margay-keyboard", "live"); do("margay-look", "night", "on" if "night-light" in c["switches"] else "off"); subprocess.Popen(["/usr/local/lib/margay-bar", "adapt"], **quiet)
+        subprocess.run(["pkill", "-x", "hypridle"]); quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); subprocess.Popen(["hypridle"], **quiet); do("/usr/local/lib/margay-keyboard", "live"); do("margay-tune", "start"); subprocess.Popen(["/usr/local/lib/margay-bar", "adapt"], **quiet)
     if c["browser"] and out("xdg-settings", "get", "default-web-browser") != c["browser"] + ".desktop" and glob.glob(f"/usr/share/applications/{c['browser']}.desktop"): do("xdg-settings", "set", "default-web-browser", c["browser"] + ".desktop")
     if safe.exists(): print(f"Your files as they were before are in {safe}")
     return bad

@@ -16,6 +16,7 @@ mapfile -t backup < <(cd "${startdir:-.}/root" && find etc -type f ! -path 'etc/
 build() {
     gcc $CPPFLAGS $CFLAGS $LDFLAGS -Wall -Wextra -Werror -fPIC -shared -s -o libmargay-busy.so "$startdir/busy.c" $(pkg-config --cflags --libs gtk+-3.0)
     gcc $CPPFLAGS $CFLAGS $LDFLAGS -Wall -Wextra -Werror -s -o margay-privacy-watch "$startdir/privacy.c" $(pkg-config --cflags --libs libpipewire-0.3)
+    gcc $CPPFLAGS $CFLAGS $LDFLAGS -Wall -Wextra -Werror -s -o margay-night "$startdir/night.c" $(pkg-config --cflags --libs wayland-client) -lm
     local x=/usr/share/wayland-protocols/staging/security-context/security-context-v1.xml
     wayland-scanner client-header $x security-context-v1.h; wayland-scanner private-code $x security-context-v1.c
     gcc $CPPFLAGS $CFLAGS $LDFLAGS -Wall -Wextra -Werror -s -I. -o margay-box "$startdir/box.c" security-context-v1.c $(pkg-config --cflags --libs wayland-client libseccomp)
@@ -26,7 +27,7 @@ package() {
     find "$pkgdir" -type d -exec chmod 755 {} +
     find "$pkgdir" -type f -exec chmod 644 {} +
     chmod 755 "$pkgdir"/usr/local/{bin,lib}/* "$pkgdir"/etc/grub.d/* "$pkgdir"/etc/NetworkManager/dispatcher.d/* "$pkgdir"/etc/skel/.local/bin/*
-    install -Dm755 margay-privacy-watch margay-box -t "$pkgdir/usr/local/lib"
+    install -Dm755 margay-privacy-watch margay-box margay-night -t "$pkgdir/usr/local/lib"
     install -Dm755 libmargay-busy.so -t "$pkgdir/usr/lib/gtk-3.0/modules"
     install -Dm755 margay-open-safely.so -t "$pkgdir/usr/lib/thunarx-3"
 }

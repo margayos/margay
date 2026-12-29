@@ -1,12 +1,14 @@
 #!/usr/bin/python3 -I
 """Margay Settings: everything the installer asks, and more, in one window."""
-import glob, json, os, re, shutil, subprocess, sys, threading, traceback
+import datetime, glob, importlib.machinery, importlib.util, json, os, re, shutil, subprocess, sys, threading, traceback
 from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 HOME = Path.home(); CFG = HOME / ".config/margay"
+sys.dont_write_bytecode = True; _tune = importlib.machinery.SourceFileLoader("tune", "/usr/local/bin/margay-tune"); tune = importlib.util.module_from_spec(importlib.util.spec_from_loader("tune", _tune)); _tune.exec_module(tune)
+DESK = os.environ.get("XDG_CURRENT_DESKTOP", "").lower(); DESK = next((d for d in ("hyprland", "sway") if DESK.startswith(d)), "easy")
 ACCENTS = {"ochre": "E5A63F", "blue": "5B9DFF", "teal": "2FC6B8", "green": "5FCB7A", "amber": "F6C945",
            "orange": "FF8F4D", "red": "FF6B6B", "pink": "F57FC4", "violet": "8A7CFF", "slate": "9AA5BE"}
 
@@ -73,10 +75,26 @@ class Page(Adw.PreferencesPage):
             background(lambda: action(on), back)
         r.connect("notify::active", flip); self.box.add(r); return r
 
-    def choice(self, title, note, options, value, action):
+    def slider(self, title, note, low, high, step, value, words, action, standard):
+        """words(v) stands next to it. action(v) runs while you drag, one after the other, and always for the last value"""
+        s = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, low, high, step); s.set_size_request(200, -1); s.set_valign(Gtk.Align.CENTER); s.set_value(value); s.busy = False
+        label = Gtk.Label(label=words(value), width_chars=7, xalign=1, css_classes=["dim-label", "numeric"]); at = lambda: round(round(s.get_value() / step) * step, 4)
+        back = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text="As it was at first", valign=Gtk.Align.CENTER, css_classes=["flat", "circular"], opacity=int(value != standard), sensitive=value != standard); back.connect("clicked", lambda _: s.set_value(standard))
+        def go(done=None):
+            if done == at(): s.busy = False; return
+            s.busy = True; v = at(); background(lambda: action(v), lambda _: go(v))
+        def moved(_):
+            label.set_label(words(at())); own = at() != standard; back.set_opacity(own); back.set_sensitive(own)
+            if not (s.busy or getattr(s, "quiet", False)): go()
+        s.connect("value-changed", moved); s.update_property([Gtk.AccessibleProperty.LABEL], [title]); box = Gtk.Box(spacing=4)
+        for w in (s, label, back): box.append(w)
+        r = self.row(title, note, suffix=box); r.scale = s; return r
+
+    def choice(self, title, note, options, value, action, search=False):
         """options: {id: label}"""
         ids = list(options); r = Adw.ComboRow(title=title, subtitle=note, model=Gtk.StringList.new(list(options.values())), use_markup=False)
         r.set_selected(ids.index(value) if value in ids else 0); r.last = r.get_selected()
+        if search: r.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")); r.set_search_match_mode(Gtk.StringFilterMatchMode.SUBSTRING); r.set_enable_search(True)
         def pick(*_):
             i = r.get_selected()
             if i == r.last: return
@@ -93,6 +111,11 @@ def admin(*args):
 
 
 def look(*args): return subprocess.run(["margay-look", *args], capture_output=True).returncode == 0
+
+
+def keep(key):
+    """For the rows below: what you choose goes to margay-tune"""
+    return lambda v: tune.put(**{key: v}) is None
 
 
 def look_page():
@@ -130,13 +153,26 @@ def look_page():
     return p
 
 
+def windows(p):
+    """Only what the desktop that is running can do"""
+    v = tune.everything(); lite = Path("/etc/margay/lite").exists(); px = lambda x: f"{x:.0f} px"
+    note = {"hyprland": "Old computer mode switches most of this off" if lite else "", "sway": "Rounded corners, animations, transparency and shadows only exist in Hyprland", "easy": "Animations, transparency and shadows only exist in Hyprland"}[DESK]
+    p.group("Windows", note); p.slider("Space between windows", "Only for windows that you put to the side" if DESK == "easy" else "", 0, 40, 2, v["gap"] if DESK != "easy" or "gap" in tune.changed() else 0, px, keep("gap"), 0 if DESK == "easy" else 6)
+    p.slider("Border", "", 0, 10, 1, v["border"], px, keep("border"), 2)
+    if DESK != "sway": p.slider("Rounded corners", "", 0, 30, 1, v["rounding"], px, keep("rounding"), 10)
+    if DESK == "hyprland":
+        p.switch("Animations", "Off is a little faster on weak graphics", v["animations"], keep("animations")); p.slider("Transparency", "Of the windows you are not working in", 0, 60, 5, v["clear"], lambda x: f"{x:.0f}%", keep("clear"), 0)
+        p.switch("Blur", "Behind transparent windows. Needs a good graphics card", v["blur"], keep("blur")); p.switch("Shadows", "", v["shadow"], keep("shadow"))
+
+
 def desktop_page():
     p = Page("Desktop", "view-grid-symbolic")
-    p.group("Windows", "Used from the next login")
+    p.group("Desktop", "Used from the next login")
     now = read(CFG / "session") or read("/etc/margay/session") or "auto"
     p.choice("Style", "Tiling arranges windows for you. Easy mode has title bars and a taskbar", {"auto": "Tiling (picks the best for this PC)", "easy": "Easy mode", "hyprland": "Tiling: Hyprland", "sway": "Tiling: Sway, lighter"}, now, lambda v: look("desktop", v))
     p.switch("Old computer mode", "For little memory or a slow processor: the lightest tiling desktop, no animations, and browsers put tabs you don't look at to sleep sooner. Complete after a restart", Path("/etc/margay/lite").exists(), lambda on: look("lite", "on" if on else "off"))
     p.button("Log out now", "Save your work first", "Log out", lambda: start("margay-menu", "power"))
+    windows(p)
     p.group("Everyday")
     p.switch("Clipboard history", "SUPER + Shift + V. Kept in memory only, gone after a restart. Used from the next login", not (CFG / "no-clipboard-history").exists(),
              lambda on: (CFG.mkdir(parents=True, exist_ok=True), (CFG / "no-clipboard-history").unlink(missing_ok=True) if on else (CFG / "no-clipboard-history").touch()) and True)
@@ -175,7 +211,7 @@ BAR = {"cat": ("Cat", "Opens your apps. Its face shows how the computer is doing
 
 
 def bar_page():
-    p = Page("Bar", "focus-top-bar-symbolic"); desk = os.environ.get("XDG_CURRENT_DESKTOP", "").lower(); desk = next((d for d in ("hyprland", "sway") if desk.startswith(d)), "easy"); file = CFG / ("bar-easy" if desk == "easy" else "bar")
+    p = Page("Bar", "focus-top-bar-symbolic"); desk = DESK; file = CFG / ("bar-easy" if desk == "easy" else "bar")
     calls = {"pulseaudio": "volume", "backlight": "brightness", "idle_inhibitor": "awake", "mpris": "music", "network#speed": "speed", "wlr/taskbar": "windows"}; SIDES = {"left": "Left", "center": "Middle", "right": "Right", "off": "Not shown"}
     signs = ("custom/install", "custom/record", "custom/privacy", "sway/mode")
     def load():
@@ -320,6 +356,32 @@ def profiles(sets):
     return text
 
 
+def evening(p):
+    """Night light"""
+    g = p.group("Night light", "Warmer colours in the evening, easier on the eyes"); v = tune.everything(); rows = {}; wait = [0]
+    def show(*_):
+        """What belongs to the choice, and the times of today"""
+        v = tune.everything(); s = tune.sun(datetime.date.today()) if v["night"] == "sun" else None
+        for n in ("from", "to"): rows[n].set_visible(v["night"] == "times")
+        rows["city"].set_visible(v["night"] == "sun"); rows["city"].set_subtitle(f"Sunset today at {s[1]:%H:%M}, sunrise at {s[0]:%H:%M}" if s else "The sun does not rise or set there today, so from 20:00 to 6:30")
+        r = rows["now"]; r.set_subtitle("Until you switch it off" if v["night"] == "off" else "Until the next of these times"); r.quiet = True; r.set_active(tune.night_now()[0]); r.quiet = False
+    def then(key): return lambda x: (tune.put(**{key: x}), GLib.idle_add(show))[0] is None
+    def warm(x):
+        """You see it while you drag, also at noon: then it goes back after three seconds"""
+        tune.glow(6500 - x, .15); tune.put(night_kelvin=6500 - x)
+        def after():
+            if wait[0]: GLib.source_remove(wait[0])
+            wait[0] = GLib.timeout_add_seconds(3, lambda: (wait.__setitem__(0, 0), background(tune.night)) and False)
+        GLib.idle_add(after)
+    p.choice("When", "", {"off": "Never by itself", "times": "At fixed times", "sun": "From sunset to sunrise"}, v["night"], then("night"))
+    times = lambda now: {t: t for t in sorted({f"{h:02}:{m:02}" for h in range(24) for m in (0, 30)} | {now})}
+    rows["from"] = p.choice("From", "It gets warmer over half an hour", times(v["night_from"]), v["night_from"], then("night_from")); rows["to"] = p.choice("To", "", times(v["night_to"]), v["night_to"], then("night_to"))
+    city = lambda z: (lambda a: a[-1] + f" ({', '.join(reversed(a[:-1]))})" * (len(a) > 1))(z.replace("_", " ").split("/")); here = city(tune.zone()) if tune.zone() in tune.places() else "not known"
+    rows["city"] = p.choice("City", "", {"": f"As the clock: {here}"} | {z: city(z) for z in sorted(tune.places(), key=lambda z: z.split("/")[-1])}, v["place"], then("place"), search=True)
+    p.slider("Strength", "", 500, 5000, 100, 6500 - v["night_kelvin"], lambda x: f"{6500 - x:.0f} K", warm, 2700)
+    rows["now"] = p.switch("On now", "", False, lambda on: tune.night("on" if on else "off") is None); show(); return g
+
+
 def screens_page():
     p = Page("Screens", "video-display-symbolic"); groups = []; now = []
     name = lambda some: " + ".join(sorted(s["id"] for s in some))
@@ -412,7 +474,7 @@ def screens_page():
             z = {str(f): f"{f:.0%}" for f in zooms(s) + [s["scale"]] * (s["scale"] not in zooms(s))}
             if len(z) > 1: p.choice("Size of everything", "Text, windows and buttons", z, str(s["scale"]), lambda v, s=s: change(s, scale=float(v)))
             p.choice("Direction", "", {"normal": "Normal", "90": "On its side", "270": "On its other side", "180": "Upside down"}, s["turn"], lambda v, s=s: change(s, turn=v))
-        groups.append(p.group("In the evening")); p.switch("Night light", "Warmer colours from 20:00 to 6:30", (CFG / "night-light").exists(), lambda on: look("night", "on" if on else "off"))
+        groups.append(evening(p))
     fill(); Gdk.Display.get_default().get_monitors().connect("items-changed", lambda *_: GLib.timeout_add(900, lambda: fill() and False))
     return p
 
@@ -484,6 +546,20 @@ def keyboard_page():
         p.choice("It repeats after", "", {"200": "0.2 seconds", "300": "0.3 seconds", "400": "0.4 seconds", "600": "0.6 seconds", "1000": "1 second"}, delay, lambda v: repeat(v, rate))
         p.choice("Speed", "", {"15": "Slow", "25": "Normal", "40": "Fast", "60": "Very fast"}, rate, lambda v: repeat(delay, v))
     fill(); return p
+
+
+def mouse_page():
+    p = Page("Mouse and touchpad", "input-mouse-symbolic"); v = tune.everything(); speed = lambda x: "Normal" if not x else f"{x * 100:+.0f}%"; times = lambda x: f"{x:g} ×"
+    p.group("Mouse"); p.slider("Pointer speed", "", -1, 1, .05, v["mouse_speed"], speed, keep("mouse_speed"), 0); p.slider("Scroll speed", "", .2, 4, .1, v["mouse_scroll"], times, keep("mouse_scroll"), 1)
+    p.switch("Natural scrolling", "The page follows the wheel the other way round, like on a phone", v["mouse_natural"], keep("mouse_natural"))
+    p.switch("Left-handed", "The right button clicks, the left one opens the menu", v["left_handed"], keep("left_handed"))
+    if tune.touchpads():
+        p.group("Touchpad"); p.slider("Pointer speed", "", -1, 1, .05, v["pad_speed"], speed, keep("pad_speed"), 0); p.slider("Scroll speed", "", .2, 4, .1, v["pad_scroll"], times, keep("pad_scroll"), 1)
+        p.switch("Natural scrolling", "The page follows your fingers", v["pad_natural"], keep("pad_natural")); p.switch("Tap to click", "One finger clicks, two open the menu", v["pad_tap"], keep("pad_tap"))
+        p.switch("Ignore it while typing", "So your hand does not move the pointer", v["pad_typing"], keep("pad_typing"))
+        if DESK != "easy": p.choice("Swipe to the next workspace", "Sideways, not in easy mode", {"3": "Three fingers", "4": "Four fingers", "off": "Off"}, v["swipe"], keep("swipe"))
+    p.group("Pointer"); sizes = {16: "Small", 24: "Normal", 32: "Large", 48: "Very large", 64: "Huge"}; sizes |= {} if v["pointer"] in sizes else {v["pointer"]: str(v["pointer"])}
+    p.choice("Size", "Programs that are open follow when you start them again", sizes, v["pointer"], keep("pointer")); return p
 
 
 def shortcuts_page():
@@ -873,8 +949,8 @@ def about_page():
     return p
 
 
-PAGES = [("look", look_page), ("desktop", desktop_page), ("bar", bar_page), ("screens", screens_page), ("keyboard", keyboard_page), ("shortcuts", shortcuts_page), ("network", network_page), ("power", power_page), ("privacy", privacy_page), ("apps", apps_page), ("updates", updates_page), ("about", about_page)]
-TITLES = {"look": ("Look", "preferences-desktop-appearance-symbolic"), "desktop": ("Desktop", "view-grid-symbolic"), "bar": ("Bar", "focus-top-bar-symbolic"), "screens": ("Screens", "video-display-symbolic"), "keyboard": ("Keyboard", "input-keyboard-symbolic"),
+PAGES = [("look", look_page), ("desktop", desktop_page), ("bar", bar_page), ("screens", screens_page), ("keyboard", keyboard_page), ("mouse", mouse_page), ("shortcuts", shortcuts_page), ("network", network_page), ("power", power_page), ("privacy", privacy_page), ("apps", apps_page), ("updates", updates_page), ("about", about_page)]
+TITLES = {"look": ("Look", "preferences-desktop-appearance-symbolic"), "desktop": ("Desktop", "view-grid-symbolic"), "bar": ("Bar", "focus-top-bar-symbolic"), "screens": ("Screens", "video-display-symbolic"), "keyboard": ("Keyboard", "input-keyboard-symbolic"), "mouse": ("Mouse and touchpad", "input-mouse-symbolic"),
           "shortcuts": ("Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic"), "network": ("Network, Bluetooth, sound", "network-wireless-symbolic"), "power": ("Power", "battery-good-symbolic"),
           "privacy": ("Privacy and security", "security-high-symbolic"), "apps": ("Apps and coding", "applications-engineering-symbolic"), "updates": ("Updates and undo", "software-update-available-symbolic"), "about": ("About", "help-about-symbolic")}
 

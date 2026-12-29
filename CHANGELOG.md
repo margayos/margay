@@ -20,6 +20,11 @@ An installed MargayOS gets every update as it comes. A release is a new download
   your desk. A change goes back by itself after 15 seconds unless you confirm it.
 - *Settings > Keyboard*: the layout, a second layout and the keys to switch, what Caps Lock does, and how fast a held key
   repeats. The login screen follows.
+- **Night light** with a slider for its strength that you see at once. It comes on at your own times, or from sunset to
+  sunrise in a city you choose. MargayOS works that out itself and asks nobody where you are.
+- *Settings > Mouse and touchpad*: speed of the pointer and of scrolling, scroll direction, left-handed buttons, tap to
+  click, the swipe to the next workspace, and the pointer's size.
+- *Settings > Desktop*: space between windows, borders, rounded corners, animations, transparency, blur and shadows.
 - Everything comes up at a size that fits the screen, for example 125% on a 14 inch laptop. Before, Hyprland made most
   laptops too big and some projectors huge, and Sway and easy mode left everything tiny on very fine screens.
 - Hyprland: X11 programs such as Steam are sharp at 125% and 150%, and full-screen games get the screen's real resolution.

@@ -24,12 +24,15 @@ client.unfocused        #33281f #0E0D0C #B8A78D #33281f   #33281f
 client.urgent           #FF6154 #1E1713 #F3E6CF #FF6154   #FF6154
 
 ### Input
-# Layout and key repeat: Settings > Keyboard. Your own go below this line: input type:keyboard xkb_layout us
-include $XDG_RUNTIME_DIR/margay-keyboard.sway
 input type:touchpad {
     tap enabled
     natural_scroll enabled
 }
+# three fingers sideways: the next workspace
+bindgesture swipe:3:left workspace next_on_output
+bindgesture swipe:3:right workspace prev_on_output
+# What you chose in Settings (keyboard, mouse, touchpad, windows). Your own go below this line: input type:keyboard xkb_layout us
+include $XDG_RUNTIME_DIR/margay-keyboard.sway
 floating_modifier $mod normal
 focus_follows_mouse yes
 

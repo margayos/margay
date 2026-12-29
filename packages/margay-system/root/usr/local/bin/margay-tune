@@ -1,0 +1,338 @@
+#!/usr/bin/python3 -I
+"""What Settings lets you adjust and the desktops have no common place for: mouse, touchpad, windows, night light, pop-ups.
+
+  margay-tune show                       every value
+  margay-tune set KEY VALUE [KEY VALUE]  change it now and for good ("default": as MargayOS comes)
+  margay-tune night on|off|toggle        warmer colours now, or not, until the next time on the schedule
+  margay-tune quiet on|off|toggle        do not disturb
+  margay-tune start | clock              (login, timer) what this time of day asks for
+
+Only what you changed is kept, in ~/.config/margay/tune.json. margay-settings and margay-panel use this file as a library."""
+import datetime as dt, fcntl, json, math, os, re, subprocess, sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+HOME = Path.home(); CFG = HOME / ".config"; OWN = CFG / "margay"; STATE = OWN / "tune.json"
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp"); NOW = RUN / "margay-tune.json"  # until the next login
+VALUES = {  # name: (as MargayOS comes, smallest, largest) or (as it comes, every choice)
+    "mouse_speed": (0, -1, 1), "mouse_scroll": (1, .2, 4), "mouse_natural": (False,), "left_handed": (False,),
+    "pad_speed": (0, -1, 1), "pad_scroll": (1, .2, 4), "pad_natural": (True,), "pad_tap": (True,), "pad_typing": (True,), "swipe": ("3", "3", "4", "off"),
+    "gap": (6, 0, 60), "rounding": (10, 0, 30), "border": (2, 0, 10), "animations": (True,), "blur": (False,), "shadow": (False,), "clear": (0, 0, 60),
+    "pointer": (24, 16, 96),
+    "night": ("off", "off", "times", "sun"), "night_from": ("20:00", "time"), "night_to": ("06:30", "time"), "night_kelvin": (3800, 1500, 6000), "place": ("", "place"),
+}
+GLIDE = 1800  # seconds from normal to warm on the schedule
+SESSION = ("WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP", "HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "LABWC_PID")
+
+
+def run(*cmd, wait=True, **kw):
+    try:
+        if wait: return subprocess.run(cmd, capture_output=True, text=True, timeout=10, **kw).stdout.strip()
+        subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, **kw)
+    except (OSError, subprocess.TimeoutExpired): pass
+    return ""
+
+
+def works(*cmd):
+    try: return subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired): return False
+
+
+def read(path):
+    try: found = json.loads(path.read_text())
+    except (OSError, ValueError): found = {}
+    return found if isinstance(found, dict) else {}
+
+
+def write(path, text):
+    """Whole or not at all, and not when nothing changed. True: it changed."""
+    try:
+        if path.read_text() == text: return False
+    except OSError: pass
+    path.parent.mkdir(parents=True, exist_ok=True); new = path.with_name(path.name + ".new"); new.write_text(text)
+    if path.exists(): new.chmod(path.stat().st_mode & 0o777)
+    new.replace(path.resolve() if path.is_symlink() else path); return True
+
+
+def check(key, value):
+    """The value in its proper form, or None when it does not fit."""
+    rule = VALUES[key]; standard = rule[0]
+    if value == "default": return standard
+    if isinstance(standard, bool): return value if isinstance(value, bool) else {"on": True, "true": True, "off": False, "false": False}.get(str(value).lower())
+    if rule[1:] == ("time",): m = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", str(value)); return f"{int(m[1]):02}:{m[2]}" if m else None
+    if rule[1:] == ("place",): return value if value == "" or value in places() else None
+    if isinstance(standard, str): return value if value in rule[1:] else None
+    try: number = float(value)
+    except (TypeError, ValueError): return None
+    if not math.isfinite(number): return None
+    number = min(max(number, rule[1]), rule[2]); return int(number) if number == int(number) else round(number, 3)
+
+
+def changed():
+    kept = read(STATE); good = {k: check(k, v) for k, v in kept.items() if k in VALUES}
+    return {k: v for k, v in good.items() if v is not None and v != VALUES[k][0]}
+
+
+def everything(): return {k: v[0] for k, v in VALUES.items()} | changed()
+def get(key): return everything()[key]
+
+
+def put(**new):
+    """Change some values: kept, and applied to the desktop that is running. Raises ValueError for one that does not fit."""
+    fine = {k: check(k, v) for k, v in new.items()}
+    if None in fine.values(): raise ValueError(", ".join(k for k, v in fine.items() if v is None))
+    before = changed(); after = {k: v for k, v in (before | fine).items() if v != VALUES[k][0]}
+    if after == before: return
+    write(STATE, json.dumps(after, indent=1) + "\n"); what = {k for k in fine if before.get(k) != after.get(k)}
+    if what & set(DESKTOP): desktop(what, back={k for k in what if k not in after})
+    if what & {"night", "night_from", "night_to", "night_kelvin", "place"}:
+        if what == {"night_kelvin"}: night() if night_now()[0] else None
+        else: now(night=None); clock()
+
+
+def now(**new):
+    """What holds only until the next login: {"night": ["on", until]}"""
+    kept = read(NOW); kept.update(new); write(NOW, json.dumps({k: v for k, v in kept.items() if v is not None})); return kept
+
+
+# ---------- mouse, touchpad, windows ----------
+DESKTOP = {  # name: its place in Hyprland
+    "mouse_speed": "input.sensitivity", "mouse_scroll": "input.scroll_factor", "mouse_natural": "input.natural_scroll", "left_handed": "input.left_handed",
+    "pad_speed": "", "pad_scroll": "input.touchpad.scroll_factor", "pad_natural": "input.touchpad.natural_scroll", "pad_tap": "input.touchpad.tap_to_click",
+    "pad_typing": "input.touchpad.disable_while_typing", "swipe": "", "gap": "", "rounding": "decoration.rounding", "border": "general.border_size",
+    "animations": "animations.enabled", "blur": "decoration.blur.enabled", "shadow": "decoration.shadow.enabled", "clear": "", "pointer": "",
+}
+
+
+def pointer_theme(): return "Bibata-Modern-Classic" if Path("/usr/share/icons/Bibata-Modern-Classic/index.theme").exists() else "Adwaita"
+
+
+def touchpads():
+    found = []
+    for node in Path("/sys/class/input").glob("event*"):
+        try:
+            if "E:ID_INPUT_TOUCHPAD=1" in Path("/run/udev/data/c" + (node / "dev").read_text().strip()).read_text(): found.append((node / "device/name").read_text().strip())
+        except OSError: pass
+    return found
+
+
+def lua(v):
+    if isinstance(v, dict): return "{ " + ", ".join(f"{k} = {lua(x)}" for k, x in v.items()) + " }"
+    return str(v).lower() if isinstance(v, bool) else json.dumps(v)
+
+
+def hyprland(v):
+    """Lines for Hyprland's settings, only for the values in v."""
+    tree = {}; out = []
+    def place(path, value):
+        *way, last = path.split("."); at = tree
+        for step in way: at = at.setdefault(step, {})
+        at[last] = value
+    for k, value in v.items():
+        if DESKTOP.get(k): place(DESKTOP[k], value)
+    if "gap" in v: place("general.gaps_in", round(v["gap"] / 2)); place("general.gaps_out", v["gap"] + 4 if v["gap"] else 0)
+    if "clear" in v: place("decoration.inactive_opacity", round(1 - v["clear"] / 100, 2))
+    if v.get("blur"): place("decoration.blur.size", 6); place("decoration.blur.passes", 2)
+    if tree: out.append(f"hl.config({lua(tree)})")
+    if "pointer" in v: out += [f'hl.env("{name}", "{v["pointer"]}")' for name in ("XCURSOR_SIZE", "HYPRCURSOR_SIZE")]
+    # one speed for every pointer, unless the touchpad gets its own
+    if "pad_speed" in v or "mouse_speed" in v: out += [f"hl.device({lua({'name': n.lower().replace(' ', '-'), 'sensitivity': v.get('pad_speed', 0)})})" for n in touchpads()]
+    if v.get("swipe", "3") != "3":  # hyprland.lua asks for three fingers after this
+        out.append('do local ask = hl.gesture; hl.gesture = function(g) if not (g.fingers == 3 and g.direction == "horizontal" and g.action == "workspace") then ask(g) end end'
+                   + (' ask({ fingers = 4, direction = "horizontal", action = "workspace" })' if v["swipe"] == "4" else "") + " end")
+    return "".join(line + "\n" for line in out)
+
+
+def sway(v):
+    yes = lambda b: "enabled" if b else "disabled"; both = ("pointer", "touchpad"); out = []
+    for k, types, line in (("mouse_speed", both[:1], lambda x: f"pointer_accel {x}"), ("mouse_scroll", both[:1], lambda x: f"scroll_factor {x}"), ("mouse_natural", both[:1], lambda x: f"natural_scroll {yes(x)}"),
+                           ("left_handed", both, lambda x: f"left_handed {yes(x)}"), ("pad_speed", both[1:], lambda x: f"pointer_accel {x}"), ("pad_scroll", both[1:], lambda x: f"scroll_factor {x}"),
+                           ("pad_natural", both[1:], lambda x: f"natural_scroll {yes(x)}"), ("pad_tap", both[1:], lambda x: f"tap {yes(x)}"), ("pad_typing", both[1:], lambda x: f"dwt {yes(x)}")):
+        if k in v: out += [f"input type:{t} {line(v[k])}" for t in types]
+    if "gap" in v: out += [f"gaps inner {v['gap']}", f"gaps outer {4 if v['gap'] else 0}"]
+    if "border" in v: out += [f"default_border pixel {v['border']}", f"default_floating_border pixel {v['border']}"]
+    if "pointer" in v: out.append(f"seat * xcursor_theme {pointer_theme()} {v['pointer']}")
+    if v.get("swipe", "3") != "3":
+        for way, to in (("left", "next"), ("right", "prev")):
+            out.append(f"bindgesture --no-warn swipe:3:{way} nop")
+            if v["swipe"] == "4": out.append(f"bindgesture --no-warn swipe:4:{way} workspace {to}_on_output")
+    return "".join(line + "\n" for line in out)
+
+
+def easy(v):
+    """Easy mode reads its settings from files of your own: change just these places in them."""
+    f = CFG / "labwc/rc.xml"; yes = lambda b: "yes" if b else "no"
+    try: text = f.read_text()
+    except OSError: return
+    part = re.search(r"<libinput>.*?</libinput>|<libinput\s*/>", text, re.S)
+    try: tree = ET.fromstring(part[0] if part else "<libinput/>")
+    except ET.ParseError: return
+    def put_in(category, name, value, standard):
+        device = next((d for d in tree if d.get("category") == category), None); value = str(value)
+        if device is None:
+            if value == standard: return
+            device = ET.SubElement(tree, "device", category=category)
+        at = device.find(name)
+        if at is None:
+            if value == standard: return
+            at = ET.SubElement(device, name)
+        elif value == standard and not (category == "touchpad" and name in ("naturalScroll", "tap")): device.remove(at); return  # those two come with MargayOS
+        at.text = value
+    for category, w in (("non-touch", "mouse"), ("touchpad", "pad")):
+        put_in(category, "pointerSpeed", v[w + "_speed"], "0"); put_in(category, "scrollFactor", v[w + "_scroll"], "1")
+        put_in(category, "naturalScroll", yes(v[w + "_natural"]), yes(w == "pad")); put_in(category, "leftHanded", yes(v["left_handed"]), "no")
+    put_in("touchpad", "tap", yes(v["pad_tap"]), "yes"); put_in("touchpad", "disableWhileTyping", yes(v["pad_typing"]), "yes")
+    for d in list(tree):
+        if not len(d): tree.remove(d)
+    new = ET.tostring(tree, encoding="unicode")
+    text = text.replace(part[0], new) if part else text.replace("<keyboard>", new + "\n  <keyboard>", 1)
+    text = re.sub(r"<gap>\d+</gap>", f"<gap>{v['gap'] if 'gap' in changed() else 0}</gap>", text); text = re.sub(r"<cornerRadius>\d+</cornerRadius>", f"<cornerRadius>{v['rounding']}</cornerRadius>", text)
+    write(f, text); f = CFG / "labwc/themerc-override"
+    try: write(f, re.sub(r"(?m)^border\.width:.*", f"border.width: {v['border']}", f.read_text()))
+    except OSError: pass
+    f = CFG / "labwc/environment"; kept = [line for line in (f.read_text().splitlines() if f.exists() else []) if not line.startswith("XCURSOR_SIZE=")]
+    if "pointer" in changed(): write(f, "\n".join(kept + [f"XCURSOR_SIZE={v['pointer']}"]) + "\n")
+    elif f.exists(): write(f, "\n".join(kept) + "\n") if kept else f.unlink()
+
+
+def pieces():
+    """The files that margay-keyboard hands to Hyprland and Sway at login and that they read again after a reload."""
+    v = {k: x for k, x in changed().items() if k in DESKTOP}; new = False
+    for name, text in (("desktop.lua", hyprland(v)), ("desktop.sway", sway(v))):
+        f = OWN / name
+        if text: new |= write(f, text)
+        elif f.exists(): f.unlink(); new = True
+    return new
+
+
+def desktop(what=(), back=()):
+    """Apply to the desktop that is running. `back`: values that are as MargayOS comes again; those only the desktop's own settings file knows."""
+    pieces(); easy(everything()); v = everything(); some = {k: v[k] for k in what if k in DESKTOP}
+    run("/usr/local/lib/margay-keyboard")  # the files that are read after a reload
+    if "pointer" in what: run("gsettings", "set", "org.gnome.desktop.interface", "cursor-size", str(v["pointer"]))
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        if "pointer" in some: run("hyprctl", "setcursor", pointer_theme(), str(v["pointer"]))
+        if back or "swipe" in some: run("hyprctl", "reload")
+        else: run("hyprctl", "eval", hyprland(some | ({"pad_speed": v["pad_speed"]} if "mouse_speed" in some else {})))
+    elif os.environ.get("SWAYSOCK"):
+        if back or "swipe" in some: run("swaymsg", "reload"); some = {k: x for k, x in some.items() if k in ("gap", "border")}  # a reload leaves these alone on what is open
+        sway_now(some)
+    elif os.environ.get("LABWC_PID"): run("labwc", "--reconfigure")
+
+
+def sway_now(v):
+    lines = [line for line in sway(v).splitlines() if not line.startswith("gaps ")]
+    if "gap" in v: lines += [f"gaps inner all set {v['gap']}", f"gaps outer all set {4 if v['gap'] else 0}"]
+    if "border" in v: lines.append(f"[all] border pixel {v['border']}")
+    if lines: run("swaymsg", "; ".join(lines))
+
+
+# ---------- day and night ----------
+def places():
+    """{"Europe/Berlin": (52.5, 13.4), ...}, from the system's list of time zones: a choice of cities without asking anybody where you are."""
+    if not places.known:
+        try: rows = Path("/usr/share/zoneinfo/zone.tab").read_text().splitlines()
+        except OSError: rows = []
+        for row in rows:  # DE	+5230+01322	Europe/Berlin	most of Germany: degrees and minutes
+            m = re.match(r"[A-Z]{2}\t([+-])(\d\d)(\d\d)(?:\d\d)?([+-])(\d{3})(\d\d)(?:\d\d)?\t(\S+)", row)
+            if m: places.known[m[7]] = tuple((-1 if sign == "-" else 1) * (int(d) + int(minutes) / 60) for sign, d, minutes in (m.groups()[:3], m.groups()[3:6]))
+    return places.known
+places.known = {}
+
+
+def zone():
+    try: return os.path.realpath("/etc/localtime").split("/zoneinfo/")[1].removeprefix("posix/")
+    except IndexError: return ""
+
+
+def sun(day, place=None):
+    """Sunrise and sunset of a day, in this computer's time, to a minute or two. None where the sun does not rise or set that day."""
+    where = places().get(place or get("place") or zone())
+    if not where: return None
+    lat, lon = where; n = (day - dt.date(2000, 1, 1)).days - lon / 360; rad = math.radians
+    m = (357.5291 + .98560028 * n) % 360; c = 1.9148 * math.sin(rad(m)) + .02 * math.sin(rad(2 * m)) + .0003 * math.sin(rad(3 * m)); l = (m + c + 282.9372) % 360
+    noon = 2451545 + n - .0009 + .0053 * math.sin(rad(m)) - .0069 * math.sin(rad(2 * l)); tilt = math.asin(math.sin(rad(l)) * math.sin(rad(23.4397)))
+    x = (math.sin(rad(-.833)) - math.sin(rad(lat)) * math.sin(tilt)) / (math.cos(rad(lat)) * math.cos(tilt))
+    if abs(x) > 1: return None
+    half = math.degrees(math.acos(x)) / 360
+    return tuple(dt.datetime.fromtimestamp((j - 2440587.5) * 86400) for j in (noon - half, noon + half))
+
+
+def at(day, clock_time): return dt.datetime.combine(day, dt.time(*map(int, clock_time.split(":"))))
+
+
+def turns(kind, start, end, t):
+    """When a schedule starts and ends around the time t: [(when, True or False), ...]. Some days around it: a city on the other side of the world has another date"""
+    out = []
+    for i in range(-2, 4):
+        day = t.date() + dt.timedelta(i); s = sun(day) if kind == "sun" else None
+        out += [(s[1] if s else at(day, start), True), (s[0] if s else at(day, end), False)]
+    return sorted(out)
+
+
+def state(kind, start, end, t):
+    """(is it on at t, since when, until when)"""
+    if kind == "off" or (kind == "times" and start == end): return False, None, None
+    all_ = turns(kind, start, end, t); last = [x for x in all_ if x[0] <= t][-1]; return last[1], last[0], next(x[0] for x in all_ if x[0] > t)
+
+
+def night_now(t=None):
+    """(warm or not, since when, until when) with the switch "now" taken into account. `since` None: no gliding."""
+    t = t or dt.datetime.now(); v = everything(); on, since, until = state(v["night"], v["night_from"], v["night_to"], t); own = read(NOW).get("night")
+    if own and (not own[1] or t.timestamp() < own[1]): return own[0] == "on", None, until
+    return on, since, until
+
+
+def night(want=None):
+    """Colours as they have to be now. want: "on", "off" or "toggle", until the next time on the schedule."""
+    t = dt.datetime.now(); v = everything(); on, since, until = night_now(t)
+    if want:
+        if want == "toggle": want = "off" if on else "on"
+        plan, _, until = state(v["night"], v["night_from"], v["night_to"], t)
+        now(night=None if plan == (want == "on") else [want, until.timestamp() if until else 0]); glow(v["night_kelvin"] if want == "on" else 6500, 1); return
+    warm = v["night_kelvin"]; rest = GLIDE - (t - since).total_seconds() if since else 0
+    if rest > 1:  # in the middle of it: from where it would be by now
+        done = 1 - rest / GLIDE; glow(warm if on else 6500, rest, round(6500 + (warm - 6500) * (done if on else 1 - done)))
+    else: glow(warm if on else 6500, 1)
+
+
+def glow(kelvin, seconds=0, start=None):
+    """Tell margay-night. It is started when it is needed, as a service of its own: what called this may end long before the evening does."""
+    order = [str(round(kelvin)), str(round(seconds, 1))] + ([str(start)] if start else []); program = "/usr/local/lib/margay-night"
+    if not os.environ.get("WAYLAND_DISPLAY") or works(program, "tell", *order) or (kelvin >= 6500 and not start): return
+    if not works("systemd-run", "--user", "--quiet", "--collect", "--unit=margay-night", "-E", "WAYLAND_DISPLAY", program, *order): run(program, *order, wait=False)
+
+
+# ---------- the timer ----------
+def clock():
+    """Do what this time asks for, and come back when the next thing is due. No program waits for that: systemd starts this again."""
+    t = dt.datetime.now(); night(); due = [night_now(t)[2]]
+    run("systemctl", "--user", "stop", "margay-clock-*.timer"); due = [d for d in due if d]
+    if due:
+        when = max(min(due), t + dt.timedelta(seconds=2)) + dt.timedelta(seconds=1)
+        run("systemd-run", "--user", "--quiet", "--collect", f"--unit=margay-clock-{when:%s}", when.strftime("--on-calendar=%Y-%m-%d %H:%M:%S"), "--timer-property=AccuracySec=1s",
+            *(x for name in SESSION if name in os.environ for x in ("-E", name)), "/usr/local/bin/margay-tune", "clock")
+
+
+def start():
+    old = OWN / "night-light"  # until now a switch without settings
+    if old.exists():
+        old.unlink()
+        if "night" not in read(STATE): write(STATE, json.dumps(changed() | {"night": "times"}, indent=1) + "\n")
+    if pieces(): desktop({k for k in changed() if k in DESKTOP})
+    clock()
+
+
+def main(a):
+    if a[:1] == ["show"]: print(json.dumps(everything(), indent=1)); return 0
+    if a[:1] == ["set"] and len(a) > 2 and len(a) % 2 and set(a[1::2]) <= set(VALUES):
+        try: put(**dict(zip(a[1::2], a[2::2]))); return 0
+        except ValueError as e: print("Does not fit: " + str(e), file=sys.stderr); return 2
+    lock = open(RUN / "margay-tune.lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
+    if len(a) == 2 and a[0] == "night" and a[1] in ("on", "off", "toggle"): night(a[1]); return 0
+    if a == ["start"]: start(); return 0
+    if a == ["clock"]: clock(); return 0
+    print(__doc__); return 2
+
+
+if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

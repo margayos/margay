@@ -142,7 +142,6 @@ cliphist
 brightnessctl
 playerctl
 wlopm
-wlsunset
 polkit
 polkit-gnome
 qt5-wayland
