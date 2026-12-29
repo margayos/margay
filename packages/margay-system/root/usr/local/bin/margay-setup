@@ -15,7 +15,7 @@ from pathlib import Path
 HOME = Path.home(); CFG = HOME / ".config"; MINE = CFG / "margay"; SKEL = Path("/etc/skel"); VERSION = 1
 SWITCHES = {"no-moods": "the cat has no moods", "no-usb-lock": "USB lock off", "no-clipboard-history": "no clipboard history", "no-agent-undo": "no undo copies for coding agents"}
 TUNE = {"mouse_speed mouse_scroll mouse_natural left_handed pad_speed pad_scroll pad_natural pad_tap pad_typing swipe pointer": "mouse and touchpad", "gap rounding border animations blur shadow clear": "windows",
-        "night night_from night_to night_kelvin place": "night light", "dark dark_from dark_to": "times for dark mode", "quiet quiet_from quiet_to popup_seconds popup_place muted": "notifications"}
+        "night night_from night_to night_kelvin place": "night light", "dark dark_from dark_to": "times for dark mode", "slides slides_every slides_mix": "slideshow", "quiet quiet_from quiet_to popup_seconds popup_place muted": "notifications"}
 SMALL = {"key-repeat": "[0-9]{2,4} [0-9]{1,3}", "update-days": "[0-9]{1,3}", "session": "auto|hyprland|sway|easy"}
 DNS = ("quad9", "adguard", "cloudflare", "network"); MAC = ("stable", "random", "real"); PICTURE = 8_000_000
 SECRET = re.compile(r"""(?im)^.*(key|token|secret|passw(or)?d|passphrase|credentials?|auth)(["']?\s*[=:]\s*["']?|["']\s*,\s*["'])[^\s"'$(){}<>]{12,}.*\n?""")  # export SOMETHING_API_KEY=...
@@ -68,8 +68,7 @@ def files(look):
         try: new, old = mine.read_text(), f.read_text()
         except UnicodeDecodeError: continue
         kept = HOME / ".local/state/margay/skel" / name; shipped = [old] + ([kept.read_text()] if kept.is_file() else [])  # or an older version that was never updated
-        if name.removeprefix(".config/") in look.FILES: shipped = [paint(t, name) for t in shipped]
-        if look.plain(new, name) in [look.plain(t, name) for t in shipped]: continue
+        if look.plain(new, name) in [look.plain(paint(t, name), name) for t in shipped]: continue
         new, n = SECRET.subn("", new); found[name] = new.replace(str(HOME), "@HOME@"); secret += [f"{n} in {name}"] if n else []
     return found, secret
 
@@ -80,8 +79,8 @@ def collect():
     try: keys = json.loads(read(MINE / "keys.json", "{}"))
     except ValueError: keys = {}
     changed, secret = files(look)
-    return {"margay-setup": VERSION, "made": datetime.date.today().isoformat(), "look": {"accent": s["accent"], "accent_hex": s["accent_hex"], "mode": s["mode"], "wallpaper": Path(wall).stem if ours else "own", "path": wall.replace(str(HOME), "@HOME@"), "picture": picture},
-            "switches": [n for n in SWITCHES if (MINE / n).exists()], **{n: v for n, w in SMALL.items() if re.fullmatch(w, v := read(MINE / n))}, "bar": {n: read(MINE / n) for n in ("bar", "bar-easy") if (MINE / n).exists()}, "keys": keys, "tune": tool("tune").changed(),
+    return {"margay-setup": VERSION, "made": datetime.date.today().isoformat(), "look": {"accent": s["accent"], "accent_hex": s["accent_hex"], "mode": s["mode"], "text": s["text"], "fit": s["fit"], "lock": s["lock"].replace(str(HOME), "@HOME@"), "wallpaper": Path(wall).stem if ours else "own", "path": wall.replace(str(HOME), "@HOME@"), "picture": picture},
+            "switches": [n for n in SWITCHES if (MINE / n).exists()], **{n: v for n, w in SMALL.items() if re.fullmatch(w, v := read(MINE / n))}, "bar": {n: read(MINE / n) for n in ("bar", "bar-easy") if (MINE / n).exists()}, "keys": keys, "tune": {k: v.replace(str(HOME), "@HOME@") if k == "slides" else v for k, v in tool("tune").changed().items()},
             "browser": out("xdg-settings", "get", "default-web-browser").removesuffix(".desktop"), "system": system(), "apps": apps(), "files": changed}, secret
 
 
@@ -94,11 +93,15 @@ def check(d):
     l, s, a = got(d, "look", dict), got(d, "system", dict), got(d, "apps", dict); c = {"look": {}, "system": {}}
     if re.fullmatch("[0-9A-Fa-f]{6}", got(l, "accent_hex", str)): h = l["accent_hex"].upper(); c["look"]["accent"] = next((n for n, v in tool("look").ACCENTS.items() if v.upper() == h), "#" + h); c["look"]["hex"] = h
     if l.get("mode") in ("dark", "light"): c["look"]["mode"] = l["mode"]
+    if 75 <= got(l, "text", int) <= 200: c["look"]["text"] = l["text"]
+    if l.get("fit") in tool("look").FITS: c["look"]["fit"] = l["fit"]
+    if re.fullmatch(r"auto|cat|desktop|(@HOME@)?/[^\x00-\x1f]{1,300}", got(l, "lock", str)): c["look"]["lock"] = l["lock"].replace("@HOME@", str(HOME))
     if re.fullmatch("[a-z0-9-]+", got(l, "wallpaper", str)): c["look"]["wallpaper"] = l["wallpaper"]
     if re.fullmatch(r"(@HOME@)?/[^\x00-\x1f]{1,300}", got(l, "path", str)): c["look"]["path"] = l["path"]
     p = got(l, "picture", dict)
     if re.search(r"\.(png|jpe?g|webp|avif|jxl)$", got(p, "name", str), re.I) and len(got(p, "data", str)) < PICTURE * 1.4: c["look"]["picture"] = {"name": re.sub(r"[^\w. -]", "_", p["name"]).lstrip("."), "data": p["data"]}
-    c["switches"] = [n for n in words(d, "switches", "[a-z-]+") if n in SWITCHES]; T = tool("tune"); c["tune"] = {k: T.check(k, v) for k, v in got(d, "tune", dict).items() if k in T.VALUES and T.check(k, v) is not None}
+    c["switches"] = [n for n in words(d, "switches", "[a-z-]+") if n in SWITCHES]; T = tool("tune"); home = lambda k, v: v.replace("@HOME@", str(HOME)) if k == "slides" and isinstance(v, str) else v
+    c["tune"] = {k: T.check(k, home(k, v)) for k, v in got(d, "tune", dict).items() if k in T.VALUES and T.check(k, home(k, v)) is not None}
     if "night-light" in words(d, "switches", "[a-z-]+"): c["tune"].setdefault("night", "times")  # setups from before it had settings
     c |= {n: d[n] for n, w in SMALL.items() if re.fullmatch(w, got(d, n, str))}
     c["bar"] = {n: "\n".join(x for x in t.splitlines() if re.fullmatch(r"(position|height|left|center|right)( [\w/#.-]+)*", x)) for n, t in got(d, "bar", dict).items() if n in ("bar", "bar-easy") and isinstance(t, str)}
@@ -129,7 +132,7 @@ def load_file(path):
 
 def show(c):
     l, s, a = c["look"], c["system"], c["apps"]; say = lambda t, v: v and print(f"  {t + ':':<18} {v}")
-    say("Look", ", ".join(x for x in (l.get("accent"), l.get("mode"), ("your own picture" if "picture" in l else "" if l.get("wallpaper") == "own" else l.get("wallpaper", ""))) if x)); say("Desktop", ", ".join(x for x in ({"auto": "tiling", "easy": "easy mode"}.get(c.get("session"), c.get("session")), "old computer mode" if s.get("lite") else "", "own bar" if c["bar"] else "") if x))
+    say("Look", ", ".join(x for x in (l.get("accent"), l.get("mode"), ("your own picture" if "picture" in l else "" if l.get("wallpaper") == "own" else l.get("wallpaper", "")), f"text {l['text']}%" if l.get("text", 100) != 100 else "") if x)); say("Desktop", ", ".join(x for x in ({"auto": "tiling", "easy": "easy mode"}.get(c.get("session"), c.get("session")), "old computer mode" if s.get("lite") else "", "own bar" if c["bar"] else "") if x))
     say("Settings", ", ".join([SWITCHES[n] for n in c["switches"]] + [what for keys, what in TUNE.items() if set(keys.split()) & set(c["tune"])] + ([f"locks after {s['lock']} minutes"] if 0 < s.get("lock", 0) < 1440 else []) + ([f"keyboard {s['keyboard'][0]}"] if "keyboard" in s else [])))
     say("Privacy", ", ".join(x for x in ({"network": "DNS of the network"}.get(s.get("dns"), "private DNS: " + s.get("dns", "")) if "dns" in s else "", "only encrypted lookups" if s.get("only-encrypted") else "", {"stable": "another address on every network", "random": "a new address every time", "real": "the real address"}.get(s.get("mac"), ""), "firewall" if s.get("firewall") else "", {"safer": "hardened kernel", "faster": "fast kernel"}.get(s.get("kernel"), "")) if x))
     k = c["keys"]; say("Shortcuts", ", ".join(([f"{len(k['keys'])} changed"] if k and k["keys"] else []) + [f"{o['title']} ({' '.join(o['keys'])}) runs: {o['run']}" for o in (k["own"] if k else [])])); say("Settings files", ", ".join(c["files"])); say("Apps", ", ".join(a["list"] + a["packages"] + a["flatpak"]))
@@ -142,10 +145,11 @@ def personal(c, accent=True):
     def put(path, text):
         if path.exists() and path.read_text(errors="replace") != text: old = safe / path.relative_to(HOME); old.parent.mkdir(parents=True, exist_ok=True); old.write_bytes(path.read_bytes())
         path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text)
-    look = tool("look"); now = look.load(); theirs = dict(now, accent_hex=l.get("hex", now["accent_hex"]), mode=l.get("mode", now["mode"]), wallpaper=l.get("path", now["wallpaper"]).replace("@HOME@", str(HOME))); paint = look.painter(theirs, now)
+    look = tool("look"); now = look.load(); theirs = dict(now, accent_hex=l.get("hex", now["accent_hex"]), mode=l.get("mode", now["mode"]), wallpaper=l.get("path", now["wallpaper"]).replace("@HOME@", str(HOME)), text=l.get("text", 100), fit=l.get("fit", "fill"), lock=l.get("lock", "auto")); paint = look.painter(theirs, now)
     for n, t in c["files"].items():  # from the colours they were saved with to those of now: margay-look, below, changes them all together
-        t = t.replace("@HOME@", str(HOME)); put(HOME / n, paint(t, n) if n.removeprefix(".config/") in look.FILES else t)
-    for what in ("accent", "mode") if accent else ("mode",): what in l and (do("margay-look", what, l[what]) or bad.append(what))
+        t = t.replace("@HOME@", str(HOME)); put(HOME / n, paint(t, n))
+    for what in ("accent", "mode", "text", "fit", "lock")[not accent:]:
+        if what in l and l[what] != now.get(what) and not (what == "lock" and l[what][0] == "/" and not os.path.isfile(l[what])): do("margay-look", what, str(l[what])) or bad.append(what)
     if "picture" in l:
         f = HOME / ".local/share/backgrounds" / l["picture"]["name"]; f.parent.mkdir(parents=True, exist_ok=True)
         try: f.write_bytes(base64.b64decode(l["picture"]["data"], validate=True)); do("margay-look", "wallpaper", str(f)) or bad.append("wallpaper")

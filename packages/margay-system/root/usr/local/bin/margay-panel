@@ -29,7 +29,7 @@ ENV = dict(os.environ); os.environ |= {"GTK_THEME": "panel", "GTK_DATA_PREFIX": 
 import gi
 for n, v in (("Gtk", "3.0"), ("Gdk", "3.0"), ("GtkLayerShell", "0.1")): gi.require_version(n, v)
 from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell, Pango
-C = look.colours(look.load()); DESK = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+C = look.colours(look.load()); BIG = look.load()["text"] / 100; WIDE = round(380 * min(BIG, 1.6)); DESK = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
 CSS = """
 window { background: transparent; }
 #panel { background: #%(bg)s; border: 2px solid #%(accent)s; border-radius: 14px; padding: 14px; color: #%(text)s; font: 14.5px Inter, sans-serif; }
@@ -65,6 +65,7 @@ separator { background: #%(overlay)s; min-height: 1px; }
 scrollbar { background: none; border: none; } scrollbar slider { background: #%(faint)s; min-width: 5px; min-height: 30px; border-radius: 9px; border: none; }
 tooltip, tooltip.background { background: #%(surface)s; border: 1px solid #%(overlay)s; border-radius: 8px; } tooltip label { color: #%(text)s; font: 13px Inter, sans-serif; padding: 2px 4px; }
 """ % C
+CSS = re.sub(r"(font(?:-size)?: )([\d.]+)px", lambda m: f"{m[1]}{float(m[2]) * BIG:.1f}px", CSS)  # Settings > Look > Text size
 
 
 def later(work, done=None):
@@ -141,7 +142,7 @@ class Panel(Gtk.Window):
         for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM, GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT): GtkLayerShell.set_anchor(self, edge, True)  # the whole screen, and the bar too: a click next to the panel closes it
         p = Gtk.CssProvider(); p.load_from_data(CSS.encode()); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)
         self.set_app_paintable(True); self.set_visual(self.get_screen().get_rgba_visual() or self.get_screen().get_system_visual())
-        self.panel = Gtk.Box(name="panel", orientation=Gtk.Orientation.VERTICAL, spacing=10, halign=Gtk.Align.END, valign=Gtk.Align.END if below else Gtk.Align.START, margin_end=8, margin_top=8 if below else far, margin_bottom=far if below else 8); self.panel.set_size_request(380, -1); self.add(self.panel)
+        self.panel = Gtk.Box(name="panel", orientation=Gtk.Orientation.VERTICAL, spacing=10, halign=Gtk.Align.END, valign=Gtk.Align.END if below else Gtk.Align.START, margin_end=8, margin_top=8 if below else far, margin_bottom=far if below else 8); self.panel.set_size_request(WIDE, -1); self.add(self.panel)
         self.connect("button-press-event", self.outside); self.connect("key-press-event", lambda _, e: e.keyval == Gdk.KEY_Escape and Gtk.main_quit()); self.connect("destroy", lambda _: Gtk.main_quit())
         self.tiles(); self.sliders = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); self.sliders.get_style_context().add_class("part"); self.panel.add(self.sliders); self.live = {}; self.shape = None; self.fill_sound(ASKED["sound"].result()); self.history()
         if below: [self.panel.reorder_child(w, -1) for w in self.panel.get_children()[1::-1]]  # hanging from the bar: the switches stay where they are when the list grows
@@ -196,7 +197,7 @@ class Panel(Gtk.Window):
     def history(self):
         head = Gtk.Box(margin_start=6); head.pack_start(label("Notifications", "head"), True, True, 0); self.clear = Gtk.Button(label="Clear all"); self.clear.get_style_context().add_class("text"); self.clear.connect("clicked", lambda _: later(tune.forget, lambda _: self.fill([]))); head.add(self.clear)
         head.add(button("\uf013", "Settings for notifications", lambda: start("margay-settings", "notifications"))); self.panel.add(head)
-        self.list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); self.list.set_size_request(348, -1); self.area = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True); self.area.add(self.list); self.panel.add(self.area); self.fill(ASKED["notifications"].result())
+        self.list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); self.list.set_size_request(WIDE - 32, -1); self.area = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True); self.area.add(self.list); self.panel.add(self.area); self.fill(ASKED["notifications"].result())
 
     def fill(self, found):
         for w in self.list.get_children(): self.list.remove(w)
@@ -206,7 +207,7 @@ class Panel(Gtk.Window):
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=14); cat = label("\U0010ca71", "cat"); cat.set_xalign(.5); box.add(cat); t = label("Nothing new", "note"); t.set_xalign(.5); box.add(t); self.list.add(box)
         self.list.show_all(); self.clear.set_visible(bool(found)); self.fit(); found and GLib.idle_add(self.pictures, priority=GLib.PRIORITY_LOW)
 
-    def fit(self): self.area.set_max_content_height(max(1, self.list.get_preferred_height_for_width(348)[1]))  # GTK counts a line for every word otherwise
+    def fit(self): self.area.set_max_content_height(max(1, self.list.get_preferred_height_for_width(WIDE - 32)[1]))  # GTK counts a line for every word otherwise
 
     def picture(self, n):
         """The picture that came with it, or the one of the app"""

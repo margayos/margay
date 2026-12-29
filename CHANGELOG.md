@@ -11,7 +11,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - The name MargayOS, with new signing keys to match.
 - A cat instead of an ordinary logo. It sleeps while the screen is locked, looks around during an update, and is happy
   when the update worked.
-- Ten accent colours in the installer and in Settings.
+- Ten accent colours in the installer and in Settings, or any colour of your own. One that would be hard to see gets a little
+  lighter or darker.
 - A new look for the start menu, the installer, the login and the lock screen.
 - The disk password screen and the start menu show their picture sharp, fitted to your screen.
 - Wi-Fi in *Settings > Network and Bluetooth*: choose a network, type its password, forget it, or join a hidden one.
@@ -29,6 +30,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
   pop up at all. An almost empty battery always shows.
 - *Settings > Sound*: devices, volumes, and one volume for each app.
 - Dark mode by itself: at your own times, or from sunset to sunrise.
+- *Settings > Look*: the size of all text, how the wallpaper sits on the screen, a slideshow from a folder of your own, and a
+  picture for the lock screen.
 - *Settings > Mouse and touchpad*: speed of the pointer and of scrolling, scroll direction, left-handed buttons, tap to
   click, the swipe to the next workspace, and the pointer's size.
 - *Settings > Desktop*: space between windows, borders, rounded corners, animations, transparency, blur and shadows.

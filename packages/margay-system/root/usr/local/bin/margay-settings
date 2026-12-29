@@ -129,27 +129,50 @@ def look_page():
     def pick(name):
         for n, b in buttons.items(): b.set_icon_name("object-select-symbolic" if n == name else "")
         background(lambda: look("accent", name), lambda _: APP.recolour())
+    def picture(title, done):
+        d = Gtk.FileDialog(title=title)
+        def got(dlg, res):
+            try: f = dlg.open_finish(res).get_path()
+            except GLib.Error: return
+            done(f)
+        d.open(APP.win, None, got)
     for n in ACCENTS:
         b = Gtk.Button(tooltip_text=n.capitalize(), css_classes=["circular", "a-" + n], halign=Gtk.Align.CENTER); buttons[n] = b
         if s.get("accent") == n: b.set_icon_name("object-select-symbolic")
         b.connect("clicked", lambda _, n=n: pick(n)); row.append(b)
     p.box.add(row)
+    start_at = Gdk.RGBA(); start_at.parse("#" + s.get("accent_hex", "E5A63F")); any_ = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog(title="Your own colour", with_alpha=False), rgba=start_at, valign=Gtk.Align.CENTER)
+    any_.connect("notify::rgba", lambda b, _: pick("#" + "".join(f"{round(x * 255):02X}" for x in (b.get_rgba().red, b.get_rgba().green, b.get_rgba().blue))))
+    p.group(); p.row("Your own colour", "One that would be hard to see gets a little lighter or darker", suffix=any_)
     p.group("Theme")
     mode = p.choice("Light or dark", "Bar, menus, windows and most apps", {"dark": "Dark", "light": "Light"}, s.get("mode"), lambda v: look("mode", v))
-    walls = {str(f): f.stem.capitalize() for f in sorted(Path("/usr/share/backgrounds/margay").glob("*.*g"))}  # png and jpg
-    if s.get("wallpaper") not in walls: walls[s.get("wallpaper", "")] = "Your picture"
-    p.choice("Wallpaper", "", walls, s.get("wallpaper"), lambda v: look("wallpaper", v))
-    def own():
-        d = Gtk.FileDialog(title="Choose a picture")
-        def done(dlg, res):
-            try: f = dlg.open_finish(res).get_path()
-            except GLib.Error: return
-            background(lambda: look("wallpaper", f))
-        d.open(APP.win, None, done)
-    p.button("Your own picture", "PNG or JPG", "Choose", own)
+    p.choice("Text size", "Bar, menus, windows and most apps. Settings > Screens makes everything bigger, pictures too", {n: f"{n}%" for n in sorted({75, 90, 100, 110, 125, 150, 175, 200, s.get("text", 100)})}, s.get("text", 100), lambda v: look("text", str(v)))
     p.group("Dark by itself", "What you choose above holds until the next of these times")
     def follow(): mode.last = int(json.loads(read(HOME / ".config/margay/look.json", "{}")).get("mode") == "light"); mode.set_selected(mode.last)
     schedule(p, "dark", {"off": "Never", "times": "At fixed times", "sun": "From sunset to sunrise"}, then=follow)
+    p.group("Wallpaper"); walls = {str(f): f.stem.capitalize() for f in sorted(Path("/usr/share/backgrounds/margay").glob("*.*g"))}  # png and jpg
+    if s.get("wallpaper") not in walls: walls[s.get("wallpaper", "")] = "Your picture"
+    def wall(f): stop(); return look("wallpaper", f)
+    def stop(): tune.get("slides") and (tune.put(slides=""), GLib.idle_add(slides))
+    p.choice("Picture", "", walls, s.get("wallpaper"), wall)
+    p.button("Your own picture", "PNG or JPG", "Choose", lambda: picture("Choose a picture", lambda f: background(lambda: wall(f))))
+    p.choice("How it sits on the screen", "Filling may cut off the edges", {"fill": "Fills the screen", "fit": "Whole picture", "center": "In the middle", "stretch": "Stretched", "tile": "Tiles"}, s.get("fit"), lambda v: look("fit", v))
+    show = {}
+    def folder():
+        if tune.get("slides"): background(stop); return
+        def got(dlg, res):
+            try: f = dlg.select_folder_finish(res).get_path()
+            except GLib.Error: return
+            if not tune.pictures(f): APP.toast("There are no pictures in that folder"); return
+            background(lambda: tune.put(slides=f), lambda _: slides())
+        Gtk.FileDialog(title="Choose a folder with pictures").select_folder(APP.win, None, got)
+    def slides():
+        on = tune.get("slides"); show["folder"].set_subtitle(f"{on.replace(str(HOME), '~')}, {len(tune.pictures(on))} pictures" if on else "The pictures of a folder, one after the other"); show["folder"].button.set_label("Stop" if on else "Choose a folder"); [show[n].set_visible(bool(on)) for n in ("every", "mix", "next")]
+    show["folder"] = p.button("Slideshow", "", "", folder); span = {5: "5 minutes", 10: "10 minutes", 30: "30 minutes", 60: "An hour", 180: "3 hours", 1440: "A day"}; every = tune.get("slides_every")
+    show["every"] = p.choice("Next picture after", "And at every login", span | ({} if every in span else {every: f"{every:g} minutes"}), every, keep("slides_every"))
+    show["mix"] = p.switch("Mixed", "Otherwise by name", tune.get("slides_mix"), keep("slides_mix")); show["next"] = p.button("Show another one now", "", "Next", lambda: background(lambda: subprocess.run(["margay-tune", "slide"]))); slides()
+    p.group("Lock screen"); behind = {"auto": "The sleeping cat, or your own wallpaper", "cat": "The sleeping cat", "desktop": "The wallpaper"} | ({s["lock"]: "Your picture"} if s.get("lock", "").startswith("/") else {})
+    p.choice("Picture", "", behind, s.get("lock"), lambda v: look("lock", v)); p.button("Your own picture", "PNG or JPG", "Choose", lambda: picture("Choose a picture for the lock screen", lambda f: background(lambda: look("lock", f), lambda ok: APP.toast("That was not changed" if ok is False else "Used from the next time the screen is locked"))))
     p.group("Fine-tuning", "Your own files win over everything here, and changes here keep them")
     for title, f in (("Bar", "waybar/style.css"), ("Terminal", "foot/foot.ini"), ("Hyprland", "hypr/hyprland.lua"), ("Sway", "sway/config"), ("Easy mode", "labwc/rc.xml")):
         p.row(title, "~/.config/" + f, action=lambda f=f: start("mousepad", str(HOME / ".config" / f)))
@@ -838,7 +861,7 @@ def ask_start_order(other):
     app = Adw.Application(application_id="org.margaylinux.settings", flags=Gio.ApplicationFlags.NON_UNIQUE); cat = "/usr/share/icons/hicolor/128x128/apps/margay.png"
     def tell(title, text): subprocess.run(["notify-send", "-a", "MargayOS", "-i", cat, title, text])
     def show(_):
-        c = (json.loads(out("margay-look", "show") or "{}")).get("accent_now", "E5A63F"); css = Gtk.CssProvider(); css.load_from_string(f":root {{ --accent-bg-color: #{c}; --accent-color: #{c}; --accent-fg-color: #100E0B; }}")
+        c = (json.loads(out("margay-look", "show") or "{}")).get("accent_now", "E5A63F"); css = Gtk.CssProvider(); css.load_from_string(f":root {{ --accent-bg-color: #{c}; --accent-color: #{c}; --accent-fg-color: #{ink}; }}")
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 900)
         w = Adw.ApplicationWindow(application=app, title="Start order", default_width=460, resizable=False)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=24, margin_bottom=24, margin_start=28, margin_end=28); image = Gtk.Image.new_from_file(cat); image.set_pixel_size(88); box.append(image)
@@ -1047,7 +1070,7 @@ class App(Adw.Application):
         self.stack.set_visible_child_name(key); self.content.set_title(TITLES[key][0])
 
     def recolour(self):
-        c = (json.loads(out("margay-look", "show") or "{}")).get("accent_now", "E5A63F"); self.accent = "#" + c; self.css.load_from_string(f":root {{ --accent-bg-color: #{c}; --accent-color: #{c}; --accent-fg-color: #100E0B; }}")
+        s = json.loads(out("margay-look", "show") or "{}"); c, ink = s.get("accent_now", "E5A63F"), s.get("ink_now", "100E0B"); self.accent = "#" + c; self.css.load_from_string(f":root {{ --accent-bg-color: #{c}; --accent-color: #{c}; --accent-fg-color: #100E0B; }}")
 
     def toast(self, text): self.toasts.add_toast(Adw.Toast(title=text, timeout=4))
 

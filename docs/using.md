@@ -9,7 +9,8 @@
   if you choose it.
 - Don't like windows side by side? *Easy mode* has overlapping windows and a taskbar: *Settings > Desktop*, used from
   the next login.
-- *Settings > Look*: ten accent colours, light or dark, wallpaper. Any other colour: `margay-look accent "#D09040"`.
+- *Settings > Look*: ten accent colours or one of your own, light or dark (also by itself in the evening), text size, wallpaper,
+  slideshow and the picture of the lock screen. The same in the terminal: `margay-look`.
 - *Settings > Bar*: what the bar shows, in which order, and at which edge of the screen.
 - The cat in the bar sleeps when all is well. It is curious when updates are waiting, and worried when the battery is low,
   the disk is full or your last backup is old. Hold the pointer over it to see why. A right click takes you there.

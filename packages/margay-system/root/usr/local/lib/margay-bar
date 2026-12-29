@@ -31,7 +31,8 @@ want=$(sed -nE 's/^[[:space:]]*"height":[[:space:]]*([0-9]+).*/\1/p' "$c/config-
         right) new="$new\"modules-right\": [$(parts custom/install custom/record custom/privacy $rest)], " ;; # these three only show up when there is something to say
     esac
 done < "$own"
-want=$((${want:-30} + more)) high=$want
+text=$(sed -nE 's/.*"text": *([0-9]+).*/\1/p' "$HOME/.config/margay/look.json" 2>/dev/null) # Settings > Look > Text size
+want=$(((${want:-30} + more) * ${text:-100} / 100)) high=$want
 set +f; for h in /sys/class/hwmon/hwmon*; do # its number changes from start to start
     read -r n < "$h/name"; case $n in coretemp | k10temp | zenpower) new="$new\"temperature\": { \"hwmon-path\": \"$h/temp1_input\" }, "; break ;; esac
 done 2>/dev/null

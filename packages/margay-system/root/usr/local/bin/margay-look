@@ -3,13 +3,16 @@
 
   margay-look accent ochre|blue|teal|green|amber|orange|red|pink|violet|slate|#RRGGBB
   margay-look mode dark|light
+  margay-look text 75 to 200            (percent: the letters of the bar, menus, windows and most apps)
   margay-look wallpaper default|minimal|/path/to/picture
+  margay-look fit fill|fit|center|stretch|tile      (how the wallpaper sits on the screen)
+  margay-look lock auto|cat|desktop|/path/to/picture    (behind the lock screen. auto: the cat, or your own wallpaper)
   margay-look desktop auto|hyprland|sway|easy    (from the next login)
   margay-look lite on|off                        (old computer mode: asks for your password, complete after a restart)
   margay-look follow                    settings files you never changed follow the updates (runs at login)
   margay-look show
 """
-import colorsys, json, os, re, shutil, subprocess, sys
+import colorsys, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 HOME = Path.home(); CFG = HOME / ".config"; STATE = CFG / "margay/look.json"
@@ -25,6 +28,10 @@ FILES = ["hypr/hyprland.lua", "hypr/hyprlock.conf", "sway/config", "swaylock/con
          "foot/foot.ini", "fuzzel/fuzzel.ini", "labwc/themerc-override", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css"]
 WALLS = "/usr/share/backgrounds/margay/"
 LOCKS = ("hypr/hyprlock.conf", "swaylock/config")
+SIZES = {  # where letters have a size: before it, the number, after it. The last one says whether it has to be a whole number
+    "waybar/style.css": (r"(font-size: )([\d.]+)(px)", False), "mako/config": (r"(?m)^(font=Inter |width=|height=)([\d.]+)()", False), "foot/foot.ini": (r"(?m)^(font=.*?:size=)([\d.]+)()", False),
+    "fuzzel/fuzzel.ini": (r"(?m)^(font=.*?:size=)([\d.]+)()", False), "sway/config": (r"(?m)^(font pango:Inter )([\d.]+)()", False), "labwc/rc.xml": (r"(<size>)(\d+)(</size>)", True), "hypr/hyprlock.conf": (r"(font_size = )(\d+)()", True)}
+FITS = ("fill", "fit", "center", "stretch", "tile"); SLIDE = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "margay-slide"  # the picture of the slideshow that is on the screen
 PARTS = {  # what Settings itself writes into your files
     "labwc/rc.xml": r"<!-- margay-keys: .*?<!-- margay-keys end -->|<repeatRate>.*?</repeatDelay>|<libinput>.*?</libinput>|<gap>\d+</gap>|<cornerRadius>\d+</cornerRadius>",
     "labwc/themerc-override": r"border\.width: \d+", "hypr/hypridle.conf": r"(?:listener \{.*?\n\}\s*)+",
@@ -55,7 +62,8 @@ def contrast(a, b):
 def colours(s):
     """Every colour of a look: the lists above, the accent, its partner for borders, and the colour of selected text."""
     dark = s["mode"] == "dark"; names = DARK if dark else LIGHT; accent = s["accent_hex"]
-    while not dark and contrast(accent, names["bg"]) < 3.2: accent = hexa(v * .97 for v in rgb(accent))  # accents are made for dark
+    while contrast(accent, names["bg"]) < 3.2: accent = hexa((v + (255 - v) * .04 for v in rgb(accent)) if dark else (v * .97 for v in rgb(accent)))  # ours are made for dark, yours can be anything
+    if contrast(names["ink"], accent) < 4.5: names = dict(names, ink="FFFCF6")  # light letters on a dark colour of your own
     h, l, t = colorsys.rgb_to_hls(*(v / 255 for v in rgb(accent)))
     second = "B4472A" if s["accent_hex"] == ACCENTS["ochre"] else hexa(v * 255 for v in colorsys.hls_to_rgb(h, l * .68, t * .55))
     k = .35 if dark else .45; selected = hexa(a * k + b * (1 - k) for a, b in zip(rgb(accent), rgb(names["bg"])))
@@ -66,7 +74,7 @@ def colours(s):
     return out
 
 
-SHIPPED = {"accent": "ochre", "accent_hex": "E5A63F", "mode": "dark", "wallpaper": WALLS + "default.jpg"}
+SHIPPED = {"accent": "ochre", "accent_hex": "E5A63F", "mode": "dark", "wallpaper": WALLS + "default.jpg", "text": 100, "fit": "fill", "lock": "auto"}
 
 
 def load():
@@ -78,25 +86,38 @@ def load():
 
 
 def lock_picture(s):
-    """The cat sleeps while the screen is locked. If you chose your own picture, the lock screen shows that."""
-    return "/usr/share/margay/lock.png" if s["wallpaper"].startswith(WALLS) else s["wallpaper"]
+    """The cat sleeps while the screen is locked. If you chose your own wallpaper, the lock screen shows that, unless you want something else there."""
+    if s["lock"].startswith("/") and Path(s["lock"]).is_file(): return s["lock"]
+    return "/usr/share/margay/lock.png" if s["lock"] == "cat" or (s["lock"] != "desktop" and s["wallpaper"].startswith(WALLS)) else s["wallpaper"]
+
+
+def sizer(old, new, name):
+    """The same for the size of letters. Only the numbers that MargayOS put there: a size you chose yourself stays"""
+    where, whole = SIZES[name]; fit = lambda n, s: f"{round(float(n) * s['text'] / 100, 0 if whole or float(n) > 99 else 1):g}"
+    try: ours = {fit(m[1], old): fit(m[1], new) for m in re.findall(where, Path("/etc/skel/.config", name).read_text())}
+    except OSError: ours = {}
+    return lambda text: re.sub(where, lambda m: m[1] + ours.get(m[2], m[2]) + m[3], text)
 
 
 def painter(old, new):
-    """A function that turns the colours of look `old` into those of look `new`."""
+    """A function that turns the look `old` of a file into `new`: colours, pictures, size of letters."""
     a, b = colours(old), colours(new); pairs = {a[k]: b[k] for k in a if a[k] != b[k]}
     def paint(text, name):
+        name = name.removeprefix(".config/"); out = text
+        if name in SIZES and old["text"] != new["text"]: out = sizer(old, new, name)(out)
+        if name not in FILES: return out
         picture = lock_picture if name.endswith(LOCKS) else lambda s: s["wallpaper"]
         old_pic = picture(old)
-        out = text.replace(old_pic, "\x00") if old_pic else text
+        if old_pic: out = out.replace(old_pic, "\x00")
         if pairs: out = re.sub("|".join(pairs), lambda m: pairs[m[0].upper()], out, flags=re.I)
+        if old["fit"] != new["fit"]: out = out.replace("\x00 " + old["fit"], "\x00 " + new["fit"])
         return out.replace("\x00", picture(new)) if old_pic else out
     return paint
 
 
 def recolour(old, new):
     paint = painter(old, new)
-    for name in FILES:
+    for name in {*FILES, *SIZES}:
         f = CFG / name
         if not f.is_file():
             continue
@@ -118,7 +139,7 @@ def merge(new, mine, name):
 def follow():
     """/etc/skel only reaches new users. Bring its updates here too, but never touch a file you changed yourself (in Settings is fine)."""
     skel = Path("/etc/skel"); kept = HOME / ".local/state/margay/skel"  # skel as it was when your files were last updated
-    paint = painter(SHIPPED, load()); looks = {".config/" + n for n in FILES}; first = not kept.exists(); changed = False
+    paint = painter(SHIPPED, load()); looks = {".config/" + n for n in (*FILES, *SIZES)}; first = not kept.exists(); changed = False
     for f in (f for f in skel.rglob("*") if f.is_file()):
         rel = str(f.relative_to(skel)); mine, old = HOME / rel, kept / rel; new = f.read_bytes(); before = old.read_bytes() if old.exists() else None
         if new == before: continue
@@ -154,25 +175,38 @@ def folders(s):
 
 
 def desktop_settings(s):
-    dark = s["mode"] == "dark"; g = "org.gnome.desktop.interface"
+    dark = s["mode"] == "dark"; g = "org.gnome.desktop.interface"; near = s["accent"]
+    if near == "own":  # GNOME apps only know nine colours: the one closest to yours
+        h, l, t = colorsys.rgb_to_hls(*(v / 255 for v in rgb(s["accent_hex"]))); hue = lambda c: colorsys.rgb_to_hls(*(v / 255 for v in rgb(c)))[0]
+        near = "slate" if t < .2 else min((n for n in ACCENTS if n != "slate"), key=lambda n: min(d := abs(hue(ACCENTS[n]) - h), 1 - d))
     for key, value in {"color-scheme": "prefer-dark" if dark else "prefer-light", "gtk-theme": "adw-gtk3-dark" if dark else "adw-gtk3",
-                       "accent-color": GNOME.get(s["accent"], s["accent"]), "icon-theme": folders(s)}.items():
+                       "accent-color": GNOME.get(near, near), "icon-theme": folders(s), "text-scaling-factor": str(s["text"] / 100)}.items():
         run("gsettings", "set", g, key, value)
     for old in (HOME / ".local/share/icons").glob("Margay-folders-*"):
         if old.name != folders(s): shutil.rmtree(old, ignore_errors=True)
 
 
+def on_screen(s):
+    """What is on the desktop: a picture of the slideshow, or your wallpaper"""
+    try: slide = SLIDE.read_text().strip()
+    except OSError: slide = ""
+    return slide if slide and Path(slide).is_file() else s["wallpaper"]
+
+
 def wallpaper(s):
-    run("pkill", "-x", "swaybg")
-    bg = (DARK if s["mode"] == "dark" else LIGHT)["bg"]
-    run("swaybg", "-m", "fill", "-c", bg, "-i", s["wallpaper"], wait=False)
+    """The new one is there before the old one goes, so nothing flashes"""
+    if not os.environ.get("WAYLAND_DISPLAY"): return
+    bg = (DARK if s["mode"] == "dark" else LIGHT)["bg"]; picture = on_screen(s)
+    if os.environ.get("SWAYSOCK"): run("swaymsg", "--", "output", "*", "bg", json.dumps(picture), s["fit"], "#" + bg); return
+    old = run("pgrep", "-u", str(os.getuid()), "-x", "swaybg").split(); run("swaybg", "-m", s["fit"], "-c", bg, "-i", picture, wait=False)
+    if old: time.sleep(.7); run("kill", *old)
 
 
-def reload():
+def reload(bar=False):
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"): run("hyprctl", "reload")
     if os.environ.get("SWAYSOCK"): run("swaymsg", "reload")
     if os.environ.get("LABWC_PID"): run("labwc", "--reconfigure")
-    run("pkill", "-USR2", "-x", "waybar"); run("makoctl", "reload")
+    run("/usr/local/lib/margay-bar", "adapt") if bar else run("pkill", "-USR2", "-x", "waybar"); run("makoctl", "reload")
 
 
 def save(s):
@@ -180,12 +214,16 @@ def save(s):
 
 
 def main(a):
-    if not a or a[0] not in ("accent", "mode", "wallpaper", "desktop", "lite", "show", "login", "follow", "wallpaper-start"):
+    if not a or a[0] not in ("accent", "mode", "wallpaper", "text", "fit", "lock", "slide", "desktop", "lite", "show", "login", "follow", "wallpaper-start"):
         print(__doc__); return 2
     old = load(); new = dict(old); what, value = a[0], a[1] if len(a) > 1 else ""
-    if what == "show": print(json.dumps(old | {"accent_now": colours(old)["accent"]}, indent=1)); return 0
+    if what == "show": c = colours(old); print(json.dumps(old | {"accent_now": c["accent"], "ink_now": c["ink"]}, indent=1)); return 0
     if what == "follow": follow(); return 0
     if what == "wallpaper-start": wallpaper(old); return 0
+    if what == "slide":  # (margay-tune, for the slideshow) shows a picture until the next one, and changes no settings file
+        if value.startswith("/"): SLIDE.write_text(value)
+        else: SLIDE.unlink(missing_ok=True)
+        wallpaper(old); return 0
     if what == "lite":
         if value not in ("on", "off") or subprocess.run(["pkexec", "/usr/local/bin/margay-admin", "lite", value]).returncode: return 1
         g = ("org.gnome.desktop.interface", "enable-animations"); run("gsettings", "set", *g, "false") if value == "on" else run("gsettings", "reset", *g)
@@ -200,7 +238,7 @@ def main(a):
     if what == "accent":
         pick = ACCENTS.get(value, value.lstrip("#").upper())
         if not re.fullmatch("[0-9A-F]{6}", pick): print("Unknown colour. Try: " + " ".join(ACCENTS)); return 2
-        new.update(accent=value if value in ACCENTS else "slate", accent_hex=pick)
+        new.update(accent=value if value in ACCENTS else next((n for n, v in ACCENTS.items() if v == pick), "own"), accent_hex=pick)
     elif what == "mode":
         if value not in ("dark", "light"): return 2
         new["mode"] = value
@@ -208,8 +246,21 @@ def main(a):
         path = value if value.startswith("/") else next((str(f) for f in Path(WALLS).glob(value + ".*")), f"{WALLS}{value}.jpg")
         if not Path(path).is_file(): print("No such picture: " + path); return 2
         new["wallpaper"] = path
-    recolour(old, new); save(new); desktop_settings(new); reload()
-    if not os.environ.get("SWAYSOCK") and os.environ.get("WAYLAND_DISPLAY"): wallpaper(new)
+    elif what == "text":
+        if not value.isdigit() or not 75 <= int(value) <= 200: return 2
+        new["text"] = int(value)
+    elif what == "fit":
+        if value not in FITS: return 2
+        new["fit"] = value
+    elif what == "lock":
+        if value not in ("auto", "cat", "desktop") and not (value.startswith("/") and Path(value).is_file()): print("No such picture: " + value); return 2
+        new["lock"] = value
+    recolour(old, new); save(new)
+    if what == "lock": return 0
+    if what == "wallpaper": SLIDE.unlink(missing_ok=True)
+    if what in ("wallpaper", "fit"): wallpaper(new); return 0
+    desktop_settings(new); reload(bar=what == "text"); sway = os.environ.get("SWAYSOCK")
+    if on_screen(new) != new["wallpaper"] if sway else what != "text": wallpaper(new)  # Sway has just shown the one in its settings file again
     return 0
 
 

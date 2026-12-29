@@ -5,10 +5,11 @@
   margay-tune set KEY VALUE [KEY VALUE]  change it now and for good ("default": as MargayOS comes)
   margay-tune night on|off|toggle        warmer colours now, or not, until the next time on the schedule
   margay-tune quiet on|off|toggle        do not disturb
+  margay-tune slide                      the next picture of the slideshow (Settings > Look)
   margay-tune start | clock              (login, timer) what this time of day asks for
 
 Only what you changed is kept, in ~/.config/margay/tune.json. margay-settings and margay-panel use this file as a library."""
-import datetime as dt, fcntl, json, math, os, re, signal, subprocess, sys, threading, time
+import datetime as dt, fcntl, json, math, os, random, re, signal, subprocess, sys, threading, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -22,6 +23,7 @@ VALUES = {  # name: (as MargayOS comes, smallest, largest) or (as it comes, ever
     "night": ("off", "off", "times", "sun"), "night_from": ("20:00", "time"), "night_to": ("06:30", "time"), "night_kelvin": (3800, 1500, 6000), "place": ("", "place"),
     "dark": ("off", "off", "times", "sun"), "dark_from": ("19:00", "time"), "dark_to": ("07:00", "time"), "quiet": ("off", "off", "times"), "quiet_from": ("22:00", "time"), "quiet_to": ("07:00", "time"),
     "popup_seconds": (5, 0, 120), "popup_place": ("top-right", "top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"), "muted": ([], "names"),
+    "slides": ("", "folder"), "slides_every": (30, 1, 1440), "slides_mix": (True,),
 }
 GLIDE = 1800  # seconds from normal to warm on the schedule
 SESSION = ("WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP", "HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "LABWC_PID")
@@ -68,6 +70,7 @@ def check(key, value):
     if isinstance(standard, bool): return value if isinstance(value, bool) else {"on": True, "true": True, "off": False, "false": False}.get(str(value).lower())
     if rule[1:] == ("time",): m = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", str(value)); return f"{int(m[1]):02}:{m[2]}" if m else None
     if rule[1:] == ("place",): return value if value == "" or value in places() else None
+    if rule[1:] == ("folder",): return value if value == "" or (isinstance(value, str) and value.startswith("/") and value.isprintable() and len(value) < 1000) else None
     if rule[1:] == ("names",): return sorted({str(n)[:100] for n in value if isinstance(n, str) and n.isprintable() and n})[:200] if isinstance(value, list) else None
     if isinstance(standard, str): return value if value in rule[1:] else None
     try: number = float(value)
@@ -96,7 +99,9 @@ def put(**new):
     if what & {"popup_seconds", "popup_place", "muted"} and popups(): run("makoctl", "reload")
     if what == {"night_kelvin"}: night() if phase("night")[0] else None
     times = {name for name in PHASES if what & {name, name + "_from", name + "_to"} or ("place" in what and after.get(name) == "sun")}
-    if times: now(**dict.fromkeys(times | {"dark at"})); clock()
+    if "slides" in what: slide(True)
+    if times: now(**dict.fromkeys(times | {"dark at"}))
+    if times or what & {"slides", "slides_every"}: clock()
 
 
 def now(**new):
@@ -318,6 +323,26 @@ def dark():
         if read(OWN / "look.json").get("mode", "dark") != want: run("margay-look", "mode", want)
 
 
+def pictures(folder):
+    try: return sorted((e.path for e in os.scandir(folder) if e.is_file() and re.search(r"\.(png|jpe?g|webp|avif|jxl|heic|bmp|gif)$", e.name, re.I) and e.name.isprintable()), key=str.lower)
+    except OSError: return []
+
+
+def slide(another=False):
+    """The slideshow on the desktop: the next picture when it is time, or now. Returns when the one after it is due. What was shown is forgotten at logout, so every login begins with another one"""
+    v = everything(); f = RUN / "margay-slides.json"; s = read(f)
+    if not v["slides"]:
+        if f.exists(): f.unlink(); run("margay-look", "slide", "off")
+        return None
+    t = time.time(); every = v["slides_every"] * 60; all_ = pictures(v["slides"]); seen = [x for x in s.get("seen", []) if x in all_]
+    if all_ and (another or seen[-1:] != [s.get("now")] or t >= s.get("at", 0) + every - 1):
+        if v["slides_mix"]: rest = [x for x in all_ if x not in seen] or [x for x in all_ if x != s.get("now")] or all_; seen = seen if len(seen) < len(all_) else []; new = random.choice(rest)
+        else: new = next((x for x in all_ if x.lower() > str(s.get("now", "")).lower()), all_[0])
+        if new != s.get("now"): run("margay-look", "slide", new)
+        s = {"at": t, "now": new, "seen": [x for x in seen if x != new] + [new]}; write(f, json.dumps(s))
+    return dt.datetime.fromtimestamp(s.get("at", t) + every)
+
+
 def quiet(want=None):
     on = by_hand("quiet", want) if want else phase("quiet")[0]; run("makoctl", "mode", "-a" if on else "-r", "do-not-disturb"); ring(); return on
 
@@ -462,7 +487,7 @@ def glow(kelvin, seconds=0, start=None):
 # ---------- the timer ----------
 def clock():
     """Do what this time asks for, and come back when the next thing is due. No program waits for that: systemd starts this again."""
-    t = dt.datetime.now(); night(); quiet(); dark(); due = [d for d in (phase(name, t)[2] for name in PHASES) if d]
+    night(); quiet(); dark(); t = dt.datetime.now(); due = [d for d in (*(phase(name, t)[2] for name in PHASES), slide()) if d]
     run("systemctl", "--user", "stop", "margay-clock-*.timer")
     if due:
         when = max(min(due), t + dt.timedelta(seconds=2)) + dt.timedelta(seconds=1)
@@ -488,6 +513,7 @@ def main(a):
     lock = open(RUN / "margay-tune.lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
     if len(a) == 2 and a[0] in ("night", "quiet") and a[1] in ("on", "off", "toggle"): (night if a[0] == "night" else quiet)(a[1]); return 0
     if a == ["popups"]: popups(); return 0  # (first login, before mako starts)
+    if a == ["slide"]: slide(True); clock(); return 0
     if a == ["start"]: start(); return 0
     if a == ["clock"]: clock(); return 0
     print(__doc__); return 2
