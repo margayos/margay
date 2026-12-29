@@ -52,6 +52,8 @@ happens. Read it, then press *Install*.
 
 *Privacy and speed* is fine as it is. It also has *Old computer mode*, which is on already when there is little memory.
 
+![The Privacy and speed page: private DNS, network address, firewall, when the screen locks, USB lock and Old computer mode.](site/img/shots/install-privacy.webp)
+
 **Moving from another computer with MargayOS?** Save your setup there with *Settings > Updates and undo > Your setup as a
 file*, and put it on any USB stick. The installer finds it, asks, and starts with your choices. The first login adds your
 shortcuts, your bar and the rest.

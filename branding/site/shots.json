@@ -1,6 +1,6 @@
 {
  "desktop": {
-  "alt": "Three windows side by side: a code editor with a small Python file, a terminal where an update has just finished with a happy cat, and Settings.",
+  "alt": "Three windows side by side: a terminal where an update has just finished with a happy cat, Settings, and a code editor with a small Python file.",
   "tab": "Side by side",
   "w": 1920,
   "h": 1200
@@ -12,16 +12,22 @@
   "h": 1200
  },
  "light": {
-  "alt": "The light theme in teal: the file manager, a terminal and a code editor side by side.",
+  "alt": "The light theme in teal: a terminal, a code editor and the file manager side by side.",
   "tab": "Light",
   "w": 1920,
   "h": 1200
  },
  "settings": {
-  "alt": "The Settings window on its Look page, with ten colours, light or dark, the wallpaper and links to the settings files.",
+  "alt": "The Settings window on its Look page, with ten colours and your own, light or dark, the size of all text, and dark mode by itself.",
   "tab": "Settings",
   "w": 1920,
   "h": 1200
+ },
+ "panel": {
+  "alt": "The panel behind the bell: switches for night light and Do not disturb, the volume with one slider for each app, and the last three messages.",
+  "w": 1200,
+  "h": 750,
+  "tab": "Panel"
  },
  "launcher": {
   "alt": "The app launcher in the middle of the screen. The letters \"te\" are typed and a list of matching apps is shown.",
@@ -42,6 +48,11 @@
  },
  "install-disk": {
   "alt": "The Partitions page with Install alongside and Encrypt system chosen. Two bars show the disk before and after, with Windows made smaller.",
+  "w": 1120,
+  "h": 770
+ },
+ "install-privacy": {
+  "alt": "The Privacy and speed page: private DNS, network address, firewall, when the screen locks, USB lock and Old computer mode.",
   "w": 1120,
   "h": 770
  },
