@@ -3,6 +3,7 @@ post_upgrade() {
     channel
     [ "$(vercmp "$2" 2026.12.25-11)" -ge 0 ] || lookups
     [ "$(vercmp "$2" 2026.12.25-12)" -ge 0 ] || usr/local/lib/margay-wifi-country
+    [ "$(vercmp "$2" 2026.12.25-18)" -ge 0 ] || echo "New in MargayOS: a panel behind the bell in the bar, and many more settings. Log out and in again to see them."
 }
 # "Only encrypted lookups" came with -11: use it right away, without a restart. The networks' own servers first, they rarely know encryption
 lookups() {

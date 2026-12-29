@@ -483,6 +483,7 @@ def glow(kelvin, seconds=0, start=None):
     """Tell margay-night. It is started when it is needed, as a service of its own: what called this may end long before the evening does."""
     order = [str(round(kelvin)), str(round(seconds, 1))] + ([str(start)] if start else []); program = "/usr/local/lib/margay-night"
     if not os.environ.get("WAYLAND_DISPLAY") or works(program, "tell", *order) or (kelvin >= 6500 and not start): return
+    run("pkill", "-u", str(os.getuid()), "-x", "wlsunset")  # the program of earlier versions holds the colours until the next login
     if not works("systemd-run", "--user", "--quiet", "--collect", "--unit=margay-night", "-E", "WAYLAND_DISPLAY", program, *order): run(program, *order, wait=False)
 
 

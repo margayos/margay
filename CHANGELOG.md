@@ -72,6 +72,7 @@ An installed MargayOS gets every update as it comes. A release is a new download
   switches them off.
 - *Settings > Updates and undo* says whether everything is up to date or how many updates are ready, also right after an
   update. Before, it only showed the date of the last one, and that date stayed old until you opened Settings again.
+- After an update of MargayOS itself, `margay-update` says when you need to log in again to see what is new.
 - `margay-rollback` shows a short, readable list of undo points.
 - `tools/write-usb.sh` writes the USB stick on Linux. It offers USB drives only, and checks the stick by reading it back.
 

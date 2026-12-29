@@ -82,7 +82,10 @@ touch "$S/updated"; rm -f "$S/updates"; cat_mood
 if ((${#bad[@]})); then say "The system is up to date, but this did not work: $(IFS=,; echo "${bad[*]}" | sed 's/,/, /g')"; echo "The messages are above. Try again later."
 else cat_ happy; say "Done. Everything is up to date."; fi
 # new files, but the old version keeps running until then
-core=$(awk -v since="$(uptime -s | tr ' ' T)" 'substr($0, 2, 19) >= since && / \[ALPM\] upgraded (systemd|glibc|dbus-broker|mesa|nvidia[a-z-]*|hyprland|sway|labwc|linux-firmware[a-z-]*|intel-ucode|amd-ucode) / { print $4 }' /var/log/pacman.log 2>/dev/null | sort -u | paste -sd, | sed 's/,/, /g')
+new_since() { awk -v since="$1" 'substr($0, 2, 19) >= since && / \[ALPM\] upgraded ('"$2"') / { print $4 }' /var/log/pacman.log 2>/dev/null | sort -u | paste -sd, | sed 's/,/, /g'; }
+core=$(new_since "$(uptime -s | tr ' ' T)" 'systemd|glibc|dbus-broker|mesa|nvidia[a-z-]*|hyprland|sway|labwc|linux-firmware[a-z-]*|intel-ucode|amd-ucode')
 [[ -d /usr/lib/modules/$(uname -r) ]] || core="the kernel${core:+, $core}"
-[[ -z $core ]] || echo "Restart soon, so that the new versions are used: $core"
+desktop=$(pgrep -u "$EUID" -xo 'Hyprland|sway|labwc') && since=$(date -d "$(LC_ALL=C ps -o lstart= -p "$desktop")" +%FT%T) || since=
+if [[ $core ]]; then echo "Restart soon, so that the new versions are used: $core"
+elif [[ $since && $(new_since "$since" margay-system) ]]; then echo "Log out and in again to see what is new in MargayOS."; fi
 echo "Something broke? Settings > Updates and undo, or a snapshot in the start menu."; pause
