@@ -140,6 +140,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - The keys for the start menu, the power menu and the screen tools now close the menu when you press them again.
 - The sign for a running screen recording comes and goes at once, and the bar has less to do.
 - The part of Settings that works with administrator rights refuses made-up keyboard names.
+- Settings cut off long choices, and next to a long note only "…" was left of them. Now you can read all of it, also in a small
+  window and with large text.
 
 ### Tested
 
