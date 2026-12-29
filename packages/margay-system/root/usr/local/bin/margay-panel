@@ -1,0 +1,268 @@
+#!/usr/bin/python3 -I
+"""The panel behind the bell in the bar: quick switches, volume, brightness, and the notifications that came.
+It only runs while it is open. Started a second time it closes."""
+import fcntl, importlib.machinery, importlib.util, json, os, re, signal, subprocess, sys, threading, time
+RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"; ONE = open(RUN + "/margay-panel", "a+")
+try: fcntl.flock(ONE, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    ONE.seek(0); pid = ONE.read().strip()
+    if pid.isdigit(): os.kill(int(pid), signal.SIGTERM)
+    sys.exit()
+ONE.truncate(0); ONE.write(str(os.getpid())); ONE.flush()
+sys.dont_write_bytecode = True
+
+
+def tool(name):
+    l = importlib.machinery.SourceFileLoader(name, "/usr/local/bin/margay-" + name); m = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, l)); l.exec_module(m); return m
+
+
+tune, look = tool("tune"), tool("look")
+
+
+# everything is asked for while the toolkit is still loading: that takes longest
+class Ask(threading.Thread):
+    def __init__(self, f): super().__init__(daemon=True); self.f = f; self.start()
+    def run(self): self.found = self.f()
+    def result(self): self.join(); return self.found
+ASKED = {f.__name__: Ask(f) for f in (tune.wifi, tune.bluetooth, tune.sound, tune.brightness, tune.notifications)}
+ENV = dict(os.environ); os.environ |= {"GTK_THEME": "panel", "GTK_DATA_PREFIX": "/usr/share/margay/panel"}  # an empty theme: it opens faster
+import gi
+for n, v in (("Gtk", "3.0"), ("Gdk", "3.0"), ("GtkLayerShell", "0.1")): gi.require_version(n, v)
+from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell, Pango
+C = look.colours(look.load()); DESK = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+CSS = """
+window { background: transparent; }
+#panel { background: #%(bg)s; border: 2px solid #%(accent)s; border-radius: 14px; padding: 14px; color: #%(text)s; font: 14.5px Inter, sans-serif; }
+.note, .time { color: #%(muted)s; font-size: 88%%; font-weight: 400; }
+.sign { font-family: "Symbols Nerd Font"; font-size: 15px; }
+.sign.big { font-size: 20px; }
+button { background: none; border: none; box-shadow: none; color: #%(text)s; border-radius: 10px; padding: 5px; font-weight: 400; transition: none; outline: 2px solid transparent; outline-offset: -2px; }
+button:hover { background: #%(overlay)s; }
+button:focus { outline-color: #%(faint)s; }
+button.tile { background: #%(surface)s; border-radius: 12px; padding: 9px 10px; font-weight: 600; }
+button.tile:hover { background: #%(overlay)s; }
+button.tile.on { background: #%(accent)s; color: #%(ink)s; }
+button.tile.on .note { color: #%(ink)s; }
+.part { background: #%(surface)s; border-radius: 12px; padding: 6px 6px; }
+.head { font-weight: 600; }
+.text { padding: 5px 8px; }
+scale { padding: 9px 9px; }
+scale trough { background: #%(overlay)s; border: none; border-radius: 9px; min-height: 6px; }
+scale highlight { background: #%(accent)s; border: none; border-radius: 9px; min-height: 6px; }
+scale.off highlight { background: #%(faint)s; }
+scale slider { background: #%(text)s; border: none; box-shadow: none; border-radius: 99px; min-width: 16px; min-height: 16px; margin: -5px -8px; }
+scale:focus slider { background: #%(accent)s; }
+separator { background: #%(overlay)s; min-height: 1px; }
+.one { background: #%(surface)s; border-radius: 12px; padding: 8px 8px 10px 10px; }
+.one.urgent { background: linear-gradient(to right, #%(urgent)s 3px, #%(surface)s 3px); }
+.one .title { font-weight: 600; }
+.one button .sign { font-size: 13px; color: #%(muted)s; }
+.one button:hover .sign { color: #%(text)s; }
+.one button.action { background: #%(overlay)s; padding: 5px 12px; }
+.one button.action:hover { background: #%(accent)s; color: #%(ink)s; }
+.icon .sign { font-size: 20px; color: #%(accent)s; }
+.cat { font-family: "Margay Moods"; font-size: 46px; color: #%(accent)s; }
+scrollbar { background: none; border: none; } scrollbar slider { background: #%(faint)s; min-width: 5px; min-height: 30px; border-radius: 9px; border: none; }
+tooltip, tooltip.background { background: #%(surface)s; border: 1px solid #%(overlay)s; border-radius: 8px; } tooltip label { color: #%(text)s; font: 13px Inter, sans-serif; padding: 2px 4px; }
+""" % C
+
+
+def later(work, done=None):
+    def go():
+        try: r = work()
+        except Exception as e: print(repr(e), file=sys.stderr); r = None
+        if done: GLib.idle_add(lambda: done(r) and False)
+    threading.Thread(target=go, daemon=True).start()
+
+
+def label(text, *kinds, lines=1, wrap=False):
+    l = Gtk.Label(label=text, xalign=0, ellipsize=Pango.EllipsizeMode.END, wrap=wrap, lines=lines if wrap else -1, wrap_mode=Pango.WrapMode.WORD_CHAR); [l.get_style_context().add_class(k) for k in kinds]
+    if wrap: l.set_max_width_chars(1)
+    return l
+
+
+def sign(char, *kinds): l = Gtk.Label(label=char); l.set_width_chars(2); [l.get_style_context().add_class(k) for k in ("sign",) + kinds]; return l  # from the font the bar uses: loading pictures takes longer
+
+
+def button(char, tip, action, *kinds):
+    b = Gtk.Button(tooltip_text=tip, valign=Gtk.Align.CENTER); b.add(sign(char)); b.connect("clicked", lambda _: action()); [b.get_style_context().add_class(k) for k in kinds]; b.get_accessible().set_name(tip); return b
+
+
+def start(*cmd): subprocess.Popen(cmd, env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); Gtk.main_quit()
+
+
+class Tile(Gtk.Button):
+    """A switch with a name and what it is doing"""
+    def __init__(self, char, title, state, flip, more):
+        super().__init__(tooltip_text="Right-click: more"); self.flip, self.title = flip, title; self.connect("button-press-event", lambda _, e: e.button == 3 and start(*more)); self.get_style_context().add_class("tile"); box = Gtk.Box(spacing=10); box.add(sign(char, "big"))
+        words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER); words.add(label(title)); self.note = label("", "note"); words.add(self.note); box.pack_start(words, True, True, 0); self.add(box); self.show_state(*state); self.connect("clicked", self.press)
+    def show_state(self, on, note):
+        self.on = on; self.note.set_text(note or ("On" if on else "Off")); c = self.get_style_context(); (c.add_class if on else c.remove_class)("on"); self.get_accessible().set_name(f"{self.title}: {'on' if on else 'off'}")
+    def press(self, _):
+        self.show_state(not self.on, ""); on = self.on; later(lambda: self.flip(on), lambda r: self.show_state(*r) if r else None)
+
+
+class Slider(Gtk.Box):
+    """An icon that mutes, the slider, a number. set_to(level) and mute(on) run in the background, one after the other"""
+    def __init__(self, icons, name, level, off, set_to, mute=None, extra=None):
+        super().__init__(spacing=2); self.icons, self.set_to, self.off, self.busy, self.quiet, self.touched = icons, set_to, off, False, False, 0
+        self.icon = button(icons[0], f"{name}: sound off" if mute else name, lambda: self.flip(mute)); self.icon.set_sensitive(bool(mute)); self.pack_start(self.icon, False, False, 0)
+        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1); self.scale.set_draw_value(False); self.scale.get_accessible().set_name(name); self.scale.connect("value-changed", self.moved); self.pack_start(self.scale, True, True, 0)
+        self.number = label("", "note"); self.number.set_width_chars(4); self.number.set_xalign(1); self.pack_start(self.number, False, False, 0)
+        extra = extra or Gtk.Box(); extra.set_size_request(30, -1); self.pack_start(extra, False, False, 0)
+        self.look(level, off)
+    def look(self, level, off):
+        if time.time() - self.touched < .6: return  # your hand is on it
+        self.quiet = True; self.scale.set_value(round(level * 100)); self.quiet = False; self.off = off; self.dress()
+    def dress(self):
+        v = self.scale.get_value(); self.number.set_text("Off" if self.off else f"{v:.0f}%"); self.icon.get_child().set_text(self.icons[1] if self.off or (v == 0 and len(self.icons) > 1) else self.icons[0]); c = self.scale.get_style_context(); (c.add_class if self.off else c.remove_class)("off")
+    def moved(self, _):
+        if self.quiet: self.dress(); return
+        self.touched = time.time(); self.off = False; self.dress(); self.busy or self.go()
+    def go(self, done=None):
+        v = self.scale.get_value()
+        if v == done: self.busy = False; return
+        self.busy = True; later(lambda: self.set_to(v / 100), lambda _: self.go(v))
+    def flip(self, mute): self.off = not self.off; self.dress(); off = self.off; later(lambda: mute(off))
+
+
+def ago(t):
+    if not t: return ""
+    s = time.time() - t; return "now" if s < 60 else f"{s / 60:.0f} min" if s < 3600 else f"{s / 3600:.0f} h" if s < 43200 else time.strftime("%a %H:%M", time.localtime(t))
+
+
+class Panel(Gtk.Window):
+    def __init__(self):
+        super().__init__(); bar = {}
+        try: bar = json.load(open(RUN + "/margay-bar.jsonc"))
+        except (OSError, ValueError): pass
+        below = bar.get("position", "bottom" if "labwc" in DESK else "top") == "bottom"; far = bar.get("height", 32) + 8
+        GtkLayerShell.init_for_window(self); GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY); GtkLayerShell.set_exclusive_zone(self, -1); GtkLayerShell.set_namespace(self, "margay-panel"); GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.EXCLUSIVE)
+        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM, GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT): GtkLayerShell.set_anchor(self, edge, True)  # the whole screen, and the bar too: a click next to the panel closes it
+        p = Gtk.CssProvider(); p.load_from_data(CSS.encode()); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)
+        self.set_app_paintable(True); self.set_visual(self.get_screen().get_rgba_visual() or self.get_screen().get_system_visual())
+        self.panel = Gtk.Box(name="panel", orientation=Gtk.Orientation.VERTICAL, spacing=10, halign=Gtk.Align.END, valign=Gtk.Align.END if below else Gtk.Align.START, margin_end=8, margin_top=8 if below else far, margin_bottom=far if below else 8); self.panel.set_size_request(380, -1); self.add(self.panel)
+        self.connect("button-press-event", self.outside); self.connect("key-press-event", lambda _, e: e.keyval == Gdk.KEY_Escape and Gtk.main_quit()); self.connect("destroy", lambda _: Gtk.main_quit())
+        self.tiles(); self.sliders = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); self.sliders.get_style_context().add_class("part"); self.panel.add(self.sliders); self.live = {}; self.shape = None; self.fill_sound(ASKED["sound"].result()); self.history()
+        if below: [self.panel.reorder_child(w, -1) for w in self.panel.get_children()[1::-1]]  # hanging from the bar: the switches stay where they are when the list grows
+        self.show_all(); self.sort_out(); later(lambda: tune.bell("="))
+
+    def outside(self, _, e):
+        if e.window != self.get_window(): return False  # on a button or a slider
+        a = self.panel.get_allocation()
+        if not (a.x <= e.x < a.x + a.width and a.y <= e.y < a.y + a.height): Gtk.main_quit()
+
+    def tiles(self):
+        grid = Gtk.Grid(column_spacing=8, row_spacing=8, column_homogeneous=True); all_ = []
+        w, b = ASKED["wifi"].result(), ASKED["bluetooth"].result()
+        def wifi_flip(on): tune.set_wifi(on); time.sleep(1.5 if on else .1); r = tune.wifi(); return (r[0], r[1] or ("Searching" if on else "")) if r else None
+        def blue_flip(on): tune.set_bluetooth(on); return tune.bluetooth() or (False, "")
+        if w: all_.append(Tile("\uf1eb", "Wi-Fi", (w[0], w[1] or ("Not connected" if w[0] else "")), wifi_flip, ("margay-settings", "network")))
+        if b: all_.append(Tile("\uf293", "Bluetooth", b, blue_flip, ("blueman-manager",)))
+        words = lambda name, on: (lambda until: (on, (f"Until {until:%H:%M}" if on else f"From {until:%H:%M}") if until else ""))(tune.phase(name)[2])
+        all_.append(Tile("\uf186", "Night light", words("night", tune.phase("night")[0]), lambda on: (tune.night("on" if on else "off"), words("night", on))[1], ("margay-settings", "screens")))
+        all_.append(Tile("\uf1f6", "Do not disturb", words("quiet", tune.phase("quiet")[0]), lambda on: (tune.quiet("on" if on else "off"), words("quiet", on))[1], ("margay-settings", "notifications")))
+        for i, t in enumerate(all_): grid.attach(t, i % 2, i // 2, 1, 1)
+        self.panel.add(grid)
+
+    def fill_sound(self, s):
+        """Built once, and again only when a device or an app comes or goes"""
+        shape = [(d["id"], d["name"], d["now"]) for d in s["outs"] + s["ins"]] + [(a["id"], a["name"]) for a in s["apps"]]; levels = {k: s[k] for k in ("out", "in") if s[k]} | {a["id"]: a for a in s["apps"]}
+        if shape == self.shape:
+            for k, d in levels.items(): k in self.live and self.live[k].look(d["volume"], d["mute"])
+            return
+        self.shape = shape; self.live = {}
+        for w in self.sliders.get_children(): self.sliders.remove(w)
+        for kind, icons, name in (("out", ("\uf028", "\uf026"), "Volume"), ("in", ("\uf130", "\uf131"), "Microphone")):
+            d = s[kind]
+            if not d: continue
+            others = s[kind + "s"]; which = Gtk.Revealer(transition_duration=120); box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); which.add(box); more = None
+            for o in others:
+                b = Gtk.Button(); row = Gtk.Box(spacing=8); row.add(sign("\uf00c" if o["now"] else "")); row.add(label(o["name"])); b.add(row); b.connect("clicked", lambda _, k=kind, i=o["id"]: later(lambda: tune.set_device(k, i), lambda _: self.again())); box.add(b)
+            if kind == "out": b = Gtk.Button(); row = Gtk.Box(spacing=8); row.add(sign("")); row.add(label("All sound settings", "note")); b.add(row); b.connect("clicked", lambda _: start("margay-settings", "sound")); box.add(b)
+            if kind == "out" or len(others) > 1: more = button("\uf078", f"{name}: more", lambda w=which: w.set_reveal_child(not w.get_reveal_child()))
+            self.live[kind] = Slider(icons, name, d["volume"], d["mute"], lambda v, k=kind, i=d["id"]: tune.set_volume(k, i, v), lambda on, k=kind, i=d["id"]: tune.set_mute(k, i, on), more); self.sliders.add(self.live[kind]); self.sliders.add(which)
+        level = ASKED["brightness"].result()
+        if level is not None: self.sliders.add(Slider(("\uf185",), "Brightness", level, False, tune.set_brightness))
+        if s["apps"]:
+            self.sliders.add(Gtk.Separator(margin=6))
+        for a in s["apps"]:
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); box.add(label("  " + a["name"] + (f"  ·  {a['what']}" if a["what"] else ""), "note"))
+            self.live[a["id"]] = Slider(("\uf028", "\uf026"), a["name"], a["volume"], a["mute"], lambda v, i=a["id"]: tune.set_volume("app", i, v), lambda on, i=a["id"]: tune.set_mute("app", i, on)); box.add(self.live[a["id"]]); self.sliders.add(box)
+        self.sliders.show_all(); self.sliders.set_visible(bool(self.sliders.get_children()))
+
+    def again(self): later(tune.sound, self.fill_sound)
+
+    def history(self):
+        head = Gtk.Box(margin_start=6); head.pack_start(label("Notifications", "head"), True, True, 0); self.clear = Gtk.Button(label="Clear all"); self.clear.get_style_context().add_class("text"); self.clear.connect("clicked", lambda _: later(tune.forget, lambda _: self.fill([]))); head.add(self.clear)
+        head.add(button("\uf013", "Settings for notifications", lambda: start("margay-settings", "notifications"))); self.panel.add(head)
+        self.list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); self.list.set_size_request(348, -1); self.area = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True); self.area.add(self.list); self.panel.add(self.area); self.fill(ASKED["notifications"].result())
+
+    def fill(self, found):
+        for w in self.list.get_children(): self.list.remove(w)
+        self.missing = []
+        for n in found: self.list.add(self.one(n))
+        if not found:
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=14); cat = label("\U0010ca71", "cat"); cat.set_xalign(.5); box.add(cat); t = label("Nothing new", "note"); t.set_xalign(.5); box.add(t); self.list.add(box)
+        self.list.show_all(); self.clear.set_visible(bool(found)); self.fit(); found and GLib.idle_add(self.pictures, priority=GLib.PRIORITY_LOW)
+
+    def fit(self): self.area.set_max_content_height(max(1, self.list.get_preferred_height_for_width(348)[1]))  # GTK counts a line for every word otherwise
+
+    def picture(self, n):
+        """The picture that came with it, or the one of the app"""
+        theme = Gtk.IconTheme.get_default(); img = Gtk.Image(pixel_size=32)
+        for name in (n["icon"].removeprefix("file://"), n["entry"], n["app"].lower().replace(" ", "-")):
+            if name.startswith("/") and os.path.isfile(name): img.set_from_gicon(Gio.FileIcon.new(Gio.File.new_for_path(name)), Gtk.IconSize.DND); return img
+            if name and not name.startswith("/") and theme.has_icon(name): img.set_from_icon_name(name, Gtk.IconSize.DND); return img
+        if n["app"] and n["app"] != "notify-send":
+            from gi.repository import GioUnix
+            for id_ in [i for group in GioUnix.DesktopAppInfo.search(n["app"])[:1] for i in group][:5]:
+                app = GioUnix.DesktopAppInfo.new(id_)
+                if app and app.get_icon() and n["app"].lower() in (app.get_name().lower(), id_.lower().removesuffix(".desktop")): img.set_from_gicon(app.get_icon(), Gtk.IconSize.DND); return img
+        return sign("\uf0f3")
+
+    def pictures(self):
+        """One after the other, after the panel is on the screen"""
+        if self.missing: box, n = self.missing.pop(0); w = self.picture(n); w.set_halign(Gtk.Align.CENTER); w.set_valign(Gtk.Align.CENTER); box.pack_start(w, True, True, 0); box.show_all()
+        return bool(self.missing)
+
+    def one(self, n):
+        row = Gtk.Box(spacing=10); row.get_style_context().add_class("one"); n["urgency"] in ("critical", 2) and row.get_style_context().add_class("urgent")
+        icon = Gtk.Box(valign=Gtk.Align.START, margin_top=2); icon.get_style_context().add_class("icon"); icon.set_size_request(32, 32); row.add(icon); self.missing.append((icon, n))
+        words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1); top = Gtk.Box(spacing=6); app = "" if n["app"] == "notify-send" else n["app"]; top.pack_start(label(app or "Message", "note"), False, True, 0); top.pack_start(label("·  " + ago(n["time"]) if n["time"] else "", "time"), True, True, 0)
+        muted = n["app"] in tune.get("muted")
+        if n["app"] and n["app"] != "notify-send": top.add(button("\uf1f6" if muted else "\uf0f3", f"{n['app']} is silent. Click: pop-ups again" if muted else f"Silence {n['app']}", lambda: self.mute(n["app"], not muted)))
+        top.add(button("\uf00d", "Take it away", lambda: (later(lambda: (n["open"] and tune.run("makoctl", "dismiss", "-n", str(n["id"])), tune.bell(f"-{n['id']}"))), self.list.remove(row), self.fit() if self.list.get_children() else self.fill([])))); words.add(top)
+        words.add(label(n["title"], "title", wrap=True, lines=2)); text = plain(n["text"])
+        if text: words.add(label(text, wrap=True, lines=4))
+        if n["open"] and n["actions"]:
+            box = Gtk.Box(spacing=6, margin_top=4)
+            for key, name in n["actions"].items(): b = Gtk.Button(label=name if key != "default" or len(n["actions"]) > 1 and name else name or "Open"); b.get_style_context().add_class("action"); b.connect("clicked", lambda _, k=key: (tune.run("makoctl", "invoke", "-n", str(n["id"]), k), Gtk.main_quit())); box.add(b)
+            words.add(box)
+        row.pack_start(words, True, True, 0); return row
+
+    def mute(self, app, on): later(lambda: tune.put(muted=sorted(set(tune.get("muted")) ^ {app})), lambda _: later(tune.notifications, self.fill))
+
+    def news(self, *_):
+        later(tune.notifications, self.fill)
+        try: seen = open(RUN + "/margay-bell").read().split()[-1:] == ["="] or not open(RUN + "/margay-bell").read()
+        except OSError: return
+        if not seen: later(lambda: tune.bell("="))
+
+    def sort_out(self):
+        """What happens while the panel is open: volume keys, a new app with sound, a new notification"""
+        self.file = Gio.File.new_for_path(RUN + "/margay-bell").monitor_file(Gio.FileMonitorFlags.NONE, None); self.file.connect("changed", self.news)
+        self.heard = tune.listen(lambda: (lambda s: GLib.idle_add(lambda: self.fill_sound(s) and False))(tune.sound()))
+
+
+def plain(text):
+    """Notifications may carry a little HTML: only the words of it"""
+    return re.sub(r"&(amp|lt|gt|quot|apos|#39);", lambda m: {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'", "#39": "'"}[m[1]], re.sub(r"<[^<>]{0,300}>", "", text.replace("<br>", "\n"))).strip()
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: Gtk.main_quit() if Gtk.main_level() else os._exit(0))
+    w = Panel()
+    if os.environ.get("MARGAY_PANEL_TIMES"): w.connect_after("draw", lambda *_: (print(f"drawn after {time.time() - float(os.environ['MARGAY_PANEL_TIMES']):.3f} s"), sys.stdout.flush(), os.environ.pop("MARGAY_PANEL_TIMES"))[0] if "MARGAY_PANEL_TIMES" in os.environ else None)
+    try: Gtk.main()
+    finally: getattr(w, "heard", None) and w.heard.kill(); os._exit(0)

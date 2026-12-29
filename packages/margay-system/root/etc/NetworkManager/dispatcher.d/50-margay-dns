@@ -14,7 +14,7 @@ network() { mkdir -p "${F%/*}"; printf '# %s\n[Resolve]\nDNS=\nFallbackDNS=\nDom
 later() { systemd-run --quiet --collect --unit=$unit --description="$i" -p KillSignal=SIGINT "$0" "$i" "$@"; }
 tell() { # a message for whoever sits at the screen; fails while nobody is logged in
     local s u; s=$(loginctl show-seat seat0 -P ActiveSession) && [[ $s ]] && u=$(loginctl show-session "$s" -P User) && ((u >= 1000)) || return 1
-    runuser -u "$(id -nu "$u")" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$u/bus" notify-send "$@" 2>/dev/null
+    runuser -u "$(id -nu "$u")" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$u/bus" notify-send -a MargayOS "$@" 2>/dev/null
 }
 clock() { # certificates can't be checked with a very wrong clock (empty battery on the main board), and the time servers are found by name:
     # ask the network's own DNS for them. Nothing new to it, time servers are always asked without encryption

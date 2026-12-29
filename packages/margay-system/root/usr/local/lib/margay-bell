@@ -1,0 +1,15 @@
+#!/bin/bash
+# The bell in the bar, and when notifications came (mako does not keep that). Only in memory: gone after logging out.
+#   margay-bell          what the bar shows          margay-bell add ID    for each new one (mako runs this)
+# Lines in the file: "ID SECONDS" came, "-ID" you took it away, "=" you saw them all (margay-panel)
+f=${XDG_RUNTIME_DIR:?}/margay-bell
+if [[ $1 == add ]]; then
+    printf '%d %(%s)T\n' "$2" -1 >> "$f"; { read -r bar < "$XDG_RUNTIME_DIR/margay-bar.jsonc.pid"; } 2>/dev/null || exit 0
+    while read -r what value; do # a bar that is still starting would end from this signal; it asks by itself a moment later
+        case $what in Name:) [[ $value == waybar ]] || exit 0 ;; SigBlk: | SigCgt:) ! ((0x$value >> 43 & 1)) || { kill -RTMIN+10 "$bar"; exit 0; } ;; esac
+    done 2>/dev/null < "/proc/${bar:-none}/status"; exit 0
+fi
+n=0; while read -r line; do case $line in =) n=0 ;; -*) ;; *) n=$((n + 1)) ;; esac; done 2>/dev/null < "$f"
+if [[ $'\n'$(makoctl mode 2>/dev/null)$'\n' == *$'\n'do-not-disturb$'\n'* ]]; then echo '{"text": "\uf1f6", "class": "quiet", "tooltip": "Do not disturb is on. Right-click: off"}'
+elif ((n)); then echo "{\"text\": \"\\uf0f3 $n\", \"class\": \"new\", \"tooltip\": \"$n new\"}"
+else echo '{"text": "\uf0f3", "class": "", "tooltip": "Notifications, volume, brightness"}'; fi

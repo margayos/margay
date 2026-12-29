@@ -17,10 +17,10 @@ case ${1:-menu} in
     full|region)
         mkdir -p "$dir"; f="$dir/$stamp.png"
         if [ "$1" = region ]; then g=$(slurp) || exit 0; grim -g "$g" "$f" || exit 1; else grim "$f" || exit 1; fi
-        wl-copy --type image/png < "$f"; notify-send -i "$f" "Screenshot saved and copied" "$f" ;;
+        wl-copy --type image/png < "$f"; notify-send -a MargayOS -i "$f" "Screenshot saved and copied" "$f" ;;
     edit) mkdir -p "$dir"; g=$(slurp) || exit 0; grim -g "$g" - | satty --filename - --output-filename "$dir/$stamp.png" --copy-command wl-copy --early-exit ;;
     record|record-region)
-        if recording; then kill -INT "$(cat "$pid")"; rm -f "$pid"; notify-send "Recording saved" "In the folder ${vid#"$HOME"/}"; exit 0; fi
+        if recording; then kill -INT "$(cat "$pid")"; rm -f "$pid"; notify-send -a MargayOS "Recording saved" "In the folder ${vid#"$HOME"/}"; exit 0; fi
         # the microphone only when somebody asks for it: a recording must not take the whole room along without a word
         sound=${2:-$(printf '%s\n' "Sound of the computer" "No sound" "Microphone" | fuzzel --dmenu --only-match --lines=3 --width=32 --prompt='sound > ')} || exit 0
         what=$1 mic=; mkdir -p "$vid"; set -- -f "$vid/$stamp.mp4" -c libx264 -p preset=veryfast -p crf=23 -x yuv420p
@@ -30,14 +30,14 @@ case ${1:-menu} in
             *) s=$(pactl get-default-sink 2>/dev/null) && [ -n "$s" ] && set -- "$@" --audio="$s.monitor" ;;
         esac
         if [ "$what" = record-region ]; then g=$(slurp) || exit 0; set -- -g "$g" "$@"; fi
-        notify-send -t 2500 "Recording starts" "${mic}Open the screen tools again (SUPER + S) to stop."; sleep 2.8
+        notify-send -a MargayOS -t 2500 "Recording starts" "${mic}Open the screen tools again (SUPER + S) to stop."; sleep 2.8
         (wf-recorder "$@" & p=$!; echo $p > "$pid"; sleep .3; bar; wait $p
             if [ "$(cat "$pid")" = $p ]; then # nobody stopped it
-                rm -f "$pid"; if [ "$(stat -c %s "$vid/$stamp.mp4" 2>/dev/null || echo 0)" -gt 9999 ]; then notify-send "The recording has ended" "In the folder ${vid#"$HOME"/}"
-                else rm -f "$vid/$stamp.mp4"; notify-send "The recording did not work" "Try it with another choice of sound."; fi
+                rm -f "$pid"; if [ "$(stat -c %s "$vid/$stamp.mp4" 2>/dev/null || echo 0)" -gt 9999 ]; then notify-send -a MargayOS "The recording has ended" "In the folder ${vid#"$HOME"/}"
+                else rm -f "$vid/$stamp.mp4"; notify-send -a MargayOS "The recording did not work" "Try it with another choice of sound."; fi
             fi; bar) >/dev/null 2>&1 & ;;
     text) g=$(slurp) || exit 0; t=$(grim -g "$g" -s 2 - | tesseract - - 2>/dev/null | sed '/^[[:space:]]*$/d')
-        if [ -n "$t" ]; then printf '%s' "$t" | wl-copy; notify-send "Text copied" "$t"; else notify-send "No text found there"; fi ;;
-    colour) c=$(hyprpicker 2>/dev/null) || exit 0; [ -n "$c" ] && { printf '%s' "$c" | wl-copy; notify-send "$c copied"; } ;;
+        if [ -n "$t" ]; then printf '%s' "$t" | wl-copy; notify-send -a MargayOS "Text copied" "$t"; else notify-send -a MargayOS "No text found there"; fi ;;
+    colour) c=$(hyprpicker 2>/dev/null) || exit 0; [ -n "$c" ] && { printf '%s' "$c" | wl-copy; notify-send -a MargayOS "$c copied"; } ;;
     *) exit 2 ;;
 esac

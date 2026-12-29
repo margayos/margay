@@ -17,7 +17,7 @@ if [ -d /run/archiso ]; then
         Install*) exec margay-install ;;
         Repair*) exec foot -a margay-terminal -W 100x30 -T "MargayOS repair" margay-repair ;;
         Show*) exec margay-menu help ;;
-        *) notify-send -i "$cat" "Install any time" "Click Install in the top bar, or press SUPER + I." ;;
+        *) notify-send -a MargayOS -i "$cat" "Install any time" "Click Install in the top bar, or press SUPER + I." ;;
     esac
     exit 0
 fi
@@ -29,7 +29,7 @@ marker="${XDG_STATE_HOME:-$HOME/.local/state}/margay/welcomed"
 (sleep 8; exec /usr/local/lib/margay-start-order) & # did Windows put itself first? Then it asks
 [ -e "$marker" ] && exit 0
 sleep 3
-notify-send -i "$cat" -t 20000 "Welcome to MargayOS" "SUPER + D opens apps, SUPER + I opens Settings, SUPER + F1 lists every shortcut."
+notify-send -a MargayOS -i "$cat" -t 20000 "Welcome to MargayOS" "SUPER + D opens apps, SUPER + I opens Settings, SUPER + F1 lists every shortcut."
 mkdir -p "${marker%/*}" && : > "$marker"
 
 # Apps ticked in the installer that could not be downloaded
@@ -42,5 +42,5 @@ else
     title="$count apps were not installed"
 fi
 # stays until clicked
-[ "$(notify-send -t 0 -A default=Show "$title" "Click here to see why and how to add what is missing.")" = default ] &&
+[ "$(notify-send -a MargayOS -t 0 -A default=Show "$title" "Click here to see why and how to add what is missing.")" = default ] &&
     exec foot -a margay-terminal -W 100x30 -T "Not installed" less "$missing"

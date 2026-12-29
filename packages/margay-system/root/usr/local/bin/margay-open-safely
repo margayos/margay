@@ -8,7 +8,7 @@ with=
 [[ ${1:-} != --with || $# -ne 3 ]] || { with=$2; shift 2; }
 (($#)) && [[ $1 != -* ]] || { sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 2; }
 if (($# > 1)); then for f; do "$0" "$f" & done; wait; exit; fi
-say() { notify-send -i "${3:-security-high-symbolic}" "$1" "$2" 2>/dev/null; echo "$1. $2" >&2; }
+say() { notify-send -a MargayOS -i "${3:-security-high-symbolic}" "$1" "$2" 2>/dev/null; echo "$1. $2" >&2; }
 [[ -f $1 && -r $1 ]] || { say "This can't be opened safely" "Only single files that are on this computer." dialog-warning; exit 1; }
 file=$(realpath -e -- "$1") name=${1##*/} d=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/margay-box.XXXXXX") || exit 1
 trap 'rm -rf -- "$d"; [[ -z ${sound:-} ]] || kill "$sound" 2>/dev/null' EXIT

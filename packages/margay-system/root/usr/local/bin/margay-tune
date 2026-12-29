@@ -8,7 +8,7 @@
   margay-tune start | clock              (login, timer) what this time of day asks for
 
 Only what you changed is kept, in ~/.config/margay/tune.json. margay-settings and margay-panel use this file as a library."""
-import datetime as dt, fcntl, json, math, os, re, subprocess, sys
+import datetime as dt, fcntl, json, math, os, re, signal, subprocess, sys, threading, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -20,6 +20,8 @@ VALUES = {  # name: (as MargayOS comes, smallest, largest) or (as it comes, ever
     "gap": (6, 0, 60), "rounding": (10, 0, 30), "border": (2, 0, 10), "animations": (True,), "blur": (False,), "shadow": (False,), "clear": (0, 0, 60),
     "pointer": (24, 16, 96),
     "night": ("off", "off", "times", "sun"), "night_from": ("20:00", "time"), "night_to": ("06:30", "time"), "night_kelvin": (3800, 1500, 6000), "place": ("", "place"),
+    "dark": ("off", "off", "times", "sun"), "dark_from": ("19:00", "time"), "dark_to": ("07:00", "time"), "quiet": ("off", "off", "times"), "quiet_from": ("22:00", "time"), "quiet_to": ("07:00", "time"),
+    "popup_seconds": (5, 0, 120), "popup_place": ("top-right", "top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"), "muted": ([], "names"),
 }
 GLIDE = 1800  # seconds from normal to warm on the schedule
 SESSION = ("WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP", "HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "LABWC_PID")
@@ -44,6 +46,11 @@ def read(path):
     return found if isinstance(found, dict) else {}
 
 
+def read_line(path):
+    try: return path.read_text().strip()
+    except OSError: return ""
+
+
 def write(path, text):
     """Whole or not at all, and not when nothing changed. True: it changed."""
     try:
@@ -61,6 +68,7 @@ def check(key, value):
     if isinstance(standard, bool): return value if isinstance(value, bool) else {"on": True, "true": True, "off": False, "false": False}.get(str(value).lower())
     if rule[1:] == ("time",): m = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", str(value)); return f"{int(m[1]):02}:{m[2]}" if m else None
     if rule[1:] == ("place",): return value if value == "" or value in places() else None
+    if rule[1:] == ("names",): return sorted({str(n)[:100] for n in value if isinstance(n, str) and n.isprintable() and n})[:200] if isinstance(value, list) else None
     if isinstance(standard, str): return value if value in rule[1:] else None
     try: number = float(value)
     except (TypeError, ValueError): return None
@@ -85,9 +93,10 @@ def put(**new):
     if after == before: return
     write(STATE, json.dumps(after, indent=1) + "\n"); what = {k for k in fine if before.get(k) != after.get(k)}
     if what & set(DESKTOP): desktop(what, back={k for k in what if k not in after})
-    if what & {"night", "night_from", "night_to", "night_kelvin", "place"}:
-        if what == {"night_kelvin"}: night() if night_now()[0] else None
-        else: now(night=None); clock()
+    if what & {"popup_seconds", "popup_place", "muted"} and popups(): run("makoctl", "reload")
+    if what == {"night_kelvin"}: night() if phase("night")[0] else None
+    times = {name for name in PHASES if what & {name, name + "_from", name + "_to"} or ("place" in what and after.get(name) == "sun")}
+    if times: now(**dict.fromkeys(times | {"dark at"})); clock()
 
 
 def now(**new):
@@ -276,24 +285,171 @@ def state(kind, start, end, t):
     all_ = turns(kind, start, end, t); last = [x for x in all_ if x[0] <= t][-1]; return last[1], last[0], next(x[0] for x in all_ if x[0] > t)
 
 
-def night_now(t=None):
-    """(warm or not, since when, until when) with the switch "now" taken into account. `since` None: no gliding."""
-    t = t or dt.datetime.now(); v = everything(); on, since, until = state(v["night"], v["night_from"], v["night_to"], t); own = read(NOW).get("night")
-    if own and (not own[1] or t.timestamp() < own[1]): return own[0] == "on", None, until
-    return on, since, until
+PHASES = ("night", "dark", "quiet")  # warm colours, dark mode, do not disturb: each has NAME, NAME_from and NAME_to in VALUES
+
+
+def phase(name, t=None):
+    """(on or not, since when, until when), with a switch by hand taken into account: that holds until the next time on the schedule. `since` is None then."""
+    t = t or dt.datetime.now(); v = everything(); on, since, until = state(v[name], v[name + "_from"], v[name + "_to"], t); own = read(NOW).get(name)
+    return (own[0] == "on", None, until) if own and (not own[1] or t.timestamp() < own[1]) else (on, since, until)
+
+
+def by_hand(name, want):
+    """on, off or toggle, until the next time on the schedule (without a schedule: until you log out). Returns what it is now"""
+    v = everything(); on = not phase(name)[0] if want == "toggle" else want == "on"; plan, _, until = state(v[name], v[name + "_from"], v[name + "_to"], dt.datetime.now())
+    now(**{name: None if plan == on else ["on" if on else "off", until.timestamp() if until else 0]}); return on
 
 
 def night(want=None):
-    """Colours as they have to be now. want: "on", "off" or "toggle", until the next time on the schedule."""
-    t = dt.datetime.now(); v = everything(); on, since, until = night_now(t)
-    if want:
-        if want == "toggle": want = "off" if on else "on"
-        plan, _, until = state(v["night"], v["night_from"], v["night_to"], t)
-        now(night=None if plan == (want == "on") else [want, until.timestamp() if until else 0]); glow(v["night_kelvin"] if want == "on" else 6500, 1); return
-    warm = v["night_kelvin"]; rest = GLIDE - (t - since).total_seconds() if since else 0
-    if rest > 1:  # in the middle of it: from where it would be by now
+    """Colours as they have to be now, or on, off, toggle"""
+    warm = get("night_kelvin")
+    if want: glow(warm if by_hand("night", want) else 6500, 1); return
+    on, since, _ = phase("night"); rest = GLIDE - (dt.datetime.now() - since).total_seconds() if since else 0
+    if rest > 1:  # in the middle of getting warmer or colder: from where it would be by now
         done = 1 - rest / GLIDE; glow(warm if on else 6500, rest, round(6500 + (warm - 6500) * (done if on else 1 - done)))
     else: glow(warm if on else 6500, 1)
+
+
+def dark():
+    """Light or dark on a schedule: once at each of its times, so what you choose by hand stays until the next one"""
+    on, since, _ = phase("dark")
+    if since and read(NOW).get("dark at") != since.timestamp():
+        now(**{"dark at": since.timestamp()}); want = "dark" if on else "light"
+        if read(OWN / "look.json").get("mode", "dark") != want: run("margay-look", "mode", want)
+
+
+def quiet(want=None):
+    on = by_hand("quiet", want) if want else phase("quiet")[0]; run("makoctl", "mode", "-a" if on else "-r", "do-not-disturb"); ring(); return on
+
+
+def ring():
+    """The bell in the bar looks again. A bar that is still starting would end from this signal; it asks by itself a moment later"""
+    try:
+        pid = int((RUN / "margay-bar.jsonc.pid").read_text()); n = signal.SIGRTMIN + 10; s = Path(f"/proc/{pid}/status").read_text()
+        if s.startswith("Name:\twaybar\n") and any(int(m, 16) >> (n - 1) & 1 for m in re.findall(r"^Sig(?:Blk|Cgt):\s*(\w+)", s, re.M)): os.kill(pid, n)
+    except (OSError, ValueError): pass
+
+
+# ---------- notifications ----------
+def popups():
+    """The settings file mako runs with: your own ~/.config/mako/config, and what Settings adds. True: it changed"""
+    v = changed(); name = lambda n: n.replace("\\", "\\\\").replace('"', '\\"')
+    out = ["# Made by margay-tune (Settings > Notifications). Yours is ~/.config/mako/config", "max-history=100", "on-notify=exec /usr/local/lib/margay-bell add $id", "include=~/.config/mako/config"]
+    if "popup_seconds" in v: out.append(f"default-timeout={round(v['popup_seconds'] * 1000)}")
+    if "popup_place" in v: out.append(f"anchor={v['popup_place']}")
+    for n in v.get("muted", []): out += [f'[app-name="{name(n)}"]', "invisible=1"]
+    out += ['[app-name="MargayOS" urgency=critical]', "invisible=0"]  # an almost empty battery always shows
+    out += ["[mode=do-not-disturb]", "invisible=1", "[mode=do-not-disturb urgency=critical]", "invisible=0", "[mode=do-not-disturb app-name=margay-osd]", "invisible=0",
+            "[app-name=margay-osd]", "on-notify=none", "history=0"]
+    return write(OWN / "mako.conf", "\n".join(out) + "\n")
+
+
+def notifications():
+    """[{id, app, title, text, icon, urgency, time, open (still on the screen or waiting there), actions}], the newest first, without those you took away"""
+    times, away = {}, set()
+    try: lines = (RUN / "margay-bell").read_text().split("\n")
+    except OSError: lines = []
+    for line in lines:
+        if line[:1] == "-": away.add(line[1:])
+        elif " " in line: times[line.split()[0]] = float(line.split()[1])
+    out = []
+    for what in ("list", "history"):
+        try: found = json.loads(run("makoctl", what, "-j") or "[]")
+        except ValueError: found = []
+        for n in found:
+            if str(n.get("id")) in away or n.get("app_name") == "margay-osd": continue
+            out.append({"id": n["id"], "app": n.get("app_name") or "", "title": n.get("summary") or "", "text": n.get("body") or "", "icon": n.get("app_icon") or n.get("desktop_entry") or "", "entry": n.get("desktop_entry") or "",
+                        "urgency": n.get("urgency"), "time": times.get(str(n["id"])), "open": what == "list", "actions": n.get("actions") or {}})
+    return sorted(out, key=lambda n: -n["id"])
+
+
+def bell(line):
+    """Notes for the list: "=" all seen, "-ID" taken away"""
+    with open(RUN / "margay-bell", "a") as f: f.write(line + "\n")
+    ring()
+
+
+def forget():
+    """An empty list. mako has no command for that, so a fresh one starts"""
+    run("pkill", "-u", str(os.getuid()), "-x", "mako"); (RUN / "margay-bell").write_text(""); popups(); run("systemctl", "--user", "restart", "mako"); quiet()
+
+
+# ---------- sound ----------
+def pactl(*a):
+    try: return json.loads(run("pactl", "-f", "json", *a) or "[]")
+    except ValueError: return []
+
+
+def sound():
+    """{"out": {...} or None, "in": {...} or None, "outs": [...], "ins": [...], "apps": [...]}, each with id, name, volume (0 to 1) and mute"""
+    info, sinks, sources, streams = pactl("info"), pactl("list", "sinks"), pactl("list", "sources"), pactl("list", "sink-inputs"); info = info if isinstance(info, dict) else {}
+    level = lambda d: max([c.get("value", 0) for c in d.get("volume", {}).values()] or [0]) / 65536; prop = lambda d, *names: next((d.get("properties", {}).get(n) for n in names if d.get("properties", {}).get(n)), "")
+    def devices(all_, standard):
+        all_ = [d for d in all_ if d.get("name") == standard or not d.get("ports") or any(p.get("availability") != "not available" for p in d["ports"])]; out = []
+        for d in all_:
+            card = prop(d, "device.description", "alsa.card_name"); words = d.get("description") or d["name"]; same = [x for x in all_ if prop(x, "device.description", "alsa.card_name") == card]
+            short = words.removeprefix(card).strip(" -:") if card and len(same) > 1 else words  # "500 Series Chipset On-Package HD Audio Speaker": only the last word tells something
+            out.append({"id": d["name"], "name": short or words, "volume": level(d), "mute": bool(d.get("mute")), "now": d["name"] == standard})
+        return out
+    outs = devices(sinks, info.get("default_sink_name")); ins = devices([s for s in sources if not s["name"].endswith(".monitor")], info.get("default_source_name")); apps = []
+    for s in streams:
+        name = prop(s, "application.name", "node.name", "application.process.binary") or "?"; what = prop(s, "media.name")
+        if prop(s, "media.role") == "event" or name in ("libcanberra", "speech-dispatcher-dummy"): continue
+        apps.append({"id": str(s["index"]), "name": name, "what": "" if what.lower() in ("playback", "audiostream", "audio stream", name.lower()) else what, "icon": prop(s, "application.icon_name", "application.process.binary"), "volume": level(s), "mute": bool(s.get("mute"))})
+    return {"out": next((d for d in outs if d["now"]), None), "in": next((d for d in ins if d["now"]), None), "outs": outs, "ins": ins, "apps": apps}
+
+
+def listen(told):
+    """told() runs in a thread of its own whenever something about the sound changed, at most ten times a second. Returns the process: kill() ends it"""
+    try: p = subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError: return None
+    def go():
+        while data := os.read(p.stdout.fileno(), 65536):
+            if re.search(rb" on (sink|source|sink-input|server)\b", data): time.sleep(.1); told()
+    threading.Thread(target=go, daemon=True).start(); return p
+
+
+SOUND = {"out": "sink", "in": "source", "app": "sink-input"}
+def set_volume(kind, id_, level): return works("pactl", f"set-{SOUND[kind]}-volume", id_, f"{round(level * 100)}%") and (level <= 0 or works("pactl", f"set-{SOUND[kind]}-mute", id_, "0"))
+def set_mute(kind, id_, on): return works("pactl", f"set-{SOUND[kind]}-mute", id_, "1" if on else "0")
+def set_device(kind, id_): return works("pactl", f"set-default-{SOUND[kind]}", id_)
+
+
+# ---------- Wi-Fi, Bluetooth, brightness ----------
+def wifi():
+    """(on, name of the network), or None without Wi-Fi"""
+    mine = [r for r in (l.split(":", 2) for l in run("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device").splitlines()) if r[0] == "wifi"]
+    return (run("nmcli", "radio", "wifi") == "enabled", next((r[2].replace("\\:", ":") for r in mine if r[1].startswith("connected")), "")) if mine else None
+def set_wifi(on): return works("nmcli", "radio", "wifi", "on" if on else "off")
+
+
+def adapters(): return sorted(n.name for n in Path("/sys/class/bluetooth").glob("hci*") if ":" not in n.name)
+def has_bluetooth():
+    """Also when it is switched off: on many laptops the adapter is gone then, and only its switch is left"""
+    return bool(adapters()) or any(read_line(f) == "bluetooth" for f in Path("/sys/class/rfkill").glob("*/type"))
+def bluetooth():
+    """(on, names of what is connected), or None without Bluetooth. Straight from the service: bluetoothctl waits forever for one that does not run"""
+    if not has_bluetooth(): return None
+    try: found = json.loads(run("busctl", "--json=short", "--auto-start=no", "--timeout=2", "call", "org.bluez", "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"))["data"][0]
+    except (ValueError, KeyError, IndexError): return False, ""
+    has = lambda what, key: [o[what] for o in found.values() if o.get(what, {}).get(key, {}).get("data") is True]; on = bool(has("org.bluez.Adapter1", "Powered"))
+    return on, ", ".join(d.get("Alias", {}).get("data", "") for d in has("org.bluez.Device1", "Connected")) if on else ""
+def set_bluetooth(on):
+    """Off stays off after a restart: systemd remembers it for rfkill"""
+    ok = works("rfkill", "unblock" if on else "block", "bluetooth")
+    if on:
+        for _ in range(15):
+            time.sleep(.2)
+            if adapters(): break
+        time.sleep(.2); ok = bool(adapters()) and all([works("busctl", "set-property", "org.bluez", f"/org/bluez/{n}", "org.bluez.Adapter1", "Powered", "b", "true") for n in adapters()])
+    return ok
+
+
+def brightness():
+    """0 to 1, or None without a screen that can be dimmed"""
+    try: return int(run("brightnessctl", "-c", "backlight", "-m").split("\n")[0].split(",")[3].rstrip("%")) / 100
+    except (IndexError, ValueError): return None
+def set_brightness(level): return works("brightnessctl", "-q", "-c", "backlight", "set", f"{max(1, round(level * 100))}%")  # never black
 
 
 def glow(kelvin, seconds=0, start=None):
@@ -306,8 +462,8 @@ def glow(kelvin, seconds=0, start=None):
 # ---------- the timer ----------
 def clock():
     """Do what this time asks for, and come back when the next thing is due. No program waits for that: systemd starts this again."""
-    t = dt.datetime.now(); night(); due = [night_now(t)[2]]
-    run("systemctl", "--user", "stop", "margay-clock-*.timer"); due = [d for d in due if d]
+    t = dt.datetime.now(); night(); quiet(); dark(); due = [d for d in (phase(name, t)[2] for name in PHASES) if d]
+    run("systemctl", "--user", "stop", "margay-clock-*.timer")
     if due:
         when = max(min(due), t + dt.timedelta(seconds=2)) + dt.timedelta(seconds=1)
         run("systemd-run", "--user", "--quiet", "--collect", f"--unit=margay-clock-{when:%s}", when.strftime("--on-calendar=%Y-%m-%d %H:%M:%S"), "--timer-property=AccuracySec=1s",
@@ -320,6 +476,7 @@ def start():
         old.unlink()
         if "night" not in read(STATE): write(STATE, json.dumps(changed() | {"night": "times"}, indent=1) + "\n")
     if pieces(): desktop({k for k in changed() if k in DESKTOP})
+    if popups(): run("makoctl", "reload")
     clock()
 
 
@@ -329,7 +486,8 @@ def main(a):
         try: put(**dict(zip(a[1::2], a[2::2]))); return 0
         except ValueError as e: print("Does not fit: " + str(e), file=sys.stderr); return 2
     lock = open(RUN / "margay-tune.lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
-    if len(a) == 2 and a[0] == "night" and a[1] in ("on", "off", "toggle"): night(a[1]); return 0
+    if len(a) == 2 and a[0] in ("night", "quiet") and a[1] in ("on", "off", "toggle"): (night if a[0] == "night" else quiet)(a[1]); return 0
+    if a == ["popups"]: popups(); return 0  # (first login, before mako starts)
     if a == ["start"]: start(); return 0
     if a == ["clock"]: clock(); return 0
     print(__doc__); return 2

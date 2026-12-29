@@ -14,7 +14,7 @@ case $XDG_CURRENT_DESKTOP in Hyprland*) d=hyprland ;; sway*) d=sway ;; *) d=easy
 parts() { # the names in Settings, and what Waybar calls them on this desktop. Anything else is a part you made yourself
     sep=; for n; do
         case $n in
-            cat) n=custom/margay ;; settings | power) n=custom/$n ;; volume) n=pulseaudio ;; brightness) n=backlight ;; awake) n=idle_inhibitor ;; music) n=mpris ;; speed) n=network#speed ;;
+            cat) n=custom/margay ;; settings | power | bell) n=custom/$n ;; volume) n=pulseaudio ;; brightness) n=backlight ;; awake) n=idle_inhibitor ;; music) n=mpris ;; speed) n=network#speed ;;
             workspaces) case $d in easy) continue ;; sway) n='sway/workspaces", "sway/mode' ;; *) n=$d/workspaces ;; esac ;;
             windows) [ $d = easy ] && n=wlr/taskbar || n=$d/window ;; language) [ $d = easy ] && continue; n=$d/language ;;
         esac

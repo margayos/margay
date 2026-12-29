@@ -13,4 +13,4 @@ done
 for app in io.gitlab.librewolf-community com.brave.Browser org.mozilla.firefox; do
     flatpak info "$app" >/dev/null 2>&1 && exec flatpak run "$app" "$@"
 done
-notify-send "No browser installed" "Try: sudo pacman -S firefox"
+notify-send -a MargayOS "No browser installed" "Try: sudo pacman -S firefox"

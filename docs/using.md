@@ -3,6 +3,8 @@
 ## First things to know
 
 - `SUPER + F1` lists every shortcut. `SUPER + I` opens Settings. *Settings > Shortcuts* changes them or adds your own.
+- `SUPER + N`, or the bell in the bar: messages that came, volume, brightness and quick switches. The bell with a line through
+  it means *Do not disturb*. *Settings > Notifications* can switch that on by itself at night, or silence one app.
 - `SUPER + S`: screenshots, recording, reading text from the screen, colour picker. A recording contains the microphone only
   if you choose it.
 - Don't like windows side by side? *Easy mode* has overlapping windows and a taskbar: *Settings > Desktop*, used from

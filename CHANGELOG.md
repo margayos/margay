@@ -14,7 +14,7 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - Ten accent colours in the installer and in Settings.
 - A new look for the start menu, the installer, the login and the lock screen.
 - The disk password screen and the start menu show their picture sharp, fitted to your screen.
-- Wi-Fi in *Settings > Network, Bluetooth, sound*: choose a network, type its password, forget it, or join a hidden one.
+- Wi-Fi in *Settings > Network and Bluetooth*: choose a network, type its password, forget it, or join a hidden one.
   Without a network cable, the USB stick offers this first.
 - *Settings > Screens*: resolution, refresh rate, the size of everything, direction, and where several screens stand on
   your desk. A change goes back by itself after 15 seconds unless you confirm it.
@@ -22,6 +22,13 @@ An installed MargayOS gets every update as it comes. A release is a new download
   repeats. The login screen follows.
 - **Night light** with a slider for its strength that you see at once. It comes on at your own times, or from sunset to
   sunrise in a city you choose. MargayOS works that out itself and asks nobody where you are.
+- **A panel behind the bell in the bar** (or `SUPER + N`). It keeps the messages that came since you logged in, with *Clear
+  all*, and has switches for Wi-Fi, Bluetooth, night light and *Do not disturb*, sliders for volume, microphone and
+  brightness, and a volume for every app that plays something. It only runs while it is open.
+- *Settings > Notifications*: do not disturb, also by itself at night, how long pop-ups stay and where, and which apps may
+  pop up at all. An almost empty battery always shows.
+- *Settings > Sound*: devices, volumes, and one volume for each app.
+- Dark mode by itself: at your own times, or from sunset to sunrise.
 - *Settings > Mouse and touchpad*: speed of the pointer and of scrolling, scroll direction, left-handed buttons, tap to
   click, the swipe to the next workspace, and the pointer's size.
 - *Settings > Desktop*: space between windows, borders, rounded corners, animations, transparency, blur and shadows.

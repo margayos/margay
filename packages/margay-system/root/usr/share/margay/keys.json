@@ -39,6 +39,7 @@
  {"id": "send-8", "group": "Workspaces", "title": "Send the window to workspace 8", "keys": ["SUPER+SHIFT+8"], "hypr": "hl.dsp.window.move({ workspace = 8 })", "sway": "move container to workspace number 8; workspace number 8"},
  {"id": "send-9", "group": "Workspaces", "title": "Send the window to workspace 9", "keys": ["SUPER+SHIFT+9"], "hypr": "hl.dsp.window.move({ workspace = 9 })", "sway": "move container to workspace number 9; workspace number 9"},
  {"id": "send-10", "group": "Workspaces", "title": "Send the window to workspace 10", "keys": ["SUPER+SHIFT+0"], "hypr": "hl.dsp.window.move({ workspace = 10 })", "sway": "move container to workspace number 10; workspace number 10"},
+ {"id": "panel", "group": "Tools", "title": "Notifications, volume and quick switches", "keys": ["SUPER+N"], "run": "margay-panel"},
  {"id": "screen", "group": "Tools", "title": "Screen tools: screenshot, record, copy text, pick a colour", "keys": ["SUPER+S"], "run": "margay-screen menu"},
  {"id": "shot", "group": "Tools", "title": "Screenshot of everything", "keys": ["Print"], "run": "margay-screen full"},
  {"id": "shot-part", "group": "Tools", "title": "Screenshot of a part", "keys": ["SHIFT+Print"], "run": "margay-screen region"},

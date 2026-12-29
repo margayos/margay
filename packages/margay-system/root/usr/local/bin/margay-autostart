@@ -5,6 +5,7 @@ session=${1:?}; cfg="$HOME/.config"
 export CLIPHIST_DB_PATH="$XDG_RUNTIME_DIR/cliphist.db" # clipboard history stays in memory
 dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
     SWAYSOCK HYPRLAND_INSTANCE_SIGNATURE LABWC_PID CLIPHIST_DB_PATH XCURSOR_THEME XCURSOR_SIZE QT_QPA_PLATFORMTHEME GTK_MODULES 2>/dev/null
+: > "$XDG_RUNTIME_DIR/margay-bell" # when notifications came, for the bell in the bar
 xdg-user-dirs-update # Downloads, Documents, ...
 margay-look login    # first login: apply the look picked in the installer
 margay-look follow   # then: settings and shortcuts that came with an update
@@ -16,7 +17,7 @@ if [ -x "$HOME/.local/bin/margay-gsettings" ]; then sh "$HOME/.local/bin/margay-
 [ "$session" = sway ] || margay-look wallpaper-start
 [ "$session" = sway ] || /usr/local/lib/margay-screens & # Settings > Screens. Sway starts it itself, after every reload
 /usr/local/lib/margay-bar &
-mako &
+systemctl --user start mako & # with ~/.config/margay/mako.conf, see /etc/systemd/user/mako.service.d
 # the power button opens a menu (Settings > Shortcuts) instead of shutting down at once, as long as the desktop runs
 systemd-inhibit --what=handle-power-key --who=MargayOS --why="The power button opens a menu" --mode=block \
     tail -s 5 --pid="$(pgrep -n -u "$(id -u)" -x 'Hyprland|sway|labwc')" -f /dev/null &

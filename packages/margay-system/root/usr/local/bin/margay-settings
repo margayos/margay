@@ -76,7 +76,7 @@ class Page(Adw.PreferencesPage):
         r.connect("notify::active", flip); self.box.add(r); return r
 
     def slider(self, title, note, low, high, step, value, words, action, standard):
-        """words(v) stands next to it. action(v) runs while you drag, one after the other, and always for the last value"""
+        """words(v) stands next to it. A button goes back to the standard, unless that is None. action(v) runs while you drag, one after the other, and always for the last value"""
         s = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, low, high, step); s.set_size_request(200, -1); s.set_valign(Gtk.Align.CENTER); s.set_value(value); s.busy = False
         label = Gtk.Label(label=words(value), width_chars=7, xalign=1, css_classes=["dim-label", "numeric"]); at = lambda: round(round(s.get_value() / step) * step, 4)
         back = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text="As it was at first", valign=Gtk.Align.CENTER, css_classes=["flat", "circular"], opacity=int(value != standard), sensitive=value != standard); back.connect("clicked", lambda _: s.set_value(standard))
@@ -87,7 +87,7 @@ class Page(Adw.PreferencesPage):
             label.set_label(words(at())); own = at() != standard; back.set_opacity(own); back.set_sensitive(own)
             if not (s.busy or getattr(s, "quiet", False)): go()
         s.connect("value-changed", moved); s.update_property([Gtk.AccessibleProperty.LABEL], [title]); box = Gtk.Box(spacing=4)
-        for w in (s, label, back): box.append(w)
+        for w in (s, label, back) if standard is not None else (s, label): box.append(w)
         r = self.row(title, note, suffix=box); r.scale = s; return r
 
     def choice(self, title, note, options, value, action, search=False):
@@ -135,7 +135,7 @@ def look_page():
         b.connect("clicked", lambda _, n=n: pick(n)); row.append(b)
     p.box.add(row)
     p.group("Theme")
-    p.choice("Light or dark", "Bar, menus, windows and most apps", {"dark": "Dark", "light": "Light"}, s.get("mode"), lambda v: look("mode", v))
+    mode = p.choice("Light or dark", "Bar, menus, windows and most apps", {"dark": "Dark", "light": "Light"}, s.get("mode"), lambda v: look("mode", v))
     walls = {str(f): f.stem.capitalize() for f in sorted(Path("/usr/share/backgrounds/margay").glob("*.*g"))}  # png and jpg
     if s.get("wallpaper") not in walls: walls[s.get("wallpaper", "")] = "Your picture"
     p.choice("Wallpaper", "", walls, s.get("wallpaper"), lambda v: look("wallpaper", v))
@@ -147,6 +147,9 @@ def look_page():
             background(lambda: look("wallpaper", f))
         d.open(APP.win, None, done)
     p.button("Your own picture", "PNG or JPG", "Choose", own)
+    p.group("Dark by itself", "What you choose above holds until the next of these times")
+    def follow(): mode.last = int(json.loads(read(HOME / ".config/margay/look.json", "{}")).get("mode") == "light"); mode.set_selected(mode.last)
+    schedule(p, "dark", {"off": "Never", "times": "At fixed times", "sun": "From sunset to sunrise"}, then=follow)
     p.group("Fine-tuning", "Your own files win over everything here, and changes here keep them")
     for title, f in (("Bar", "waybar/style.css"), ("Terminal", "foot/foot.ini"), ("Hyprland", "hypr/hyprland.lua"), ("Sway", "sway/config"), ("Easy mode", "labwc/rc.xml")):
         p.row(title, "~/.config/" + f, action=lambda f=f: start("mousepad", str(HOME / ".config" / f)))
@@ -207,7 +210,7 @@ BAR = {"cat": ("Cat", "Opens your apps. Its face shows how the computer is doing
        "network": ("Internet", "", "network-wireless-symbolic"), "speed": ("Internet speed", "", "network-transmit-receive-symbolic"), "bluetooth": ("Bluetooth", "", "bluetooth-symbolic"), "cpu": ("Processor", "How busy it is", "applications-engineering-symbolic"),
        "memory": ("Memory", "How full it is", "media-memory-symbolic"), "temperature": ("Temperature", "Of the processor", "temperature-symbolic"), "disk": ("Free space", "On the disk", "drive-harddisk-symbolic"), "brightness": ("Brightness", "The mouse wheel changes it", "display-brightness-symbolic"),
        "battery": ("Battery", "", "battery-good-symbolic"), "language": ("Keyboard layout", "For more than one", "input-keyboard-symbolic"), "music": ("Music", "What is playing. A click pauses it", "audio-x-generic-symbolic"), "awake": ("Stay awake", "A click keeps the screen on", "weather-clear-night-symbolic"),
-       "settings": ("Settings", "", "emblem-system-symbolic"), "power": ("Switch off", "", "system-shutdown-symbolic")}
+       "bell": ("Notifications", "And volume, brightness, quick switches", "preferences-system-notifications-symbolic"), "settings": ("Settings", "", "emblem-system-symbolic"), "power": ("Switch off", "", "system-shutdown-symbolic")}
 
 
 def bar_page():
@@ -218,7 +221,7 @@ def bar_page():
         """Yours, or what the files in ~/.config/waybar say"""
         how = dict(l.split(" ", 1) if " " in l else (l, "") for l in read(file).splitlines()); w = HOME / ".config/waybar"; t = re.sub(r"(?m)^\s*//.*$", "", read(w / f"config-{desk}.jsonc") + read(w / "config.jsonc")); now = {}
         for s in ("left", "center", "right"):
-            m = re.search(rf'"modules-{s}":\s*\[(.*?)\]', t, re.S); names = [calls.get(n, n.removeprefix("custom/").replace("margay", "cat") if n in ("custom/margay", "custom/settings", "custom/power") else {"workspaces": "workspaces", "window": "windows", "language": "language"}.get(n.partition("/")[2], n))
+            m = re.search(rf'"modules-{s}":\s*\[(.*?)\]', t, re.S); names = [calls.get(n, n.removeprefix("custom/").replace("margay", "cat") if n in ("custom/margay", "custom/bell", "custom/settings", "custom/power") else {"workspaces": "workspaces", "window": "windows", "language": "language"}.get(n.partition("/")[2], n))
                      for n in re.findall(r'"([^"]+)"', m[1] if m else "") if n not in signs]
             now[s] = how[s].split() if s in how else names
         return now, how.get("position"), how.get("height", "normal")
@@ -356,16 +359,37 @@ def profiles(sets):
     return text
 
 
+def hours(now): return {t: t for t in sorted({f"{h:02}:{m:02}" for h in range(24) for m in (0, 30)} | {now})}
+def city(zone): a = zone.replace("_", " ").split("/"); return a[-1] + f" ({', '.join(reversed(a[:-1]))})" * (len(a) > 1)
+
+
+def schedule(p, key, choices, note="", now=None, more=None, then=None):
+    """Rows for something that goes on and off by itself (PHASES in margay-tune). now: (title, action(on)) of a switch for this moment. more: rows in between. then: also after each change"""
+    v = tune.everything(); rows = {}
+    def fit(when):
+        """Only the rows that belong to the choice"""
+        for n in ("from", "to"): rows[n].set_visible(when == "times")
+        if "sun" in choices: rows["city"].set_visible(when == "sun")
+    def show(*_):
+        """And the times of today"""
+        v = tune.everything(); s = tune.sun(datetime.date.today()) if v[key] == "sun" else None; fit(v[key])
+        if "sun" in choices: rows["city"].set_subtitle(f"Sunset today at {s[1]:%H:%M}, sunrise at {s[0]:%H:%M}" if s else ("Choose one near you. Until then " if not v["place"] and tune.zone() not in tune.places() else "The sun does not rise or set there today, so ") + f"from {v[key + '_from']} to {v[key + '_to']}")
+        if now: r = rows["now"]; on, _, until = tune.phase(key); r.set_subtitle(f"Until {until:%H:%M}" if until and on else "Until you switch it off" if v[key] == "off" else "Until the next of these times"); r.quiet = True; r.set_active(on); r.quiet = False
+        if then: then()
+    def change(k): return lambda x: (k == key and GLib.idle_add(fit, x), tune.put(**{k: x}), GLib.idle_add(show))[1] is None
+    p.choice("When", "", choices, v[key], change(key))
+    rows["from"] = p.choice("From", note, hours(v[key + "_from"]), v[key + "_from"], change(key + "_from")); rows["to"] = p.choice("To", "", hours(v[key + "_to"]), v[key + "_to"], change(key + "_to"))
+    if "sun" in choices:
+        here = city(tune.zone()) if tune.zone() in tune.places() else "not known"
+        rows["city"] = p.choice("City", "", {"": f"As the clock: {here}"} | {z: city(z) for z in sorted(tune.places(), key=lambda z: z.split("/")[-1])}, v["place"], change("place"), search=True)
+    if more: more()
+    if now: rows["now"] = p.switch(now[0], "", False, lambda on: (now[1](on), GLib.idle_add(show)) and True)
+    p.connect("map", show); show()
+
+
 def evening(p):
     """Night light"""
-    g = p.group("Night light", "Warmer colours in the evening, easier on the eyes"); v = tune.everything(); rows = {}; wait = [0]
-    def show(*_):
-        """What belongs to the choice, and the times of today"""
-        v = tune.everything(); s = tune.sun(datetime.date.today()) if v["night"] == "sun" else None
-        for n in ("from", "to"): rows[n].set_visible(v["night"] == "times")
-        rows["city"].set_visible(v["night"] == "sun"); rows["city"].set_subtitle(f"Sunset today at {s[1]:%H:%M}, sunrise at {s[0]:%H:%M}" if s else "The sun does not rise or set there today, so from 20:00 to 6:30")
-        r = rows["now"]; r.set_subtitle("Until you switch it off" if v["night"] == "off" else "Until the next of these times"); r.quiet = True; r.set_active(tune.night_now()[0]); r.quiet = False
-    def then(key): return lambda x: (tune.put(**{key: x}), GLib.idle_add(show))[0] is None
+    g = p.group("Night light", "Warmer colours in the evening, easier on the eyes"); wait = [0]
     def warm(x):
         """You see it while you drag, also at noon: then it goes back after three seconds"""
         tune.glow(6500 - x, .15); tune.put(night_kelvin=6500 - x)
@@ -373,13 +397,8 @@ def evening(p):
             if wait[0]: GLib.source_remove(wait[0])
             wait[0] = GLib.timeout_add_seconds(3, lambda: (wait.__setitem__(0, 0), background(tune.night)) and False)
         GLib.idle_add(after)
-    p.choice("When", "", {"off": "Never by itself", "times": "At fixed times", "sun": "From sunset to sunrise"}, v["night"], then("night"))
-    times = lambda now: {t: t for t in sorted({f"{h:02}:{m:02}" for h in range(24) for m in (0, 30)} | {now})}
-    rows["from"] = p.choice("From", "It gets warmer over half an hour", times(v["night_from"]), v["night_from"], then("night_from")); rows["to"] = p.choice("To", "", times(v["night_to"]), v["night_to"], then("night_to"))
-    city = lambda z: (lambda a: a[-1] + f" ({', '.join(reversed(a[:-1]))})" * (len(a) > 1))(z.replace("_", " ").split("/")); here = city(tune.zone()) if tune.zone() in tune.places() else "not known"
-    rows["city"] = p.choice("City", "", {"": f"As the clock: {here}"} | {z: city(z) for z in sorted(tune.places(), key=lambda z: z.split("/")[-1])}, v["place"], then("place"), search=True)
-    p.slider("Strength", "", 500, 5000, 100, 6500 - v["night_kelvin"], lambda x: f"{6500 - x:.0f} K", warm, 2700)
-    rows["now"] = p.switch("On now", "", False, lambda on: tune.night("on" if on else "off") is None); show(); return g
+    schedule(p, "night", {"off": "Never by itself", "times": "At fixed times", "sun": "From sunset to sunrise"}, "It gets warmer over half an hour", ("On now", lambda on: tune.night("on" if on else "off")),
+             lambda: p.slider("Strength", "", 500, 5000, 100, 6500 - tune.get("night_kelvin"), lambda x: f"{6500 - x:.0f} K", warm, 2700)); return g
 
 
 def screens_page():
@@ -743,18 +762,65 @@ def wifi_list(p):
     p.group(); p.row("Hidden network", "One that does not show its name", action=ask)
 
 
+def notifications_page():
+    p = Page("Notifications", "preferences-system-notifications-symbolic"); v = tune.everything(); groups = []
+    p.group("Do not disturb", "Nothing pops up then. It all waits in the list behind the bell (SUPER + N). Only an almost empty battery still shows")
+    schedule(p, "quiet", {"off": "Never by itself", "times": "At fixed times"}, now=("On now", lambda on: tune.quiet("on" if on else "off")))
+    p.group("Pop-ups"); stay = {n: f"{n:g} seconds" for n in sorted({3, 5, 8, 15, 30, v["popup_seconds"]} - {0})} | {0: "Until you click them"}
+    p.choice("How long they stay", "Some apps choose a time of their own", stay, v["popup_seconds"], keep("popup_seconds"))
+    p.choice("Where", "", {"top-left": "Top left", "top-center": "Top middle", "top-right": "Top right", "bottom-left": "Bottom left", "bottom-center": "Bottom middle", "bottom-right": "Bottom right"}, v["popup_place"], keep("popup_place"))
+    p.button("Try it", "", "Show one", lambda: start("notify-send", "-a", "MargayOS", "-i", "/usr/share/margay/cats/happy.png", "Hello", "This is where messages appear"))
+    def apps(found):
+        while groups: p.remove(groups.pop())
+        off = set(tune.get("muted")); names = sorted(({n["app"] for n in found} | off) - {"", "notify-send"}, key=str.lower)
+        groups.append(p.group("Apps", "Which ones may pop up. An app comes into this list with its first message" if names else "Which ones may pop up. This list is empty until the first message comes"))
+        for n in names: p.switch(n, "", n not in off, lambda on, n=n: tune.put(muted=sorted(set(tune.get("muted")) - {n} | (set() if on else {n}))) is None)
+    p.connect("map", lambda _: background(tune.notifications, apps)); return p
+
+
+def sound_page():
+    p = Page("Sound", "audio-volume-high-symbolic"); groups = []; rows = {}; last = [None, None]  # what is shown, and the program that tells about changes
+    def level(kind, d, title, note=""):
+        r = p.slider(title, note, 0, 100, 1, round(d["volume"] * 100), lambda v: f"{v:.0f}%", lambda v: tune.set_volume(kind, d["id"], v / 100), None); rows[kind + d["id"]] = r
+        off = r.off = Gtk.ToggleButton(active=d["mute"], valign=Gtk.Align.CENTER, css_classes=["flat", "circular"]); r.scale.get_parent().prepend(off)
+        def dress(*_): off.set_icon_name({"in": ("audio-input-microphone-symbolic", "microphone-sensitivity-muted-symbolic")}.get(kind, ("audio-volume-high-symbolic", "audio-volume-muted-symbolic"))[off.get_active()]); off.set_tooltip_text("Off. Click: on" if off.get_active() else "Switch off"); r.scale.set_opacity(.4 if off.get_active() else 1)
+        off.connect("toggled", lambda *_: (dress(), getattr(off, "quiet", False) or (lambda on: background(lambda: tune.set_mute(kind, d["id"], on)))(off.get_active()))); dress()
+    def fill(s):
+        if not s: return
+        both = [(kind + d["id"], d) for kind in ("out", "in") if (d := s[kind])] + [("app" + a["id"], a) for a in s["apps"]]
+        shape = [[(d["id"], d["name"], d["now"]) for d in s[k]] for k in ("outs", "ins")] + [[(a["id"], a["name"], a["what"]) for a in s["apps"]]]
+        if shape == last[0]:
+            for k, d in both:
+                r = rows[k]
+                if not r.scale.busy: r.scale.quiet = True; r.scale.set_value(round(d["volume"] * 100)); r.scale.quiet = False
+                r.off.quiet = True; r.off.set_active(d["mute"]); r.off.quiet = False
+            return
+        last[0] = shape; rows.clear()
+        while groups: p.remove(groups.pop())
+        for kind, title, none in (("out", "Speakers and headphones", "No speakers found"), ("in", "Microphone", "No microphone found")):
+            groups.append(p.group(title)); devices = s[kind + "s"]
+            if not s[kind]: p.row(none); continue
+            if len(devices) > 1: p.choice("Device", "", {d["id"]: d["name"] for d in devices}, s[kind]["id"], lambda v, kind=kind: tune.set_device(kind, v))
+            level(kind, s[kind], "Volume", "" if len(devices) > 1 else s[kind]["name"])
+        groups.append(p.group("Apps", "Each one that plays something has its own volume"))
+        for a in s["apps"]: level("app", a, a["name"], a["what"])
+        if not s["apps"]: p.row("Nothing is playing")
+        groups.append(p.group()); p.row("More", "Every channel, what goes where, and what a device is used for", action=lambda: start("pavucontrol"))
+    def shown(_): last[1] = tune.listen(lambda: (lambda s: GLib.idle_add(lambda: fill(s) and False))(tune.sound())); background(tune.sound, fill)
+    def hidden(_): last[1] and last[1].kill(); last[1] = None
+    p.connect("map", shown); p.connect("unmap", hidden); fill(tune.sound()); return p
+
+
 def network_page():
     p = Page("Network", "network-wireless-symbolic")
     try: wifi_list(p)
     except (ImportError, ValueError): p.group(); p.row("Choose a network", "Wi-Fi networks and passwords", action=lambda: terminal("Networks", "nmtui"))
     p.group("Connections"); p.row("VPN and details", "Fixed addresses, VPN files, shared connections", action=lambda: start("nm-connection-editor"))
     p.group("Bluetooth")
-    if os.path.isdir("/sys/class/bluetooth") and os.listdir("/sys/class/bluetooth"):
-        p.switch("Bluetooth", "", "Powered: yes" in out("bluetoothctl", "show"), lambda on: "succeeded" in out("bluetoothctl", "power", "on" if on else "off"))
+    if tune.has_bluetooth():
+        p.switch("Bluetooth", "", tune.bluetooth()[0], tune.set_bluetooth)
         p.row("Devices", "Connect headphones, mice, phones", action=lambda: start("blueman-manager"))
     else: p.row("No Bluetooth on this computer")
-    p.group("Sound")
-    p.row("Speakers, microphones, volume per app", "", action=lambda: start("pavucontrol"))
     if shutil.which("kdeconnect-app"):
         p.group("Phone"); p.row("KDE Connect", "Files, clipboard and notifications", action=lambda: start("kdeconnect-app"))
     return p
@@ -770,7 +836,7 @@ def never(on):
 def ask_start_order(other):
     """At login, when another system starts before MargayOS. Without a Yes nothing changes; closing the window means later."""
     app = Adw.Application(application_id="org.margaylinux.settings", flags=Gio.ApplicationFlags.NON_UNIQUE); cat = "/usr/share/icons/hicolor/128x128/apps/margay.png"
-    def tell(title, text): subprocess.run(["notify-send", "-i", cat, title, text])
+    def tell(title, text): subprocess.run(["notify-send", "-a", "MargayOS", "-i", cat, title, text])
     def show(_):
         c = (json.loads(out("margay-look", "show") or "{}")).get("accent_now", "E5A63F"); css = Gtk.CssProvider(); css.load_from_string(f":root {{ --accent-bg-color: #{c}; --accent-color: #{c}; --accent-fg-color: #100E0B; }}")
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 900)
@@ -949,9 +1015,9 @@ def about_page():
     return p
 
 
-PAGES = [("look", look_page), ("desktop", desktop_page), ("bar", bar_page), ("screens", screens_page), ("keyboard", keyboard_page), ("mouse", mouse_page), ("shortcuts", shortcuts_page), ("network", network_page), ("power", power_page), ("privacy", privacy_page), ("apps", apps_page), ("updates", updates_page), ("about", about_page)]
+PAGES = [("look", look_page), ("desktop", desktop_page), ("bar", bar_page), ("screens", screens_page), ("keyboard", keyboard_page), ("mouse", mouse_page), ("shortcuts", shortcuts_page), ("network", network_page), ("sound", sound_page), ("notifications", notifications_page), ("power", power_page), ("privacy", privacy_page), ("apps", apps_page), ("updates", updates_page), ("about", about_page)]
 TITLES = {"look": ("Look", "preferences-desktop-appearance-symbolic"), "desktop": ("Desktop", "view-grid-symbolic"), "bar": ("Bar", "focus-top-bar-symbolic"), "screens": ("Screens", "video-display-symbolic"), "keyboard": ("Keyboard", "input-keyboard-symbolic"), "mouse": ("Mouse and touchpad", "input-mouse-symbolic"),
-          "shortcuts": ("Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic"), "network": ("Network, Bluetooth, sound", "network-wireless-symbolic"), "power": ("Power", "battery-good-symbolic"),
+          "shortcuts": ("Shortcuts", "preferences-desktop-keyboard-shortcuts-symbolic"), "network": ("Network and Bluetooth", "network-wireless-symbolic"), "sound": ("Sound", "audio-volume-high-symbolic"), "notifications": ("Notifications", "preferences-system-notifications-symbolic"), "power": ("Power", "battery-good-symbolic"),
           "privacy": ("Privacy and security", "security-high-symbolic"), "apps": ("Apps and coding", "applications-engineering-symbolic"), "updates": ("Updates and undo", "software-update-available-symbolic"), "about": ("About", "help-about-symbolic")}
 
 
