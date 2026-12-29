@@ -61,5 +61,5 @@
  {"id": "search-key", "group": "Special keys", "title": "Find and start apps", "keys": ["XF86Search"], "run": "margay-menu start"},
  {"id": "lock-key", "group": "Special keys", "title": "Lock the screen", "keys": ["XF86ScreenSaver"], "run": "margay-lock"},
  {"id": "calculator", "group": "Special keys", "title": "Calculator", "keys": ["XF86Calculator"], "run": "galculator"},
- {"id": "power-button", "group": "Special keys", "title": "Ask: sleep, restart or shut down", "keys": ["XF86PowerOff"], "run": "margay-menu power-button"}
+ {"id": "power-button", "group": "Special keys", "title": "Power button (Settings > Power says what it does)", "keys": ["XF86PowerOff"], "run": "margay-menu power-button", "locked": true}
 ]

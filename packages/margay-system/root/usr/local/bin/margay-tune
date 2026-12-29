@@ -484,6 +484,36 @@ def glow(kelvin, seconds=0, start=None):
     if not works("systemd-run", "--user", "--quiet", "--collect", "--unit=margay-night", "-E", "WAYLAND_DISPLAY", program, *order): run(program, *order, wait=False)
 
 
+# ---------- when nobody is there ----------
+IDLE = CFG / "hypr/hypridle.conf"; NEVER = 10**7; LISTENER = r"\n?listener\s*\{[^}]*\}\n?"
+AWAY = {"lock": r"lock-session|margay-lock|hyprlock|swaylock", "screen": r"wlopm --off|dpms", "sleep": r"margay-away sleep|systemctl (suspend|sleep)"}  # how to tell what a listener is for
+
+
+def battery(): return any(Path("/sys/class/power_supply").glob("BAT*"))
+def away():
+    """Minutes until the screen is locked, until it goes dark and until the computer sleeps (0: never). plugged: it also sleeps with the charger in"""
+    out = {"lock": 0, "screen": 0, "sleep": 0, "plugged": not battery()}
+    for b in re.findall(LISTENER, IDLE.read_text() if IDLE.exists() else ""):
+        m = re.search(r"timeout\s*=\s*(\d+)", b); name = next((n for n, sign in AWAY.items() if re.search(sign, b)), None)
+        if m and name: out[name] = max(1, round(int(m[1]) / 60)) if int(m[1]) < 7 * 86400 else 0
+        if name == "sleep": out["plugged"] = "margay-away sleep battery" not in b
+    return out
+
+
+def set_away(**new):
+    """Change some of them in ~/.config/hypr/hypridle.conf. What you wrote there yourself stays"""
+    v = away() | new; text = IDLE.read_text() if IDLE.exists() else ""
+    do = {"lock": "on-timeout = loginctl lock-session", "screen": "on-timeout = wlopm --off '*'\n    on-resume = wlopm --on '*'",
+          "sleep": "on-timeout = /usr/local/lib/margay-away sleep" + ("" if v["plugged"] or not battery() else " battery") + "\n    on-resume = /usr/local/lib/margay-away back"}
+    for name in {**new, "sleep": 0} if "plugged" in new else new:
+        if name == "plugged": continue
+        old = next((m for m in re.finditer(LISTENER, text) if re.search(AWAY[name], m[0])), None); block = f"listener {{\n    timeout = {v[name] * 60 or NEVER}\n    {do[name]}\n}}\n"
+        if name == "sleep" and not v["sleep"]: block = ""
+        if old: text = text[:old.start()] + "\n" * bool(block and old[0][0] == "\n") + block + text[old.end():]
+        elif block: text = text.rstrip("\n") + "\n" * 2 + block
+    if write(IDLE, text) and os.environ.get("WAYLAND_DISPLAY") and not Path("/run/archiso").is_dir(): run("pkill", "-u", str(os.getuid()), "-x", "hypridle"); run("hypridle", wait=False)
+
+
 # ---------- the timer ----------
 def clock():
     """Do what this time asks for, and come back when the next thing is due. No program waits for that: systemd starts this again."""

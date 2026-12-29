@@ -16,6 +16,8 @@
   the disk is full or your last backup is old. Hold the pointer over it to see why. A right click takes you there.
 - *Settings > Screens*: resolution, the size of everything, and where a second screen stands. If you see nothing after a
   change, wait 15 seconds: it goes back by itself.
+- *Settings > Power*: when the screen locks, goes dark, and the computer sleeps; what the lid and the power button do. Sleep
+  is off at first. It waits while sound plays or something is at work in a terminal, such as a coding agent.
 - *Settings > Keyboard*: the layout, also for the login screen, a second one, and how fast a held key repeats.
 
 ## Updating, and going back

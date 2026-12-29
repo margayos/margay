@@ -60,7 +60,7 @@ def lua(s): return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n
 
 
 def hyprland(items):
-    out = [f"-- {NOTE}"]
+    out = [f"-- {NOTE}"] + [f'hl.bind("switch:{on}:Lid Switch", hl.dsp.exec_cmd("/usr/local/lib/margay-away lid {to}"), {{ locked = true }})' for on, to in (("on", "closed"), ("off", "open"))]
     for i in items:
         do = f"hl.dsp.exec_cmd({lua(i['run'])})" if "run" in i else i.get("hypr")
         opts = [o for o, k in (("locked = true", "locked"), ("repeating = true", "held")) if i.get(k)]
@@ -70,7 +70,7 @@ def hyprland(items):
 
 
 def sway(items):
-    out = [f"# {NOTE}"]; names = {"SUPER": "Mod4", "ALT": "Mod1", "CTRL": "Ctrl", "SHIFT": "Shift"}
+    out = [f"# {NOTE}"] + [f"bindswitch --locked lid:{on} exec /usr/local/lib/margay-away lid {to}" for on, to in (("on", "closed"), ("off", "open"))]; names = {"SUPER": "Mod4", "ALT": "Mod1", "CTRL": "Ctrl", "SHIFT": "Shift"}
     for i in items:
         do = "exec " + command(i) if "run" in i else i.get("sway")
         for k in i["keys"] if do else ():

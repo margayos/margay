@@ -11,8 +11,14 @@ case $1 in
         entry=$({ cliphist list | sed -E 's/\t\[\[ binary data (.+) ([a-z]+) ([0-9]+x[0-9]+) \]\]$/\tPicture, \3 (\2, \1)/'; printf 'clear\tClear the history\n'; } |
             fuzzel --dmenu --with-nth=2 --accept-nth=1 --width=60 --prompt='clip > ') || exit 0
         case $entry in clear) cliphist wipe ;; '' | *[!0-9]*) ;; *) printf '%s\t' "$entry" | cliphist decode | wl-copy ;; esac ;;
-    power-button) # nothing behind the lock screen. Some computers report one press twice, so not a second time while the menu is open
-        exec 9> "$XDG_RUNTIME_DIR/margay-power-button"; flock -n 9 && ! pidof -q hyprlock swaylock && ! pgrep -x -u "$(id -u)" fuzzel >/dev/null && "$0" power ;;
+    power-button) # Settings > Power says what it does. Some computers report one press twice, so not a second time within a second or while the menu is open
+        exec 9> "$XDG_RUNTIME_DIR/margay-power-button"; flock -n 9 || exit 0
+        woke=$(systemctl show --timestamp=unix -P InactiveEnterTimestamp systemd-suspend.service); woke=${woke#@} # and others the press that woke them up
+        [ "$(systemctl is-active systemd-suspend.service)" != activating ] && [ $(($(date +%s) - ${woke:-0})) -ge 4 ] || exit 0
+        case $(cat "$HOME/.config/margay/power-button" 2>/dev/null) in
+            sleep) systemctl suspend; sleep 1 ;; off) systemctl poweroff; sleep 1 ;; lock) pidof -q hyprlock swaylock || margay-lock ;; nothing) ;;
+            *) pidof -q hyprlock swaylock || pgrep -x -u "$(id -u)" fuzzel > /dev/null || "$0" power ;; # no menu behind the lock screen
+        esac ;;
     power) pkill -x -u "$(id -u)" fuzzel && exit 0
         case $(printf '%s\n' Lock Sleep "Log out" Restart "Shut down" "Restart into the firmware settings" | fuzzel --dmenu --lines=6 --width=34 --prompt='power > ') in
             Lock) margay-lock ;; Sleep) systemctl suspend ;;

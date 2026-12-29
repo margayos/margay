@@ -516,6 +516,11 @@ def screens_page():
             z = {str(f): f"{f:.0%}" for f in zooms(s) + [s["scale"]] * (s["scale"] not in zooms(s))}
             if len(z) > 1: p.choice("Size of everything", "Text, windows and buttons", z, str(s["scale"]), lambda v, s=s: change(s, scale=float(v)))
             p.choice("Direction", "", {"normal": "Normal", "90": "On its side", "270": "On its other side", "180": "Upside down"}, s["turn"], lambda v, s=s: change(s, turn=v))
+        light = tune.brightness()
+        if light is not None:
+            groups.append(p.group()); s = p.slider("Brightness", "Of the built-in screen", 1, 100, 1, light * 100, lambda v: f"{v:.0f}%", lambda v: tune.set_brightness(v / 100), None).scale
+            def look(v): s.quiet = True; s.set_value(v * 100); s.quiet = False
+            s.connect("map", lambda _: background(tune.brightness, lambda v: v is None or look(v)))  # the keys may have changed it
         groups.append(evening(p))
     fill(); Gdk.Display.get_default().get_monitors().connect("items-changed", lambda *_: GLib.timeout_add(900, lambda: fill() and False))
     return p
@@ -883,19 +888,30 @@ def ask_start_order(other):
     app.connect("activate", show); app.run([])
 
 
+def lid():
+    """What closing the lid does, on battery and with the charger in. None: no lid"""
+    if not glob.glob("/proc/acpi/button/lid/*"): return None
+    v = re.findall(r's "(.*)"', out("busctl", "get-property", "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "HandleLidSwitch", "HandleLidSwitchExternalPower")) + ["", ""]
+    return [v[0] or "suspend", v[1] or v[0] or "suspend"]
+
+
 def power_page():
-    p = Page("Power", "battery-good-symbolic")
-    p.group("When you are away")
-    idle = HOME / ".config/hypr/hypridle.conf"; m = re.search(r"timeout = (\d+)", read(idle)); mins = str(int(m[1]) // 60) if m else "10"
-    def lock(v):
-        t = idle.read_text(); n = [int(v) * 60, int(v) * 60 + 60] if v != "0" else [10**7, 10**7]; it = iter(n)
-        idle.write_text(re.sub(r"timeout = \d+", lambda _: f"timeout = {next(it, n[-1])}", t)); subprocess.run(["pkill", "-x", "hypridle"]); start("hypridle"); return True
-    p.choice("Lock when idle", "The screen turns off a minute later. Never while a video or game is in full screen", {"3": "3 minutes", "5": "5 minutes", "10": "10 minutes", "20": "20 minutes", "30": "30 minutes", "0": "Never"}, mins if mins in ("3", "5", "10", "20", "30") else "0", lock)
+    p = Page("Power", "battery-good-symbolic"); now = tune.away(); words = lambda n: "Never" if not n else f"{n} minute" + "s" * (n > 1) if n % 60 else f"{n // 60} hour" + "s" * (n > 60)
+    def after(title, note, key, *times): return p.choice(title, note, {str(n): words(n) for n in sorted({*times, now[key]} - {0}) + [0]}, str(now[key]), lambda v: (tune.set_away(**{key: int(v)}), key == "sleep" and GLib.idle_add(lambda: also.set_sensitive(v != "0"))) and True)
+    p.group("When you are away", "Not while a video or game is in full screen"); after("Lock the screen", "", "lock", 1, 2, 3, 5, 10, 15, 20, 30, 60); after("Turn the screen off", "", "screen", 1, 2, 3, 5, 10, 15, 20, 30, 60)
+    after("Sleep", "Waits while sound plays, and while a coding agent, an update or anything else in a terminal is at work", "sleep", 5, 10, 15, 20, 30, 45, 60, 120, 180)
+    also = p.switch("Sleep with the charger in too", "", now["plugged"], lambda on: tune.set_away(plugged=on) is None); also.set_sensitive(bool(now["sleep"])); also.set_visible(tune.battery())
+    at = lid(); acts = {"suspend": "Sleep", "lock": "Lock the screen", "poweroff": "Shut down", "ignore": "Keep running"}; p.group("Lid and power button" if at else "Power button")
+    def close(i): return lambda v: admin("lid", *(at[:i] + [v] + at[i + 1:])) and at.__setitem__(i, v) is None
+    if at: p.choice("Closing the lid", "On battery. With a second screen connected, the computer always keeps running", acts, at[0], close(0)); p.choice("Closing the lid with the charger in", "", acts, at[1], close(1))
+    p.choice("Power button", "Holding it down for some seconds always switches the computer off", {"menu": "Ask me", "sleep": "Sleep", "lock": "Lock the screen", "off": "Shut down", "nothing": "Nothing"}, read(CFG / "power-button") or "menu", lambda v: tune.write(CFG / "power-button", v + "\n"))
     modes = {"power-saver": "Save power", "balanced": "Balanced", "performance": "Full speed"}; have = out("powerprofilesctl", "list")
     if have:
         p.group("Power"); p.choice("Power mode", "", {k: v for k, v in modes.items() if k in have}, out("powerprofilesctl", "get"), lambda v: subprocess.run(["powerprofilesctl", "set", v]).returncode == 0)
     f = (glob.glob("/sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode") + glob.glob("/sys/class/power_supply/BAT*/charge_control_end_threshold") + [None])[0]
-    if f: p.switch("Protect the battery", "Stops charging early (about 60 to 80%), which makes it last for years longer", read(f) == "1" or (f.endswith("threshold") and read(f, "100") != "100"), lambda on: admin("battery-limit", "on" if on else "off"))
+    if f and f.endswith("threshold"):
+        full = read(f, "100"); p.choice("Stop charging at", "Not charging it full every time makes a battery last for years longer", {str(n): f"{n}%" for n in sorted({60, 70, 80, 90, int(full)} - {100})} | {"off": "100%: full"}, "off" if full == "100" else full, lambda v: admin("battery-limit", v))
+    elif f: p.switch("Protect the battery", "Stops charging early (about 60 to 80%), which makes it last for years longer", read(f) == "1", lambda on: admin("battery-limit", "on" if on else "off"))
     if out("/usr/local/lib/margay-start-order", "others"):
         def order(v):
             if (v == "yes") != KEEP_FIRST.exists() and not admin("keep-first", "on" if v == "yes" else "off"): return False

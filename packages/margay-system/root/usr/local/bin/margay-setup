@@ -16,7 +16,7 @@ HOME = Path.home(); CFG = HOME / ".config"; MINE = CFG / "margay"; SKEL = Path("
 SWITCHES = {"no-moods": "the cat has no moods", "no-usb-lock": "USB lock off", "no-clipboard-history": "no clipboard history", "no-agent-undo": "no undo copies for coding agents"}
 TUNE = {"mouse_speed mouse_scroll mouse_natural left_handed pad_speed pad_scroll pad_natural pad_tap pad_typing swipe pointer": "mouse and touchpad", "gap rounding border animations blur shadow clear": "windows",
         "night night_from night_to night_kelvin place": "night light", "dark dark_from dark_to": "times for dark mode", "slides slides_every slides_mix": "slideshow", "quiet quiet_from quiet_to popup_seconds popup_place muted": "notifications"}
-SMALL = {"key-repeat": "[0-9]{2,4} [0-9]{1,3}", "update-days": "[0-9]{1,3}", "session": "auto|hyprland|sway|easy"}
+SMALL = {"key-repeat": "[0-9]{2,4} [0-9]{1,3}", "update-days": "[0-9]{1,3}", "session": "auto|hyprland|sway|easy", "power-button": "menu|sleep|lock|off|nothing"}; LID = ("suspend", "lock", "poweroff", "ignore")
 DNS = ("quad9", "adguard", "cloudflare", "network"); MAC = ("stable", "random", "real"); PICTURE = 8_000_000
 SECRET = re.compile(r"""(?im)^.*(key|token|secret|passw(or)?d|passphrase|credentials?|auth)(["']?\s*[=:]\s*["']?|["']\s*,\s*["'])[^\s"'$(){}<>]{12,}.*\n?""")  # export SOMETHING_API_KEY=...
 
@@ -41,10 +41,10 @@ def tool(name):
 def system():
     """The settings that belong to the whole computer"""
     r = read("/etc/systemd/resolved.conf.d/10-margay.conf"); mac = (re.search(r"wifi\.cloned-mac-address=(\w+)", read("/etc/NetworkManager/conf.d/10-margay-privacy.conf")) or [0, "stable"])[1]
-    x = read("/etc/X11/xorg.conf.d/00-keyboard.conf"); key = lambda n: (re.search(rf'"Xkb{n}"\s+"([^"]*)"', x) or [0, ""])[1]; idle = re.search(r"timeout = (\d+)", read(CFG / "hypr/hypridle.conf"))
+    x = read("/etc/X11/xorg.conf.d/00-keyboard.conf"); key = lambda n: (re.search(rf'"Xkb{n}"\s+"([^"]*)"', x) or [0, ""])[1]; lid = read("/etc/systemd/logind.conf.d/50-margay-lid.conf")
     return {"dns": (re.search(r"Margay: (\w+)", r) or [0, "quad9"])[1].lower(), "only-encrypted": "DNSOverTLS=yes" in r, "mac": {"permanent": "real"}.get(mac, mac), "firewall": "ENABLED=yes" in read("/etc/ufw/ufw.conf"),
             "kernel": "faster" if 'linux-zen"' in read("/etc/default/grub") else "safer", "lite": os.path.exists("/etc/margay/lite"), "keyboard": [key("Layout") or "us", key("Variant"), key("Options")],
-            "lock": min(int(idle[1]) // 60, 1440) if idle else 10}
+            "lid": [(re.search(rf"^HandleLidSwitch{n}=(\w+)", lid, re.M) or [0, "suspend"])[1] for n in ("", "ExternalPower")], **tool("tune").away()}
 
 
 def apps():
@@ -117,7 +117,10 @@ def check(d):
         if s.get(n) in some: c["system"][n] = s[n]
     for n in ("only-encrypted", "firewall", "lite"):
         if isinstance(s.get(n), bool): c["system"][n] = s[n]
-    if type(s.get("lock")) is int and 1 <= s["lock"] <= 1440 or s.get("lock") == 0: c["system"]["lock"] = s["lock"]
+    for n in ("lock", "screen", "sleep"):
+        if type(s.get(n)) is int and 0 <= s[n] <= 1440: c["system"][n] = s[n] % 1440  # 1440: never, in older ones
+    if isinstance(s.get("plugged"), bool): c["system"]["plugged"] = s["plugged"]
+    if len(l := got(s, "lid", list)) == 2 and all(x in LID for x in l): c["system"]["lid"] = l
     kb = got(s, "keyboard", list)
     if len(kb) == 3 and all(isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9_,:+-]*", x) for x in kb): c["system"]["keyboard"] = kb
     c["apps"] = {"list": words(a, "list", r"[^\W_][^\x00-\x1f\x7f-\x9f]{0,80}"), "without": words(a, "without", r"[^\W_][^\x00-\x1f\x7f-\x9f]{0,80}"), "packages": words(a, "packages", r"[a-z0-9@_+][a-z0-9@._+-]*"), "flatpak": words(a, "flatpak", r"[A-Za-z0-9_][\w-]*(\.[\w-]+)+"), "aur": words(a, "aur", r"[a-z0-9@_+][a-z0-9@._+-]*")}
@@ -133,7 +136,7 @@ def load_file(path):
 def show(c):
     l, s, a = c["look"], c["system"], c["apps"]; say = lambda t, v: v and print(f"  {t + ':':<18} {v}")
     say("Look", ", ".join(x for x in (l.get("accent"), l.get("mode"), ("your own picture" if "picture" in l else "" if l.get("wallpaper") == "own" else l.get("wallpaper", "")), f"text {l['text']}%" if l.get("text", 100) != 100 else "") if x)); say("Desktop", ", ".join(x for x in ({"auto": "tiling", "easy": "easy mode"}.get(c.get("session"), c.get("session")), "old computer mode" if s.get("lite") else "", "own bar" if c["bar"] else "") if x))
-    say("Settings", ", ".join([SWITCHES[n] for n in c["switches"]] + [what for keys, what in TUNE.items() if set(keys.split()) & set(c["tune"])] + ([f"locks after {s['lock']} minutes"] if 0 < s.get("lock", 0) < 1440 else []) + ([f"keyboard {s['keyboard'][0]}"] if "keyboard" in s else [])))
+    say("Settings", ", ".join([SWITCHES[n] for n in c["switches"]] + [what for keys, what in TUNE.items() if set(keys.split()) & set(c["tune"])] + [f"{what} after {s[n]} minutes" for n, what in (("lock", "locks"), ("sleep", "sleeps")) if s.get(n)] + ([f"keyboard {s['keyboard'][0]}"] if "keyboard" in s else [])))
     say("Privacy", ", ".join(x for x in ({"network": "DNS of the network"}.get(s.get("dns"), "private DNS: " + s.get("dns", "")) if "dns" in s else "", "only encrypted lookups" if s.get("only-encrypted") else "", {"stable": "another address on every network", "random": "a new address every time", "real": "the real address"}.get(s.get("mac"), ""), "firewall" if s.get("firewall") else "", {"safer": "hardened kernel", "faster": "fast kernel"}.get(s.get("kernel"), "")) if x))
     k = c["keys"]; say("Shortcuts", ", ".join(([f"{len(k['keys'])} changed"] if k and k["keys"] else []) + [f"{o['title']} ({' '.join(o['keys'])}) runs: {o['run']}" for o in (k["own"] if k else [])])); say("Settings files", ", ".join(c["files"])); say("Apps", ", ".join(a["list"] + a["packages"] + a["flatpak"]))
     say("Not from Arch", ", ".join(a["aur"]) + " (add these yourself)" if a["aur"] else "")
@@ -160,8 +163,9 @@ def personal(c, accent=True):
     put(MINE / "tune.json", json.dumps(c["tune"], indent=1) + "\n")
     for n in ("bar", "bar-easy"): put(MINE / n, c["bar"][n] + "\n") if c["bar"].get(n) else (MINE / n).unlink(missing_ok=True)
     if c["keys"]: put(MINE / "keys.json", json.dumps(c["keys"], indent=1, ensure_ascii=False))
-    do("margay-keys", "apply") or bad.append("shortcuts"); idle = CFG / "hypr/hypridle.conf"; n = c["system"].get("lock")
-    if n is not None and idle.is_file(): it = iter([n * 60, n * 60 + 60] if n and n < 1440 else [10**7] * 2); put(idle, re.sub(r"timeout = \d+", lambda _: f"timeout = {next(it, 10**7)}", idle.read_text()))
+    do("margay-keys", "apply") or bad.append("shortcuts"); times = {n: v for n, v in c["system"].items() if n in ("lock", "screen", "sleep", "plugged")}
+    if "lock" in times: times = {"screen": times["lock"] and times["lock"] + 1} | times  # setups from before the screen had a time of its own
+    if times: t = tool("tune"); t.write = put; t.set_away(**times)
     if os.environ.get("WAYLAND_DISPLAY"):
         subprocess.run(["pkill", "-x", "hypridle"]); quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); subprocess.Popen(["hypridle"], **quiet); do("/usr/local/lib/margay-keyboard", "live"); do("margay-tune", "start"); subprocess.Popen(["/usr/local/lib/margay-bar", "adapt"], **quiet)
     if c["browser"] and out("xdg-settings", "get", "default-web-browser") != c["browser"] + ".desktop" and glob.glob(f"/usr/share/applications/{c['browser']}.desktop"): do("xdg-settings", "set", "default-web-browser", c["browser"] + ".desktop")
@@ -174,7 +178,8 @@ def computer(c):
     now, want, bad = system(), c["system"], []; admin = lambda what, *v: do("sudo", "margay-admin", what, *v) or bad.append(what)
     for n in ("dns", "only-encrypted", "mac", "firewall", "kernel", "lite"):
         if n in want and want[n] != now[n]: admin(n, *([want[n]] if isinstance(want[n], str) else ["on" if want[n] else "off"]))
-    if "keyboard" in want and want["keyboard"] != now["keyboard"]: admin("keyboard", *want["keyboard"])
+    for n in ("keyboard", "lid"):
+        if n in want and want[n] != now[n]: admin(n, *want[n])
     return bad
 
 

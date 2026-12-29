@@ -50,9 +50,12 @@ def run():
     answers = gs.value("margayform_privacy") or {}
     todo = [(what, answers[what]) for what, usual in (("dns", "quad9"), ("mac", "stable")) if answers.get(what, usual) != usual]
     todo += [("only-encrypted", "off")] * (answers.get("only-encrypted") is False) + [("lite", "on")] * (answers.get("lite") is True)
-    for what, value in todo:
-        if target_env_call(["env", "MARGAY_INSTALLING=1", "/usr/local/bin/margay-admin", what, value]):
-            warning(f"margaysetup: {what} {value} did not work")
+    lid = part("system", dict).get("lid")
+    if isinstance(lid, list) and len(lid) == 2 and all(x in ("suspend", "lock", "poweroff", "ignore") for x in lid) and set(lid) != {"suspend"}:
+        todo.append(("lid", *lid))
+    for what in todo:
+        if target_env_call(["env", "MARGAY_INSTALLING=1", "/usr/local/bin/margay-admin", *what]):
+            warning(f"margaysetup: {' '.join(what)} did not work")
     if answers.get("firewall") is False:
         path = root + "/etc/ufw/ufw.conf"
         with open(path) as f:

@@ -3,7 +3,8 @@
 # nothing the caller passes is ever run or written unchecked.
 #   dns quad9|adguard|cloudflare|network      only-encrypted on|off|forget
 #   mac stable|random|real                    kernel safer|faster
-#   autologin on|off                          firewall on|off            battery-limit on|off
+#   autologin on|off                          firewall on|off            battery-limit on|off|50 to 95
+#   lid suspend|lock|poweroff|ignore [the same with the charger in]
 #   channel stable|test|off|https://...       (updates of MargayOS itself; use, pause, same: for our own scripts)
 #   snapshot                                  trim on|off
 #   start-first                               keep-first on|off         (MargayOS before the other systems in the start order: now, always)
@@ -67,12 +68,18 @@ case "${1:-} ${2:-}" in
         [[ $2 == off ]] || printf '[initial_session]\ncommand = "/usr/local/bin/margay-session"\nuser = "%s"\n' "$user" >> /etc/greetd/config.toml ;;
     firewall\ on) ufw --force enable; systemctl enable --now ufw ;;
     firewall\ off) ufw disable ;;
-    battery-limit\ on|battery-limit\ off)
+    battery-limit\ on|battery-limit\ off|battery-limit\ [5-9][05])
         f=$(limit | head -n1); [[ $f ]] || { echo "This computer has no charge limit" >&2; exit 1; }
-        if [[ $f == *conservation_mode ]]; then on=1 off=0; else on=80 off=100; fi
-        v=$on; [[ $2 == on ]] || v=$off
+        if [[ $f == *conservation_mode ]]; then on=1 off=0; else on=80 off=100; [[ $2 != [5-9][05] ]] || on=$2; fi
+        v=$on; [[ $2 != off ]] || v=$off
         echo "$v" > "$f"
-        if [[ $2 == on ]]; then printf 'w! %s - - - - %s\n' "$f" "$v" > /etc/tmpfiles.d/margay-battery.conf; else rm -f /etc/tmpfiles.d/margay-battery.conf; fi ;;
+        if [[ $2 != off ]]; then printf 'w! %s - - - - %s\n' "$f" "$v" > /etc/tmpfiles.d/margay-battery.conf; else rm -f /etc/tmpfiles.d/margay-battery.conf; fi ;;
+    lid\ suspend|lid\ lock|lid\ poweroff|lid\ ignore)
+        [[ ${3:-$2} =~ ^(suspend|lock|poweroff|ignore)$ ]] || bad
+        f=/etc/systemd/logind.conf.d/50-margay-lid.conf; mkdir -p "${f%/*}"
+        printf '# What closing the lid does. Settings > Power changes this\n[Login]\nHandleLidSwitch=%s\nHandleLidSwitchExternalPower=%s\n' "$2" "${3:-$2}" > "$f"
+        [[ $2 != suspend || ${3:-$2} != suspend ]] || rm -f "$f" # as it is without this file
+        [[ ${MARGAY_INSTALLING:-} ]] || systemctl reload systemd-logind ;;
     trim\ on|trim\ off) # whether freed space is reported to the SSD through the encryption. Kept in the disk's own header
         d=$(findmnt -no SOURCE /); d=${d%%\[*}
         [[ $d == /dev/mapper/* && -f /crypto_keyfile.bin ]] || { echo "Only for an encrypted disk" >&2; exit 1; }

@@ -1,0 +1,31 @@
+#!/bin/sh
+# When nobody is there (Settings > Power). hypridle and the desktops start this.
+#   margay-away sleep [battery]   nobody has been here for a while: sleep. battery: not while the charger is in
+#   margay-away back              somebody is here again
+#   margay-away lid closed|open   the computer goes on with its lid closed: the built-in screen goes dark
+me="$XDG_RUNTIME_DIR/margay-away"
+at_work() { # something would be cut off: then it looks again every minute
+    # a program asked for it: a coding agent in T3 Code, a download, a presentation
+    case $(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager BlockInhibited BlockWeakInhibited 2>/dev/null) in *sleep*|*idle*) return 0 ;; esac
+    LC_ALL=C pactl list sink-inputs 2>/dev/null | grep -q "Corked: no" && return 0 # music, a call
+    # a program in a terminal wrote something in the last five minutes: a coding agent, an update, a build. One that waits for you does not
+    for t in /dev/pts/[0-9]*; do
+        [ -O "$t" ] && [ $(($(date +%s) - $(stat -c %Y "$t"))) -lt 300 ] || continue
+        ps -o stat=,comm= -t "${t#/dev/}" | awk '$1 ~ /\+/ { print $2 }' | grep -qxE 'btop|htop|top|nvtop|watch|cava|cmatrix|tty-clock' || return 0 # these never stop
+    done
+    return 1
+}
+case $1 in
+    sleep)
+        echo $$ > "$me"
+        while [ "$(cat "$me" 2>/dev/null)" = $$ ]; do
+            if { [ "$2" = battery ] && systemd-ac-power; } || at_work; then sleep 60
+            else systemctl --no-ask-password suspend; sleep 300; fi # woke up, and still nobody there: again after five minutes
+        done ;;
+    back) rm -f "$me" ;;
+    lid)
+        inner=$(wlopm | awk '/^(eDP|LVDS|DSI)/ { print $1; exit }'); [ "$inner" ] || exit 0
+        if [ "$2" = open ]; then wlopm --on "$inner"
+        else sleep 3; ! grep -q closed /proc/acpi/button/lid/*/state || wlopm --off "$inner"; fi ;; # by now it sleeps, or the lock screen is up
+    *) sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac
