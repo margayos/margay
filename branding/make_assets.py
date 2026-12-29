@@ -88,8 +88,8 @@ def main():
     put("logo.png", share / "pixmaps/margay-logo.png"); put("wordmark.png", share / "pixmaps/margay-wordmark.png")
     for s in (256, 128, 64, 48, 32, 16): put(f"logo-{s}.png", share / f"icons/hicolor/{s}x{s}/apps/margay.png")
     put("logo.png", INSTALLER / "logo.png"); put("welcome.png", INSTALLER / "welcome.png"); put("splash.png", ROOT / "archiso/syslinux/splash.png")
-    # start menu; the unlock screen carries its picture inside the start file, so that one is small
-    jpg("grub-background.png", GRUB / "background.jpg"); jpg("grub-background.png", ROOT / "archiso/grub/background.jpg"); jpg("grub-background.png", GRUB / "unlock.jpg", (1280, 720), 75)
+    # start menu and disk password screen; margay-secureboot fits it to each PC's screen
+    jpg("grub-background.png", GRUB / "background.jpg"); jpg("grub-background.png", ROOT / "archiso/grub/background.jpg")
     wall = Image.open(OUT / "wallpaper-default.png").resize((W, H), Image.LANCZOS)
     def save(im, name): im.resize((W // 2, H // 2), Image.LANCZOS).save(INSTALLER / f"{name}.png", optimize=True)
     for n, c in ACCENTS.items(): save(tiling(wall, "#" + c), f"accent-{n}")

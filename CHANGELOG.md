@@ -13,6 +13,7 @@ An installed MargayOS gets every update as it comes. A release is a new download
   when the update worked.
 - Ten accent colours in the installer and in Settings.
 - A new look for the start menu, the installer, the login and the lock screen.
+- The disk password screen and the start menu show their picture sharp, fitted to your screen.
 - Wi-Fi in *Settings > Network, Bluetooth, sound*: choose a network, type its password, forget it, or join a hidden one.
   Without a network cable, the USB stick offers this first.
 - *Settings > Screens*: resolution, refresh rate, the size of everything, direction, and where several screens stand on

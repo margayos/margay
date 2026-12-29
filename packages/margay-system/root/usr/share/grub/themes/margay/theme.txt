@@ -1,7 +1,7 @@
 # MargayOS GRUB theme (installed system; make-iso.sh copies it to the live USB menu)
 title-text: ""
 desktop-image: "background.jpg"
-desktop-image-scale-method: "stretch"
+desktop-image-scale-method: "crop"
 desktop-color: "#0E0D0C"
 terminal-font: "JetBrains Mono Regular 20"
 terminal-left: "0"

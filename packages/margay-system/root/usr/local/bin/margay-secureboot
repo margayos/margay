@@ -33,23 +33,50 @@ sbat_csv() { # out
     sed "s/^grub,[0-9]*,/grub,${level:-$(sed -n 's/^grub,\([0-9]*\),.*/\1/p' /usr/share/grub/sbat.csv)},/" /usr/share/grub/sbat.csv > "$1"
 }
 
+# One picture for every screen, like the desktop's wallpaper: scaled to this PC's own screen, with the edges cut off on other shapes.
+# The start menu and the disk password screen both use this copy of the looks in /boot. Without a screen to ask,
+# the whole picture goes there, and GRUB fits it.
+looks() {
+    local from=/usr/share/grub/themes/margay to=/boot/grub/themes/margay.new c size=
+    for c in /sys/class/drm/card*-{eDP,LVDS,DSI}-* /sys/class/drm/card*-*; do # a laptop's own screen first
+        [[ $size || $(cat "$c/status" 2>/dev/null) != connected ]] || size=$(sed -nE '1s/^([0-9]+)x([0-9]+).*/\1 \2/p' "$c/modes")
+    done
+    rm -rf "$to"; mkdir -p "$to"; cp "$from"/* "$to/"
+    # cjpeg writes it: GRUB can't read the kind of JPEG that GdkPixbuf saves
+    # shellcheck disable=SC2086 # two numbers
+    [[ -z $size ]] || { timeout 60 python3 -I - "$from/background.jpg" $size <<'EOF' | cjpeg -quality 88 -optimize -outfile "$to/fitted"; } || rm -f "$to/fitted"
+import sys, gi
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf
+picture, w, h = GdkPixbuf.Pixbuf.new_from_file(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+W, H = picture.get_width(), picture.get_height()
+s = max(w / W, h / H); cw, ch = min(W, round(w / s)), min(H, round(h / s))
+picture = picture.new_subpixbuf((W - cw) // 2, (H - ch) // 2, cw, ch)
+if s < 1: picture = picture.scale_simple(w, h, GdkPixbuf.InterpType.HYPER)
+w, h, line, dots = picture.get_width(), picture.get_height(), picture.get_rowstride(), picture.get_pixels()
+sys.stdout.buffer.write(b"P6 %d %d 255\n" % (w, h) + b"".join(dots[y * line:y * line + 3 * w] for y in range(h)))
+EOF
+    [[ ! -s $to/fitted ]] || mv "$to/fitted" "$to/background.jpg"
+    rm -rf "${to%.new}"; mv "$to" "${to%.new}"
+}
+
 # The part of GRUB that runs before the disk is open can't read any file, so its menu travels inside the image.
 # With Secure Boot the menu's fonts have to do that too, encrypted disk or not: GRUB refuses them from anywhere else.
 start_image() { # efi|bios out [sbat]: fails when plain GRUB will do (BIOS, disk not encrypted)
-    local kind=$1 out=$2 theme=/usr/share/grub/themes/margay uuid fs path d pic=
+    local kind=$1 out=$2 theme=/boot/grub/themes/margay uuid fs path d pic=
     uuid=$(grub-probe --target=cryptodisk_uuid /boot 2>/dev/null) && [[ $uuid =~ ^[0-9a-f-]+$ ]] || uuid=
     [[ $uuid || $kind == efi ]] || return 1
     fs=$(grub-probe --target=fs_uuid /boot) path=$(grub-mkrelpath /boot/grub)
     d=$(mktemp -d); mkdir -p "$d/boot/grub"
     if [[ $kind == efi ]]; then
         cp "$theme"/{mono-16,mono-20,title-30}.pf2 "$d/boot/grub/"
-        [[ -z $uuid ]] || cp "$theme"/{theme.txt,background.jpg,unlock.jpg} "$d/boot/grub/"
+        [[ -z $uuid ]] || cp "$theme"/{theme.txt,background.jpg} "$d/boot/grub/"
         pic='loadfont (memdisk)/boot/grub/mono-16.pf2
 loadfont (memdisk)/boot/grub/title-30.pf2
 if loadfont (memdisk)/boot/grub/mono-20.pf2; then
     set gfxmode=auto
     set gfxterm_font="JetBrains Mono Regular 20"
-    if terminal_output gfxterm; then background_image -m stretch (memdisk)/boot/grub/unlock.jpg; fi
+    if terminal_output gfxterm; then background_image -m stretch (memdisk)/boot/grub/background.jpg; fi
 fi'
     fi
     if [[ -z $uuid ]]; then
@@ -129,6 +156,7 @@ EOF
 
 bios() { # disk: GRUB in the start of the disk, for PCs without UEFI
     local dir=/boot/grub/i386-pc
+    looks
     grub-install --target=i386-pc "$1"
     start_image bios "$dir/margay.img" || return 0
     if grub-bios-setup --directory="$dir" --core-image=margay.img "$(readlink -f "$1")"; then echo "Unlock screen installed"
@@ -176,6 +204,7 @@ setup() {
         openssl x509 -outform DER -in "$KEYS/MOK.crt" -out "$KEYS/MOK.cer"
         chmod 0600 "$KEYS/MOK.key"
     fi
+    looks
     local sbat; sbat=$(mktemp); sbat_csv "$sbat"
     grub-install --target=x86_64-efi --efi-directory="$ESP" --boot-directory=/boot --bootloader-id=margay \
         --modules="$MODULES" --sbat="$sbat" --no-nvram

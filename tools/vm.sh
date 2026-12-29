@@ -2,6 +2,7 @@
 # Boot an ISO or installed disk with the QEMU from the build box. Needs no root, only access to /dev/kvm.
 #   tools/vm.sh <name> [--iso file] [--disk file] [--fw bios|uefi|sb] [--mem MB] [--boot d|c] [--gpu gl]   (gl: 3D, needed by Hyprland)
 #   SIZE=2560x1600 tools/vm.sh ...   another screen size (standard: 1280x800; clicks keep using that scale)
+#   CARD=VGA,vgamem_mb=64 tools/vm.sh ...   a plain graphics card: the start menu uses SIZE too, not only the system
 #   RTC=localtime tools/vm.sh ...    hardware clock in local time, like a PC with Windows (standard: utc)
 #   NVME=1 tools/vm.sh ...           the disk is an NVMe drive (nvme0n1p1) instead of vda1
 #   STICK=file tools/vm.sh ...       one more USB stick, writable (a file under out/)
@@ -9,7 +10,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"; B="$(dirname "$REPO")"; R="$B/root.x86_64"
 NAME="$1"; shift; X=${SIZE:-1280x800}; X="xres=${X%x*},yres=${X#*x}"
-ISO= DISK= FW=uefi MEM=2048 BOOT= SHOW=(-display none -device "virtio-vga,$X")
+ISO= DISK= FW=uefi MEM=2048 BOOT= SHOW=(-display none -device "${CARD:-virtio-vga},$X")
 while (($#)); do case $1 in
     --iso) ISO="$2" ;; --disk) DISK="$2" ;; --fw) FW="$2" ;; --mem) MEM="$2" ;; --boot) BOOT="$2" ;;
     --gpu) SHOW=(-vnc "unix:$B/out/vm/$NAME/vnc" -display egl-headless,rendernode=/dev/dri/renderD128 -device "virtio-vga-gl,$X") ;; esac; shift 2; done

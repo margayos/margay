@@ -155,9 +155,9 @@ def main():
     font(OUT/"MargayMoods.otf")
     for m in PIX: (OUT/f"cat-{m}.txt").write_text(blocks(m))
     # start menu and USB menu backgrounds: dark in the middle, where the menu sits
-    g = Image.blend(Image.new("RGB", (1920, 1080), NIGHT), art.resize((1920, 1080), Image.LANCZOS), .5)
-    v = Image.new("L", g.size, 0); ImageDraw.Draw(v).ellipse([360, 160, 1560, 920], fill=255)
-    Image.composite(Image.new("RGB", g.size, NIGHT), g, v.filter(ImageFilter.GaussianBlur(160))).save(OUT/"grub-background.png")
+    g = Image.blend(Image.new("RGB", (2560, 1440), NIGHT), art.resize((2560, 1440), Image.LANCZOS), .5)
+    v = Image.new("L", g.size, 0); ImageDraw.Draw(v).ellipse([480, 213, 2080, 1227], fill=255)
+    Image.composite(Image.new("RGB", g.size, NIGHT), g, v.filter(ImageFilter.GaussianBlur(213))).save(OUT/"grub-background.png")
     sp = Image.new("RGB", (640, 480), NIGHT); m = mark(110); sp.paste(m, (265, 18), m)
     ImageDraw.Draw(sp).text((320, 146), "MargayOS", font=name(28), fill=BONE, anchor="mm"); sp.save(OUT/"splash.png")
     wel = Image.new("RGB", (1600, 900), NIGHT); m = mark(360); wel.paste(m, (620, 110), m); d = ImageDraw.Draw(wel)
