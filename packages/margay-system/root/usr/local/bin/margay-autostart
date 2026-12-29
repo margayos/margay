@@ -17,7 +17,7 @@ if [ -x "$HOME/.local/bin/margay-gsettings" ]; then sh "$HOME/.local/bin/margay-
 [ "$session" = sway ] || margay-look wallpaper-start
 [ "$session" = sway ] || /usr/local/lib/margay-screens & # Settings > Screens. Sway starts it itself, after every reload
 /usr/local/lib/margay-bar &
-systemctl --user start mako & # with ~/.config/margay/mako.conf, see /etc/systemd/user/mako.service.d
+systemctl --user start mako & # with ~/.config/margay/mako.conf, see /usr/lib/systemd/user/mako.service.d
 # the power button opens a menu (Settings > Shortcuts) instead of shutting down at once, as long as the desktop runs
 systemd-inhibit --what=handle-power-key --who=MargayOS --why="The power button opens a menu" --mode=block \
     tail -s 5 --pid="$(pgrep -n -u "$(id -u)" -x 'Hyprland|sway|labwc')" -f /dev/null &

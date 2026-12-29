@@ -952,7 +952,7 @@ def time_page():
     def move(z):
         if not admin("timezone", z): return False
         start("/usr/local/lib/margay-bar", "adapt"); tune.clock(); return True
-    here = tune.zone(); p.group("Clock"); p.choice("Time zone", "The nearest large city", {z: city(z) + ", " * (z != "UTC") + off(z) * (z != "UTC") for z in sorted({*tune.places(), "UTC", here}, key=lambda z: z.split("/")[-1])}, here, move, search=True)
+    here = tune.zone() or "UTC"; p.group("Clock"); p.choice("Time zone", "The nearest large city", {z: city(z) + ", " * (z != "UTC") + off(z) * (z != "UTC") for z in sorted({*tune.places(), "UTC", here}, key=lambda z: z.split("/")[-1])}, here, move, search=True)
     p.choice("Hours", "", {"24": "24 hours: 18:30", "12": "12 hours: 6:30 pm"}, v["hours"], keep("hours")); p.choice("Date in the bar", "", {d: "None" if d == "none" else f"{today:{d}}" for d in tune.VALUES["date"][1:]}, v["date"], keep("date"))
     p.switch("Seconds in the bar", "", v["seconds"], keep("seconds"))
     t = read("/etc/locale.conf"); names = locales(); now = {}

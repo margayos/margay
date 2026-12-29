@@ -49,7 +49,7 @@ done 2>/dev/null
     END { for (h = want; h <= want + 6; h++) { bad = 0; for (i = 1; i <= n; i++) if (h * k[i] % 120) bad++; if (h == want || bad < least) { best = h; least = bad } } print best }')
 # old computer mode: look less often
 [ ! -e /etc/margay/lite ] || new="$new\"cpu\": { \"interval\": 30 }, \"memory\": { \"interval\": 30 }, \"network\": { \"interval\": 30 }, \"custom/margay\": { \"interval\": 600 }, "
-new="{ $new\"height\": $high, \"include\": [\"~/.config/waybar/config-$d.jsonc\"] } // $(readlink /etc/localtime)" # another time zone: the bar has to read this again
+new="{ $new\"height\": $high, \"include\": [\"~/.config/waybar/config-$d.jsonc\"], \"zone\": \"$(readlink /etc/localtime)\" }" # zone: only so that another one changes this file, and the bar reads the time anew
 if [ "$1" = adapt ] && [ "$pid" ]; then
     [ "$new" != "$(cat "$f" 2>/dev/null)" ] || exit 0
     echo "$new" > "$f"; [ "$(ps -o etimes= -p "$pid")" -gt 2 ] || sleep 1.5 # a bar that is just starting would not survive the signal
