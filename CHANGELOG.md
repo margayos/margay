@@ -103,6 +103,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - On older computers, the installer could not switch to a second keyboard layout, such as Russian next to English.
 - The repair tool on the USB stick now uses the keyboard of the installed system, so a new login password fits.
 - *Copy files off* in the repair tool did not open the file manager.
+- *Fix startup* in the repair tool asked for a disk on old computers and also listed things that are none, even the USB stick.
+  Now it knows the disk and only asks when there are several. When something fails, it no longer says *Done*.
 - The *Public* folder stayed blue in every other accent colour.
 - Encrypted DNS went out unencrypted without a word when a network blocked it, and a network could pretend to be Quad9.
 - Mullvad is no longer a choice for private DNS. It closed that service in November 2026, so lookups went out unencrypted.
@@ -140,6 +142,7 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - The keys for the start menu, the power menu and the screen tools now close the menu when you press them again.
 - The sign for a running screen recording comes and goes at once, and the bar has less to do.
 - The part of Settings that works with administrator rights refuses made-up keyboard names.
+- The power menu offered sleep and a restart into the firmware settings on computers that can't do that.
 - Settings cut off long choices, and next to a long note only "…" was left of them. Now you can read all of it, also in a small
   window and with large text.
 
@@ -161,7 +164,7 @@ In virtual machines:
   partitions stayed the same.
 - A signed update, going back to the undo point before it, and starting again after a missed blue screen.
 - The same with *Install alongside*: Windows was shrunk to half its size and kept every file.
-- An old-style computer: BIOS, 2 GB of memory, no 3D graphics, encrypted, with easy mode. It uses 500 MB of memory after
+- An old-style computer: BIOS, 2 GB of memory, no 3D graphics, encrypted, with easy mode. It uses 550 MB of memory after
   the login.
 - German and Russian keyboards, from the installer through the login to the desktop.
 - The repair tool on the USB stick: starting again after the start files were deleted, a new login password, and copying

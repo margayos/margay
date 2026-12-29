@@ -13,7 +13,7 @@ A light, private, Arch-based desktop for people who build things.
 - **Safe from the first start:** hardened kernel, firewall, AppArmor, encrypted DNS, a different device address on every
   network, no telemetry. Files from strangers open in a box, and the bar shows when a program uses the microphone or a
   camera. Full-disk encryption is one tick in the installer.
-- **Light:** runs with 2 GB of memory. In our test installs it uses about 700 MB after login (500 MB on an old
+- **Light:** runs with 2 GB of memory. In our test installs it uses about 700 MB after login (550 MB on an old
   computer with the simpler desktop) and about 5 GB of disk. Old computers get a mode of their own.
 - **Made for code:** compilers, containers and editors are included, and coding agents are one tick away. `margay-agent`
   runs an agent in a box where it can only change the project you give it, and can undo what it did.

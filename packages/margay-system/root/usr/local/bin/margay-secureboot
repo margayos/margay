@@ -45,7 +45,7 @@ looks() {
     rm -rf "$to"; mkdir -p "$to"; cp "$from"/* "$to/"
     # cjpeg writes it: GRUB can't read the kind of JPEG that GdkPixbuf saves
     # shellcheck disable=SC2086 # two numbers
-    [[ -z $size ]] || { timeout 60 python3 -I - "$from/background.jpg" $size <<'EOF' | cjpeg -quality 88 -optimize -outfile "$to/fitted"; } || rm -f "$to/fitted"
+    [[ -z $size ]] || { timeout 60 python3 -I - "$from/background.jpg" $size 2>/dev/null <<'EOF' | cjpeg -quality 88 -optimize -outfile "$to/fitted"; } || rm -f "$to/fitted"
 import sys, gi
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf

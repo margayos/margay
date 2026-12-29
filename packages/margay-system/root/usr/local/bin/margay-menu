@@ -20,7 +20,9 @@ case $1 in
             *) pidof -q hyprlock swaylock || pgrep -x -u "$(id -u)" fuzzel > /dev/null || "$0" power ;; # no menu behind the lock screen
         esac ;;
     power) pkill -x -u "$(id -u)" fuzzel && exit 0
-        case $(printf '%s\n' Lock Sleep "Log out" Restart "Shut down" "Restart into the firmware settings" | fuzzel --dmenu --lines=6 --width=34 --prompt='power > ') in
+        can() { busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager "$1" 2>/dev/null | grep -qv '"na"'; } # old computers can't do everything
+        list=$(echo Lock; can CanSuspend && echo Sleep; printf '%s\n' "Log out" Restart "Shut down"; can CanRebootToFirmwareSetup && echo "Restart into the firmware settings")
+        case $(echo "$list" | fuzzel --dmenu --lines="$(echo "$list" | wc -l)" --width=34 --prompt='power > ') in
             Lock) margay-lock ;; Sleep) systemctl suspend ;;
             "Log out") if [ -n "$SWAYSOCK" ]; then swaymsg exit; elif [ -n "$LABWC_PID" ]; then labwc --exit; else hyprctl dispatch 'hl.dsp.exit()'; fi ;;
             Restart) systemctl reboot ;; "Shut down") systemctl poweroff ;; *firmware*) systemctl reboot --firmware-setup ;;

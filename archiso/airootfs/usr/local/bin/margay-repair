@@ -37,6 +37,13 @@ beside() { # this window floats: let it make room, or the file manager opens beh
     if [[ ${SWAYSOCK:-} ]]; then swaymsg floating disable
     elif hyprctl activewindow -j | grep -q '"floating": true'; then hyprctl dispatch 'hl.dsp.window.float({ action = "toggle" })'; fi >/dev/null 2>&1
 }
+disk() { lsblk -nrpso NAME,TYPE "${1%%\[*}" 2>/dev/null | awk '$2 == "disk" { print $1; exit }'; }
+boot_disk() { # computers with BIOS start from the first sectors of one disk: as a rule the one MargayOS is on, and never this stick
+    local own stick all; own=$(disk "$(findmnt -no SOURCE "$T")"); stick=$(disk "$(findmnt -no SOURCE /run/archiso/bootmnt)"); d=$own
+    all=$(lsblk -dnpo NAME,SIZE,MODEL | grep -vE "^(/dev/(loop|zram|ram|sr|fd)[0-9]+|${stick:-none}) ")
+    (($(grep -c . <<< "$all") < 2)) || { echo; echo "Which disk does this computer start from? MargayOS is on $own."; echo "$all"; read -rp "Disk (Enter: $own): " d; d=${d:-$own}; [[ $d == /* ]] || d=/dev/$d; }
+    grep -q "^$d " <<< "$all" || { echo "There is no such disk. Nothing was changed."; return 1; }
+}
 inside() { chroot "$T" /usr/bin/env PATH=/usr/local/bin:/usr/bin "$@"; }
 echo "${b}MargayOS repair${n}   Nothing is changed until you choose something below."
 open_system || { read -rp "Press Enter to close. " _; exit 1; }
@@ -52,8 +59,8 @@ while :; do
 M
     read -rp "Number: " a || break
     case $a in
-        1) if [[ -d /sys/firmware/efi ]]; then inside margay-secureboot setup
-           else lsblk -dpno NAME,SIZE,MODEL; read -rp "Disk to start from (for example /dev/sda): " d; [[ -b $d ]] && inside margay-secureboot bios "$d"; fi
+        1) if [[ -d /sys/firmware/efi ]]; then inside margay-secureboot setup; else boot_disk && inside margay-secureboot bios "$d"; fi ||
+               { echo; echo "The start files could not be written. The lines above say why."; continue; }
            inside mkinitcpio -P && inside margay-secureboot sign
            [[ -s $T/boot/grub/grub.cfg ]] || inside grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 # undo points are only listed when there is a menu already
            inside grub-mkconfig -o /boot/grub/grub.cfg && {
