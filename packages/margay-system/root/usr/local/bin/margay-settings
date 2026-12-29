@@ -13,9 +13,9 @@ ACCENTS = {"ochre": "E5A63F", "blue": "5B9DFF", "teal": "2FC6B8", "green": "5FCB
            "orange": "FF8F4D", "red": "FF6B6B", "pink": "F57FC4", "violet": "8A7CFF", "slate": "9AA5BE"}
 
 
-def out(*cmd, timeout=6):
+def out(*cmd, timeout=6):  # in English, whatever language the desktop speaks
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout.strip()
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env={**os.environ, "LC_ALL": "C.UTF-8"}).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return ""
 
@@ -940,7 +940,7 @@ def translations(locale):
         if app.removesuffix("-i18n") not in have and app not in ("hunspell", "man-pages") or full == "en-us": continue
         n = langs.get(f"{short}-{locale.partition('@')[2]}") or langs.get(full) or langs.get(short) or langs.get(f"{short}-{short}") or langs.get(short + "-comprehensive") or next((langs[k] for k in sorted(langs) if k.startswith(short + "-")), None)
         if n: found[n] = LANGS[app]
-    if short in ("zh", "ja", "ko"): found["noto-fonts-cjk"] = "the letters"
+    if short in ("zh", "ja", "ko") and not out("fc-list", ":lang=" + short.replace("zh", "zh-cn")): found["noto-fonts-cjk"] = "the letters"  # MargayOS has them
     return {n: what for n, what in found.items() if n not in have}
 
 

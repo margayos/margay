@@ -35,7 +35,8 @@ val() { sed -nE "s/^ *\"$1\": (\"([^\"]*)\"|([a-z0-9]+)),?\$/\2\3/p" "$HOME/.con
 hours=$(val hours) day=$(val date) seconds=$(val seconds)
 if [ "$hours$day$seconds" ]; then
     [ "$hours" = 12 ] && time=%I:%M || time=%H:%M; every=60; [ "$seconds" != true ] || time=$time:%S every=1; [ "$hours" != 12 ] || time="$time %p"
-    case ${day:=%a %d %b} in none) ;; *) time="$day  $time" ;; esac; new="$new\"clock\": { \"format\": \"{:$time}\", \"interval\": $every }, "
+    case ${day:=%a %d %b} in none) day= ;; *) day="{0:L$day}  " ;; esac # L: names of days and months in your language
+    new="$new\"clock\": { \"format\": \"$day{0:$time}\", \"interval\": $every }, "
 fi
 text=$(sed -nE 's/.*"text": *([0-9]+).*/\1/p' "$HOME/.config/margay/look.json" 2>/dev/null) # Settings > Look > Text size
 want=$(((${want:-30} + more) * ${text:-100} / 100)) high=$want

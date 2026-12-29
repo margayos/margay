@@ -12,7 +12,7 @@
 #   lite on|off                               (old computer mode)
 #   keyboard LAYOUT VARIANT OPTIONS           (names as in /usr/share/X11/xkb/rules/evdev.lst)
 set -euo pipefail
-PATH=/usr/local/bin:/usr/bin; export LC_ALL=C.UTF-8
+PATH=/usr/local/bin:/usr/bin; export LANG=C LC_ALL=C.UTF-8 LANGUAGE=
 [[ $EUID == 0 ]] || exec pkexec "$0" "$@"
 bad() { echo "margay-admin: unknown request" >&2; exit 2; }
 R=/etc/systemd/resolved.conf.d/10-margay.conf

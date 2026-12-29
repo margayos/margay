@@ -10,6 +10,7 @@
 #   margay-secureboot bios DISK  PCs without UEFI: put GRUB on this disk
 #   margay-secureboot status
 set -euo pipefail
+export LANG=C LC_ALL=C.UTF-8 LANGUAGE= # the start menu speaks like the password screen, and GRUB's tools are read below
 KEYS=/etc/margay/secureboot
 ESP=/boot/efi
 SHIM=/usr/share/shim-signed
