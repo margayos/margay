@@ -2,36 +2,40 @@
 # The same picture on every screen, for a projector or a television (SUPER + P, or Settings > Screens).
 #   margay-mirror on|off|state     state: exit status 0 while it is on
 # wl-mirror shows the first screen in a window that fills the other one; that works the same in every desktop.
-me="${XDG_RUNTIME_DIR:?}/margay-mirror" # a number for this time, then where the other screens stood before
+me="${XDG_RUNTIME_DIR:?}/margay-mirror" # a number for this time, then where every screen stood before
 is_on() { pgrep -x -U "$(id -u)" wl-mirror > /dev/null; }
+alone() { exec 9> "$me.lock"; flock -w 10 9; } # on, off and the end by itself never at the same time. What is started here closes 9, or it would keep the lock
+put() { # "NAME X,Y" lines: all of them in one go. Hyprland finds a new place for every screen that is not named
+    here=$(wlr-randr); set --
+    while read -r name place; do ! echo "$here" | grep -q "^$name " || set -- "$@" --output "$name" ${place:+--pos "$place"}; done
+    [ $# = 0 ] || wlr-randr "$@"
+}
 off() {
     mv "$me" "$me.old" 2>/dev/null; pkill -x -U "$(id -u)" wl-mirror
-    while read -r name place; do [ -z "$place" ] || wlr-randr --output "$name" --pos "$place"; done < "$me.old" 2>/dev/null
-    rm -f "$me.old"; ! rm "$me.kanshi" 2>/dev/null || /usr/local/lib/margay-screens # your saved settings are watched again
+    [ ! -e "$me.old" ] || { sed 1d "$me.old" > "$me.back"; put < "$me.back"; rm -f "$me.old" "$me.back"; }
+    ! rm "$me.kanshi" 2>/dev/null || /usr/local/lib/margay-screens 9>&- # your saved settings are watched again
 }
 show() { # FIRST OTHER NUMBER: until the other one is unplugged or switched off. Else that window would move to the laptop and show the laptop to itself
     wl-mirror --fullscreen-output "$2" "$1" & job=$!
     while kill -0 $job 2>/dev/null; do wlr-randr | awk -v n="$2" '/^[^ ]/ { it = $1 == n } it && /Enabled: yes/ { on = 1 } END { exit !on }' || kill $job; sleep 1; done
-    [ "$(head -n 1 "$me" 2>/dev/null)" != "$3" ] || off # it ended, and nobody had asked for that
+    alone; [ "$(head -n 1 "$me" 2>/dev/null)" != "$3" ] || off # it ended, and nobody had asked for that
 }
 case $1 in
     show) show "$2" "$3" "$4" ;;
     state) is_on ;;
-    off) off ;;
+    off) alone; off ;;
     on)
-        if is_on; then off; fi; list=$(wlr-randr --json | python3 -Ic '
+        alone; if is_on || [ -e "$me" ]; then off; fi; list=$(wlr-randr --json | python3 -Ic '
 import json, sys
 on = [o for o in json.load(sys.stdin) if o["enabled"]]; on.sort(key=lambda o: (not o["name"].startswith(("eDP", "LVDS", "DSI")), o["position"]["x"], o["position"]["y"]))
 right = max(o["position"]["x"] + 9999 for o in on[:1])
 for i, o in enumerate(on): print(o["name"], "%(x)d,%(y)d" % o["position"], "%d,9999" % (right + i * 9999))') || exit 1
         first=$(echo "$list" | sed -n '1s/ .*//p'); others=$(echo "$list" | sed 1d); [ "$others" ] || exit 1
         # far away from the first screen, so that the pointer can't wander off to the wall
-        { echo $$; echo "$others" | cut -d' ' -f1,2; } > "$me"
+        { echo $$; echo "$list" | cut -d' ' -f1,2; } > "$me"
         ! pkill -x -U "$(id -u)" kanshi || touch "$me.kanshi" # it would put them back at once
-        echo "$others" | while read -r name _ far; do
-            wlr-randr --output "$name" --pos "$far"
-            setsid -f "$0" show "$first" "$name" $$ > /dev/null 2>&1
-        done
+        echo "$list" | sed '1s/ [^ ]*$//; 2,$s/ [^ ]* / /' > "$me.far"; put < "$me.far"; rm -f "$me.far"
+        echo "$others" | while read -r name _; do setsid -f "$0" show "$first" "$name" $$ > /dev/null 2>&1 9>&-; done
         sleep 1
         # the windows on the first screen keep the keyboard
         if [ -n "$SWAYSOCK" ]; then swaymsg -q focus output "$first"; elif [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then hyprctl -q dispatch "hl.dsp.focus({ monitor = \"$first\" })"; fi
