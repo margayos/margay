@@ -24,7 +24,7 @@ DARK = dict(ink=INK, bg="0E0D0C", surface="1E1713", overlay="33281F", muted="B8A
             green="A3C46C", yellow="F2D479", blue="83A9DB", cyan="79C7C0", white="D9CBB2")
 LIGHT = dict(ink=INK, bg="FAF5EC", surface="F1E8D9", overlay="DDCFB8", muted="6E5F4B", faint="7A694F", text="231A12", urgent="C22F2F", onurgent="FFFAF2",
              green="4B7A1E", yellow="8A5E00", blue="2F62A8", cyan="1B7A72", white="4A3D2E")
-FILES = ["hypr/hyprland.lua", "hypr/hyprlock.conf", "sway/config", "swaylock/config", "waybar/style.css", "mako/config",
+FILES = ["hypr/hyprland.lua", "hypr/hyprlock.conf", "hypr/hyprtoolkit.conf", "sway/config", "swaylock/config", "waybar/style.css", "mako/config",
          "foot/foot.ini", "fuzzel/fuzzel.ini", "labwc/themerc-override", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css"]
 WALLS = "/usr/share/backgrounds/margay/"
 LOCKS = ("hypr/hyprlock.conf", "swaylock/config")
