@@ -23,6 +23,7 @@ SUPER + 1 … 0                     Go to workspace 1 to 10
 SUPER + SHIFT + 1 … 0             Send the window to workspace 1 to 10
 
 ## Tools
+SUPER + N                         Notifications, volume and quick switches
 SUPER + S                         Screen tools: screenshot, record, copy text, pick a colour
 Print Screen                      Screenshot of everything
 SHIFT + Print Screen              Screenshot of a part
@@ -41,6 +42,12 @@ Brightness down                   Darker
 Play key  or  Pause key           Play or pause
 Next key                          Next track
 Previous key                      Previous track
+Stop key                          Stop playing
+Screen key  or  SUPER + P         Size and place of your screens
+Search key                        Find and start apps
+Lock key                          Lock the screen
+Calculator key                    Calculator
+Power button                      Power button (Settings > Power says what it does)
 
 ## Mouse and touchpad (tiling desktops)
 SUPER + left button               Move a floating window

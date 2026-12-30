@@ -67,7 +67,7 @@ shortcuts, your bar and the rest.
 
 ## 5. Optional apps
 
-The installer offers 78 apps in 13 groups. *Developer tools* and *Gaming parts* are on the stick and already ticked:
+The installer offers 79 apps in 13 groups. *Developer tools* and *Gaming parts* are on the stick and already ticked:
 untick them for a smaller system. The rest needs internet. The page adds up the size and warns above 15 GB.
 
 ![The Apps page: groups with tick boxes and sizes. Three coding tools are ticked, and the total is shown below the list.](site/img/shots/install-apps.webp)

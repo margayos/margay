@@ -59,7 +59,7 @@ for g in yaml.safe_load(text)['groups']:
             try:
                 r = urllib.request.Request('https://flathub.org/api/v2/summary/' + a['flatpak'], headers={'User-Agent': 'curl/8'})
                 s = json.load(urllib.request.urlopen(r, timeout=30))
-                size = s['installed_size']
+                size = a.get('measured', 0) * 10**6 or s['installed_size']  # Flathub doesn't count what an app fetches from its maker
                 print(f"  {n}: runtime {s['metadata']['runtime']}")
             except Exception as e:
                 print('MISSING', n, e); bad += 1; continue
