@@ -59,6 +59,7 @@ get the exact accent colour.
 Font: **Inter** (UI) + **JetBrains Mono** (terminal, bar), symbols from Symbols Nerd Font, Chinese, Japanese and Korean from Source Han
 Sans. **Dela Gothic One** only for the name in artwork. Icons: Papirus. Cursor: Bibata-Modern-Classic (fallback Adwaita). Corners: 10 px.
 Gaps: 6/10. Border 2 px accent gradient `#E5A63F → #B4472A` on active.
+Word files: Carlito, Caladea and Liberation stand in for Calibri, Cambria, Arial, Times New Roman and Courier New. Their letters are just as wide, so lines and pages stay where they were.
 
 ## The cat
 Drawn by `branding/make_margay.py`; `branding/make_assets.py` puts everything in its place. It has moods: awake (logo, `fastfetch`),

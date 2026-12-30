@@ -30,6 +30,8 @@ An installed MargayOS gets every update as it comes. A release is a new download
 - *Settings > Notifications*: do not disturb, also by itself at night, how long pop-ups stay and where, and which apps may
   pop up at all. An almost empty battery always shows.
 - *Settings > Sound*: devices, volumes, and one volume for each app.
+- Word files keep their lines and pages: fonts just as wide as Calibri, Cambria, Arial, Times New Roman and Courier New
+  come with the system.
 - Zoom is among the optional apps. The window that asks what to share in a video call has the colours of your desktop.
 - Dark mode by itself: at your own times, or from sunset to sunrise.
 - *Settings > Look*: the size of all text, how the wallpaper sits on the screen, a slideshow from a folder of your own, and a
