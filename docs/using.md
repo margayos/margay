@@ -14,6 +14,8 @@
 - *Settings > Bar*: what the bar shows, in which order, and at which edge of the screen.
 - The cat in the bar sleeps when all is well. It is curious when updates are waiting, and worried when the battery is low,
   the disk is full or your last backup is old. Hold the pointer over it to see why. A right click takes you there.
+- Projector or television: plug it in and press `SUPER + P`. *Same picture on every screen* shows there what you see; *Separate screens*
+  gives you a second desktop.
 - *Settings > Screens*: resolution, the size of everything, and where a second screen stands. If you see nothing after a
   change, wait 15 seconds: it goes back by itself.
 - *Settings > Power*: when the screen locks, goes dark, and the computer sleeps; what the lid and the power button do. Sleep

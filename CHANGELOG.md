@@ -19,6 +19,7 @@ An installed MargayOS gets every update as it comes. A release is a new download
   Without a network cable, the USB stick offers this first.
 - *Settings > Screens*: resolution, refresh rate, the size of everything, direction, and where several screens stand on
   your desk. A change goes back by itself after 15 seconds unless you confirm it.
+- Projector or television: `SUPER + P` shows the same picture on every screen, or makes it a second desktop. It ends by itself when you unplug it.
 - *Settings > Keyboard*: the layout, a second layout and the keys to switch, what Caps Lock does, and how fast a held key
   repeats. The login screen follows.
 - **Night light** with a slider for its strength that you see at once. It comes on at your own times, or from sunset to

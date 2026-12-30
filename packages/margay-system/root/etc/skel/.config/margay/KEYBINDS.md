@@ -43,7 +43,7 @@ Play key  or  Pause key           Play or pause
 Next key                          Next track
 Previous key                      Previous track
 Stop key                          Stop playing
-Screen key  or  SUPER + P         Size and place of your screens
+Screen key  or  SUPER + P         Projector or second screen: same picture or separate
 Search key                        Find and start apps
 Lock key                          Lock the screen
 Calculator key                    Calculator

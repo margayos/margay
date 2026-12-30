@@ -57,7 +57,7 @@
  {"id": "next", "group": "Special keys", "title": "Next track", "keys": ["XF86AudioNext"], "run": "playerctl next", "locked": true},
  {"id": "prev", "group": "Special keys", "title": "Previous track", "keys": ["XF86AudioPrev"], "run": "playerctl previous", "locked": true},
  {"id": "stop", "group": "Special keys", "title": "Stop playing", "keys": ["XF86AudioStop"], "run": "playerctl stop", "locked": true},
- {"id": "screens", "group": "Special keys", "title": "Size and place of your screens", "keys": ["XF86Display", "SUPER+P"], "run": "margay-settings screens"},
+ {"id": "screens", "group": "Special keys", "title": "Projector or second screen: same picture or separate", "keys": ["XF86Display", "SUPER+P"], "run": "margay-menu screens"},
  {"id": "search-key", "group": "Special keys", "title": "Find and start apps", "keys": ["XF86Search"], "run": "margay-menu start"},
  {"id": "lock-key", "group": "Special keys", "title": "Lock the screen", "keys": ["XF86ScreenSaver"], "run": "margay-lock"},
  {"id": "calculator", "group": "Special keys", "title": "Calculator", "keys": ["XF86Calculator"], "run": "galculator"},

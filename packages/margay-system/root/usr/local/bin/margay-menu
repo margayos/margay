@@ -1,5 +1,5 @@
 #!/bin/sh
-# Small menus:  margay-menu start|power|power-button|clipboard|help|install-or-settings
+# Small menus:  margay-menu start|power|power-button|clipboard|screens|help|install-or-settings
 case $1 in
     start) pkill -x -u "$(id -u)" fuzzel && exit 0
         if [ -n "$LABWC_PID" ]; then exec fuzzel --anchor=bottom-left --lines=14 --x-margin=8 --y-margin=8; else exec fuzzel; fi ;;
@@ -26,6 +26,14 @@ case $1 in
             Lock) margay-lock ;; Sleep) systemctl suspend ;;
             "Log out") if [ -n "$SWAYSOCK" ]; then swaymsg exit; elif [ -n "$LABWC_PID" ]; then labwc --exit; else hyprctl dispatch 'hl.dsp.exit()'; fi ;;
             Restart) systemctl reboot ;; "Shut down") systemctl poweroff ;; *firmware*) systemctl reboot --firmware-setup ;;
+        esac ;;
+    screens) pkill -x -u "$(id -u)" fuzzel && exit 0
+        [ "$(wlr-randr | grep -c '^[^ ]')" -gt 1 ] || exec margay-settings screens # only one
+        same="Same picture on every screen"; two="Separate screens"; mirror=/usr/local/lib/margay-mirror
+        if $mirror state; then list="$two\n$same"; else list="$same\n$two"; fi # what you don't have now comes first: SUPER + P, Enter
+        case $(printf "$list\nSize and place" | fuzzel --dmenu --lines=3 --width=34 --prompt='screens > ') in
+            "$same") $mirror on || notify-send "That did not work" "Settings > Screens shows which screens are connected" ;;
+            "$two") $mirror off ;; Size*) exec margay-settings screens ;;
         esac ;;
     *) exit 2 ;;
 esac

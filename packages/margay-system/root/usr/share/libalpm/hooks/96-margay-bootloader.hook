@@ -10,4 +10,4 @@ Target = margay-system
 [Action]
 Description = Updating the boot loader...
 When = PostTransaction
-Exec = /usr/local/bin/margay-secureboot refresh
+Exec = /bin/sh -c 'command -v grub-mkconfig > /dev/null || exit 0; exec /usr/local/bin/margay-secureboot refresh'

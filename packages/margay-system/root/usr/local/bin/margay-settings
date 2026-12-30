@@ -439,6 +439,9 @@ def evening(p):
              lambda: p.slider("Strength", "", 500, 5000, 100, 6500 - tune.get("night_kelvin"), lambda x: f"{6500 - x:.0f} K", warm, 2700)); return g
 
 
+def mirror(what): return subprocess.run(["/usr/local/lib/margay-mirror", what], capture_output=True).returncode == 0
+
+
 def screens_page():
     p = Page("Screens", "video-display-symbolic"); groups = []; now = []
     name = lambda some: " + ".join(sorted(s["id"] for s in some))
@@ -512,7 +515,9 @@ def screens_page():
         for g in groups: p.remove(g)
         groups.clear(); now[:] = screens(); on = [s for s in now if s["on"]]
         if not now: groups.append(p.group()); p.row("This desktop does not tell which screens are connected"); return
-        if len(on) > 1:
+        same = len(on) > 1 and mirror("state")
+        if len(on) > 1: groups.append(p.group()); p.switch("Same picture on every screen", "For a projector or a television. Until you unplug it. SUPER + P does this too", same, lambda on: (mirror("on" if on else "off"), GLib.timeout_add(700, lambda: fill() and False))[0])
+        if len(on) > 1 and not same:
             groups.append(p.group("Where they stand", "Drag a screen to its place on your desk")); p.box.add(picture()); groups.append(p.group())
             for s in on[1:]:
                 places = {"left": f"Left of {on[0]['label']}", "right": f"Right of {on[0]['label']}", "above": f"Above {on[0]['label']}", "below": f"Below {on[0]['label']}"}
