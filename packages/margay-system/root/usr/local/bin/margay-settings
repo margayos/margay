@@ -923,7 +923,7 @@ def power_page():
     also = p.switch("Sleep with the charger in too", "", now["plugged"], lambda on: tune.set_away(plugged=on) is None); also.set_sensitive(bool(now["sleep"])); also.set_visible(tune.battery())
     at = lid(); acts = {"suspend": "Sleep", "lock": "Lock the screen", "poweroff": "Shut down", "ignore": "Keep running"}; p.group("Lid and power button" if at else "Power button")
     def close(i): return lambda v: admin("lid", *(at[:i] + [v] + at[i + 1:])) and at.__setitem__(i, v) is None
-    if at: p.choice("Closing the lid", "On battery. With a second screen connected, the computer always keeps running", acts, at[0], close(0)); p.choice("Closing the lid with the charger in", "", acts, at[1], close(1))
+    if at: p.choice("Closing the lid on battery", "Only sleep and shut down spare the battery in a bag. With a second screen connected, the computer always keeps running", acts, at[0], close(0)); p.choice("Closing the lid with the charger in", "", acts, at[1], close(1))
     p.choice("Power button", "Holding it down for some seconds always switches the computer off", {"menu": "Ask me", "sleep": "Sleep", "lock": "Lock the screen", "off": "Shut down", "nothing": "Nothing"}, read(CFG / "power-button") or "menu", lambda v: tune.write(CFG / "power-button", v + "\n"))
     modes = {"power-saver": "Save power", "balanced": "Balanced", "performance": "Full speed"}; have = out("powerprofilesctl", "list")
     if have:
